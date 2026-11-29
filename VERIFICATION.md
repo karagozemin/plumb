@@ -1,5 +1,21 @@
 # Verification log
 
+> The original results below belong to the preserved `v1.1.0` submission. Post-submission V2 checks are recorded separately and do not rewrite that evidence.
+
+## V2 development verification — 30 November 2026
+
+| Check | Result |
+|---|---|
+| Branch and version | `v2-development`, package `2.0.0-dev.0`; `v1.1.0` tag preserved. |
+| `npm test` | 49 passing behavioral tests after the registry, portfolio reader and risk-event slices. |
+| `npm run typecheck` | Passed with strict TypeScript checks. |
+| `npm run build` | Passed. |
+| `npm run build:site` | Passed; hosted profile remains Paper-only. |
+| Authenticated writes | None performed during V2 development. |
+| Browser and simulator | Not rerun for V2 because the V2 Risk Radar UI is not implemented yet; prior v1 evidence remains applicable only to v1. |
+
+The new tests cover BTC/ETH/SOL definitions and normalization, shared-resource rejection, persisted assignments, signed multi-pair Bybit response normalization, per-pair freshness, portfolio ranking, configurable shock math, strict execution correlation, unknown causes, partial execution, stale data, duplicate-safe journaling and JSON/CSV export.
+
 ## Environment
 
 29 November 2026, Türkiye time. Apple Silicon macOS, Node 24.22.2 and npm 11.19.1. Official Even Hub SDK 0.0.16, simulator 0.9.5, and packaging CLI 0.2.0.

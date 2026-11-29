@@ -1,0 +1,45 @@
+# PLUMB 2.0 implementation tracker
+
+All work in this file is post-submission and belongs on `v2-development`. Do not rewrite `v1.1.0` evidence.
+
+## Phase 0 — audit and preservation
+
+- [x] Preserve and fetch the `v1.1.0` baseline tag.
+- [x] Create `v2-development` from the clean submitted main branch.
+- [x] Run baseline tests, strict type checking, production build and hosted build.
+- [x] Check disk availability and avoid heavyweight dependencies.
+- [x] Audit Sōba, Glask and Eyeline from their public repositories.
+- [ ] Confirm previously exposed credentials have been rotated before authenticated execution.
+
+## Phase 1 — multi-hedge foundation
+
+- [x] Add typed BTC, ETH and SOL hedge definitions.
+- [x] Add explicit environment labels and per-pair assignments.
+- [x] Reject shared wallet and derivative resources across assignments.
+- [x] Add generic quantity alignment, signed exposure and configurable directional stress.
+- [x] Add risk-ranked portfolio aggregation and per-pair freshness.
+- [x] Persist the registry and expose authenticated registration routes.
+- [x] Generalize read-only Bybit Demo observations and instrument constraints for registered BTC, ETH and SOL pairs.
+- [ ] Connect per-pair repair preparation to the generalized adapter; v1 BTC execution remains isolated and unchanged.
+- [ ] Replace the single-pair companion with Risk Radar and pair detail.
+
+## Phase 2 — drift intelligence
+
+- [x] Add a durable risk-event model and strict account/execution evidence correlation.
+- [x] Classify verified spot sales, derivative changes, partial executions, stale data and unknown causes.
+- [x] Export event history as deterministic JSON and CSV.
+- [ ] Wire authenticated multi-pair observations into the journal and companion timeline.
+
+## Phase 3–4 — repair and execution reliability
+
+- [ ] Add fresh order-book depth, fee, spread and slippage estimates.
+- [ ] Add explicit user bounds and bounded venue semantics.
+- [ ] Preserve v1 durable intent, idempotency, partial-fill and restart guarantees for every pair.
+- [ ] Add separately authorized, inventory-respecting spot reduction.
+
+## Phase 5–8
+
+- [ ] Verify a complete OKX Demo adapter contract before enabling it.
+- [ ] Implement the 576×288 Risk Radar and pair workflows.
+- [ ] Add fault-injection and property-style invariants without a heavyweight dependency.
+- [ ] Produce a continuous authenticated simulator demonstration after credential rotation and explicit order authorization.

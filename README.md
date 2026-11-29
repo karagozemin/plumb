@@ -2,6 +2,8 @@
   <img src="public/plumb-emblem.png" alt="PLUMB precision balance emblem" width="176">
 </p>
 
+> **Post-submission development:** the preserved hackathon baseline is [`v1.1.0`](https://github.com/karagozemin/plumb/releases/tag/v1.1.0). Multi-hedge PLUMB 2.0 work lives on `v2-development`; see the [V2 architecture](docs/V2-ARCHITECTURE.md), [audit](docs/V2-AUDIT.md), and [implementation tracker](V2-TASKS.md).
+
 <h1 align="center">PLUMB</h1>
 
 <p align="center">
@@ -154,6 +156,7 @@ The browser receives normalized account state and the independent unlock code. T
 | [`src/`](src) | Companion UI, guided hosted experience, lens state, and official Even Hub bridge. |
 | [`tests/`](tests) | Regression fixtures for stale data, concurrency, restart recovery, partial fills, and API isolation. |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System topology, trust boundaries, state machine, and design decisions. |
+| [`docs/V2-ARCHITECTURE.md`](docs/V2-ARCHITECTURE.md) | Post-submission multi-hedge ownership, portfolio, and evidence-event design. |
 | [`docs/DEMO-PROOF.md`](docs/DEMO-PROOF.md) | Simulator frames, authenticated Demo evidence, and reproduction instructions. |
 
 ## Evidence and scope
@@ -165,6 +168,6 @@ The browser receives normalized account state and the independent unlock code. T
 - [Recording guide](docs/DEMO-RECORDING.md)
 - [DoraHacks submission copy](docs/DORAHACKS.md)
 
-The current automated suite contains 36 passing tests. The production and hosted builds, official simulator workflow, packaging flow, and authenticated Bybit Demo read and recovery path have been exercised. Physical G2 and R1 hardware remain outside the verified evidence set.
+The preserved v1.1.0 suite contains 36 passing tests. The V2 branch expands that suite as features are implemented; use the current CI result rather than a static count. The production and hosted builds, official simulator workflow, packaging flow, and authenticated Bybit Demo read and recovery path have been exercised. Physical G2 and R1 hardware remain outside the verified evidence set.
 
 PLUMB measures quantity alignment and a signed common-price stress estimate. Basis, funding, fees, slippage, margin health, and liquidation require additional models.

@@ -4,6 +4,9 @@ import { PAIR, PlumbError, SYMBOL } from '../shared/types.ts';
 import type { VenueAdapter } from '../shared/adapter.ts';
 import type { Fill, Instrument, OrderEvidence, OrderState, Snapshot } from '../shared/types.ts';
 import type { PaperPrice } from '../shared/paper.ts';
+import { definition } from '../shared/registry.ts';
+import type { HedgeAsset, HedgeAssignment, HedgeDefinition } from '../shared/registry.ts';
+import type { HedgeObservation } from '../shared/portfolio.ts';
 
 export const DEMO_HOST = 'https://api-demo.bybit.com';
 const PUBLIC_HOST = 'https://api.bybit.com';
@@ -18,6 +21,11 @@ type ObjectValue = Record<string, unknown>;
 type Fetch = typeof fetch;
 type Params = Record<string, string>;
 interface Wire { result: ObjectValue; at: number }
+
+export interface AuthenticatedHedgeRead {
+  observation: HedgeObservation;
+  instrument: Instrument;
+}
 
 function invalid(): never {
   throw new PlumbError('MALFORMED_DATA', 'Bybit returned an unexpected response.', 502);
@@ -66,8 +74,8 @@ function isPositionPlaceholder(row: ObjectValue, symbol: string, earlier: Object
     earlier.some(position => position.symbol === symbol && position.positionIdx === 0);
 }
 
-function sameSymbol(row: ObjectValue): void {
-  if (row.symbol !== SYMBOL) invalid();
+function sameSymbol(row: ObjectValue, symbol = SYMBOL): void {
+  if (row.symbol !== symbol) invalid();
 }
 
 function withoutLiabilities(coin: ObjectValue): boolean {
@@ -75,54 +83,54 @@ function withoutLiabilities(coin: ObjectValue): boolean {
     .every(value => new D(value).isZero());
 }
 
-export function wallet(result: ObjectValue): string {
+export function wallet(result: ObjectValue, asset: HedgeAsset = 'BTC'): string {
   const [account, ...other] = rows(result);
   if (!account || other.length || account.accountType !== 'UNIFIED' || !Array.isArray(account.coin)) return invalid();
   let spot: string | null = null;
   for (const entry of account.coin) {
     const coin = object(entry);
     if (!withoutLiabilities(coin)) unsupported('The Unified account reports borrowing or accrued interest.');
-    if (text(coin.coin) !== 'BTC') continue;
+    if (text(coin.coin) !== asset) continue;
     if (spot !== null) return invalid();
     spot = decimal(coin.walletBalance, true);
     const restricted = !new D(decimal(coin.locked)).isZero() || !new D(decimal(coin.spotHedgingQty)).isZero();
     if (typeof coin.marginCollateral !== 'boolean' || typeof coin.collateralSwitch !== 'boolean') return invalid();
     if (restricted || new D(spot).lt(0) || (new D(spot).gt(0) && coin.marginCollateral && coin.collateralSwitch)) {
-      unsupported('BTC is locked, pledged, enabled as collateral, or held as a negative balance.');
+      unsupported(`${asset} is locked, pledged, enabled as collateral, or held as a negative balance.`);
     }
   }
   // A validated unfiltered Unified wallet omits assets with zero equity and liabilities.
   return spot ?? '0';
 }
 
-export function shortPosition(result: ObjectValue): string {
+export function shortPosition(result: ObjectValue, symbol = SYMBOL): string {
   const list = rows(result, 'linear');
   complete(result);
-  if (list.length > 1) unsupported('Only one-way BTCUSDT perpetual positions are supported.');
+  if (list.length > 1) unsupported(`Only one-way ${symbol} perpetual positions are supported.`);
   const row = list[0];
   if (!row) return '0';
-  sameSymbol(row);
+  sameSymbol(row, symbol);
   if (!Number.isInteger(row.positionIdx)) return invalid();
-  if (row.positionIdx !== 0) unsupported('Switch BTCUSDT to one-way position mode.');
+  if (row.positionIdx !== 0) unsupported(`Switch ${symbol} to one-way position mode.`);
   const size = decimal(row.size);
   const side = text(row.side);
   if (new D(size).isZero() && (side === '' || side === 'None')) return '0';
   if (new D(size).isZero()) return invalid();
   if (side !== 'Sell' || row.positionStatus !== 'Normal' || row.isReduceOnly === true) {
-    unsupported('PLUMB requires a normal one-way BTCUSDT short.');
+    unsupported(`PLUMB requires a normal one-way ${symbol} short.`);
   }
   return size;
 }
 
-export function instrument(result: ObjectValue): Instrument {
+export function instrument(result: ObjectValue, pair: HedgeDefinition = definition(PAIR)): Instrument {
   const list = rows(result, 'linear');
   if (list.length !== 1) return invalid();
   const row = list[0]!;
-  sameSymbol(row);
+  sameSymbol(row, pair.shortSymbol);
   const lot = object(row.lotSizeFilter);
-  if (row.contractType !== 'LinearPerpetual' || row.baseCoin !== 'BTC' ||
-      row.quoteCoin !== 'USDT' || row.settleCoin !== 'USDT' || row.status !== 'Trading') {
-    unsupported('BTCUSDT is outside the supported trading instrument configuration.');
+  if (row.contractType !== 'LinearPerpetual' || row.baseCoin !== pair.asset ||
+      row.quoteCoin !== pair.quote || row.settleCoin !== pair.quote || row.status !== 'Trading') {
+    unsupported(`${pair.shortSymbol} is outside the supported trading instrument configuration.`);
   }
   const step = positive(lot.qtyStep);
   const minQty = positive(lot.minOrderQty);
@@ -154,11 +162,11 @@ function openIds(wire: Wire, category: string): string[] {
   return rows(wire.result, category).map(row => category + ':' + id(row.orderId));
 }
 
-function marketPrice(wire: Wire): PaperPrice {
+function marketPrice(wire: Wire, symbol = SYMBOL): PaperPrice {
   const list = rows(wire.result, 'linear');
   if (list.length !== 1) return invalid();
   const row = list[0]!;
-  sameSymbol(row);
+  sameSymbol(row, symbol);
   return { price: positive(row.indexPrice), ask: positive(row.ask1Price), at: wire.at };
 }
 
@@ -312,6 +320,65 @@ export class BybitDemo implements VenueAdapter {
       openOrders, liabilities: [], fingerprint: createHash('sha256').update(JSON.stringify([this.identity, margin, spotQty, shortQty, openOrders])).digest('hex'),
       instrument: instrument(filters.result),
     };
+  }
+
+  async readAssignedHedges(assignments: readonly HedgeAssignment[]): Promise<AuthenticatedHedgeRead[]> {
+    if (!assignments.length) return [];
+    const pairs = assignments.map(assignment => {
+      if (assignment.environment !== 'AUTHENTICATED_DEMO' || assignment.venue !== 'bybit-demo' ||
+          assignment.accountId !== this.identity) {
+        throw new PlumbError('SOURCE_MISMATCH', 'The hedge assignment is not bound to this Bybit Demo account.');
+      }
+      return { assignment, pair: definition(assignment.pairId) };
+    });
+    const responses = await Promise.allSettled([
+      this.request('/v5/account/info', {}),
+      this.request('/v5/account/wallet-balance', { accountType: 'UNIFIED' }),
+      ...pairs.flatMap(({ pair }) => {
+        const scope = { category: 'linear', symbol: pair.shortSymbol };
+        return [
+          this.paged('/v5/position/list', scope, 'linear'),
+          this.request('/v5/market/tickers', scope, undefined, false),
+          this.request('/v5/market/instruments-info', scope, undefined, false),
+        ];
+      }),
+    ]);
+    const wires = responses.map(response => {
+      if (response.status === 'rejected') throw response.reason;
+      return response.value;
+    });
+    const account = wires[0];
+    const balance = wires[1];
+    if (!account || !balance) return invalid();
+    accountMode(account.result);
+    const times = wires.map(wire => wire.at);
+    if (Math.max(...times) - Math.min(...times) > 3_000) {
+      throw new PlumbError('STALE_DATA', 'Bybit portfolio reads arrived too far apart.');
+    }
+    return pairs.map(({ assignment, pair }, index) => {
+      const offset = 2 + index * 3;
+      const position = wires[offset];
+      const ticker = wires[offset + 1];
+      const filters = wires[offset + 2];
+      if (!position || !ticker || !filters) return invalid();
+      const quote = marketPrice(ticker, pair.shortSymbol);
+      return {
+        observation: {
+          assignmentId: assignment.id,
+          environment: assignment.environment,
+          spotQty: wallet(balance.result, pair.asset),
+          shortQty: shortPosition(position.result, pair.shortSymbol),
+          refPrice: quote.price,
+          spotObservedAt: balance.at,
+          shortObservedAt: position.at,
+          priceObservedAt: ticker.at,
+          instrumentObservedAt: filters.at,
+          connection: 'FRESH',
+          supported: true,
+        },
+        instrument: instrument(filters.result, pair),
+      };
+    });
   }
 
   async submit(qty: string, linkId: string): Promise<string> {

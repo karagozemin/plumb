@@ -11,6 +11,7 @@ import { createApi } from '../server/http.ts';
 import { PaperVenue } from '../shared/paper.ts';
 import { RepairService } from '../shared/repair.ts';
 import { PAIR } from '../shared/types.ts';
+import type { HedgeAssignment } from '../shared/registry.ts';
 import type { Execution, HedgeStatus, Ticket } from '../shared/types.ts';
 import type { AppClient } from '../src/client.ts';
 import { gestureOf } from '../src/glasses.ts';
@@ -39,6 +40,18 @@ test('T16 HTTP enforces origin, exact payloads and attachment to the correct mod
     return { status: response.status, value: await response.json() as T };
   }
   try {
+    const demoToken = 'fixture-local-code-32-characters-long';
+    assert.equal((await request('demo/v2/hedges')).status, 401);
+    const registration = {
+      id: 'btc-primary', pairId: PAIR, targetRatio: '1', toleranceQty: '0',
+      driftThresholdQty: '0.001', reservedSpotQty: '0.01', ownsBothLegs: true,
+    };
+    assert.equal((await request<HedgeAssignment>('demo/v2/hedges', registration, demoToken)).status, 201);
+    assert.equal((await request('demo/v2/hedges', { ...registration, id: 'btc-copy' }, demoToken)).status, 409);
+    assert.equal((await request('demo/v2/hedges', { ...registration, extra: true }, demoToken)).status, 400);
+    const registered = await request<HedgeAssignment[]>('demo/v2/hedges', undefined, demoToken);
+    assert.deepEqual(registered.value.map(value => value.id), ['btc-primary']);
+    assert.equal((await request('demo/v2/portfolio', undefined, demoToken)).status, 503);
     const first = await request<{ id: string }>('paper/session', {});
     assert.equal(first.status, 201);
     const one = first.value.id;

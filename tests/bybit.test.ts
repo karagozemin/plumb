@@ -3,6 +3,8 @@ import { createHmac } from 'node:crypto';
 import test from 'node:test';
 import { BybitDemo, DEMO_HOST, instrument, shortPosition, wallet } from '../server/bybit.ts';
 import { isFresh } from '../shared/hedge.ts';
+import { HEDGE_DEFINITIONS } from '../shared/registry.ts';
+import type { HedgeAssignment } from '../shared/registry.ts';
 
 const coin = {
   coin: 'BTC', spotBorrow: '0', borrowAmount: '0', accruedInterest: '0',
@@ -42,6 +44,69 @@ test('T06 instrument validation requires the supported BTCUSDT perpetual and exa
   assert.deepEqual(instrument(filters), { step: '0.001', minQty: '0.001', maxMarketQty: '150', minNotional: '5', trading: true });
   assert.throws(() => instrument(derivative([{ ...filters.list[0], contractType: 'InversePerpetual' }])),
     { code: 'UNSUPPORTED_ACCOUNT' });
+});
+
+test('v2 normalization validates ETH and SOL against explicit pair definitions', () => {
+  const eth = HEDGE_DEFINITIONS['eth-spot-ethusdt-short'];
+  const sol = HEDGE_DEFINITIONS['sol-spot-solusdt-short'];
+  assert.equal(wallet(unified([{ ...coin, coin: 'ETH', walletBalance: '2.5' }]), 'ETH'), '2.5');
+  assert.equal(shortPosition(derivative([{ ...position, symbol: 'ETHUSDT', size: '2' }]), eth.shortSymbol), '2');
+  const solFilters = derivative([{
+    ...filters.list[0], symbol: sol.shortSymbol, baseCoin: sol.asset,
+    lotSizeFilter: { qtyStep: '0.1', minOrderQty: '0.1', maxMktOrderQty: '1000', minNotionalValue: '5' },
+  }]);
+  assert.deepEqual(instrument(solFilters, sol), {
+    step: '0.1', minQty: '0.1', maxMarketQty: '1000', minNotional: '5', trading: true,
+  });
+  assert.throws(() => instrument(solFilters, eth), { code: 'MALFORMED_DATA' });
+});
+
+test('v2 Bybit reader returns coherent authenticated observations and constraints for registered pairs', async () => {
+  const assets = {
+    BTC: { spot: '0.006', short: '0.006', price: '60000', step: '0.001' },
+    ETH: { spot: '2.5', short: '2', price: '3000', step: '0.01' },
+  } as const;
+  const venue = new BybitDemo('portfolio-key', 'portfolio-secret', async input => {
+    const url = new URL(String(input));
+    let result: object;
+    if (url.pathname === '/v5/account/info') {
+      result = { unifiedMarginStatus: 6, spotHedgingStatus: 'OFF', isMasterTrader: false, marginMode: 'REGULAR_MARGIN' };
+    } else if (url.pathname === '/v5/account/wallet-balance') {
+      result = unified(Object.entries(assets).map(([asset, values]) => ({ ...coin, coin: asset, walletBalance: values.spot })));
+    } else {
+      const symbol = url.searchParams.get('symbol');
+      const asset = symbol?.replace('USDT', '') as keyof typeof assets;
+      const values = assets[asset];
+      assert.ok(values);
+      if (url.pathname === '/v5/position/list') {
+        result = derivative([{ ...position, symbol, size: values.short }]);
+      } else if (url.pathname === '/v5/market/tickers') {
+        result = derivative([{ symbol, indexPrice: values.price, ask1Price: values.price }]);
+      } else if (url.pathname === '/v5/market/instruments-info') {
+        result = derivative([{
+          ...filters.list[0], symbol, baseCoin: asset,
+          lotSizeFilter: { qtyStep: values.step, minOrderQty: values.step, maxMktOrderQty: '1000', minNotionalValue: '5' },
+        }]);
+      } else throw new Error('Unhandled portfolio fixture route');
+    }
+    return Response.json({ retCode: 0, result, time: Date.now() });
+  });
+  const assignment = (id: string, pairId: HedgeAssignment['pairId']): HedgeAssignment => ({
+    id, pairId, environment: 'AUTHENTICATED_DEMO', venue: 'bybit-demo', accountId: venue.identity,
+    targetRatio: '1', toleranceQty: '0', driftThresholdQty: '0.001', reservedSpotQty: '0',
+  });
+  const reads = await venue.readAssignedHedges([
+    assignment('btc-primary', 'btc-spot-btcusdt-short'),
+    assignment('eth-primary', 'eth-spot-ethusdt-short'),
+  ]);
+  assert.deepEqual(reads.map(read => [read.observation.assignmentId, read.observation.spotQty,
+    read.observation.shortQty, read.instrument.step]), [
+    ['btc-primary', '0.006', '0.006', '0.001'],
+    ['eth-primary', '2.5', '2', '0.01'],
+  ]);
+  await assert.rejects(venue.readAssignedHedges([{
+    ...assignment('wrong-account', 'btc-spot-btcusdt-short'), accountId: 'other-account',
+  }]), { code: 'SOURCE_MISMATCH' });
 });
 
 test('Bybit fixture proves pinned Demo origin, exact signed parameters, order identity and evidence fallback', async () => {
