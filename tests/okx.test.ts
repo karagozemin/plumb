@@ -138,6 +138,10 @@ test('OKX Demo transport treats write transport failures as ambiguous and reject
     ...assignment(failed), venue: 'okx-demo', accountId: failed.identity,
   }, '0.01', 'plumb2-' + 'b'.repeat(29), '10', '59000'), { code: 'AMBIGUOUS_TRANSPORT' });
 
+  const wrongEnvironment = new OkxDemo('key', 'secret', 'pass', async () =>
+    Response.json({ code: '50101', msg: 'environment mismatch', data: [] }, { status: 401 }));
+  await assert.rejects(wrongEnvironment.readAssignedHedges([assignment(wrongEnvironment)]), { code: 'AUTH_ERROR' });
+
   const wrongMode = new OkxDemo('key', 'secret', 'pass', async input => {
     const path = new URL(String(input)).pathname;
     const data = path === '/api/v5/account/config' ? [{ acctLv: '2', posMode: 'long_short_mode' }]

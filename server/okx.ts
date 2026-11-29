@@ -212,24 +212,28 @@ export class OkxDemo implements V2ExecutionVenue {
     } catch {
       throw new PlumbError('AMBIGUOUS_TRANSPORT', 'OKX request outcome is unknown.', 502);
     }
-    if (response.status === 429) {
+    let envelope: JsonObject | null = null;
+    try { envelope = object(await response.json()); } catch { /* Classified below from HTTP status. */ }
+    const code = envelope && typeof envelope.code === 'string' ? envelope.code : null;
+    const authCodes = ['50101', '50102', '50105', '50106', '50110', '50111', '50113', '50114', '50119', '50120', '50123'];
+    if (code && authCodes.includes(code)) {
+      throw new PlumbError('AUTH_ERROR', `Check the OKX Demo key, passphrase, permissions, region and system clock (code ${code}).`, 401);
+    }
+    if (response.status === 429 || code === '50011' || code === '50040') {
       this.blockedUntil = Date.now() + 10_000;
       throw new PlumbError('RATE_LIMIT', 'OKX rate limit reached.', 503);
     }
     if (!response.ok) {
+      if (body && response.status >= 500) {
+        throw new PlumbError('AMBIGUOUS_TRANSPORT', `OKX write returned HTTP ${response.status}.`, 502);
+      }
+      if (body && code) throw new PlumbError('EXCHANGE_REJECTED', `OKX rejected the order (code ${code}).`);
       if (body) throw new PlumbError('AMBIGUOUS_TRANSPORT', `OKX write returned HTTP ${response.status}.`, 502);
       throw new PlumbError('VENUE_ERROR', `OKX returned HTTP ${response.status}.`, 502);
     }
-    let envelope: JsonObject;
-    try { envelope = object(await response.json()); }
-    catch { return invalid(); }
-    const code = text(envelope.code);
+    if (!envelope || code === null) return invalid();
     if (code !== '0') {
-      if (['50101', '50102', '50105', '50106', '50110', '50111', '50113', '50114', '50119', '50120', '50123'].includes(code)) {
-        throw new PlumbError('AUTH_ERROR', `Check the OKX Demo key, passphrase, permissions, region and system clock (code ${code}).`, 401);
-      }
       if (body && /^5(1|2)/.test(code)) throw new PlumbError('EXCHANGE_REJECTED', `OKX rejected the order (code ${code}).`);
-      if (['50011', '50040'].includes(code)) throw new PlumbError('RATE_LIMIT', 'OKX rate limit reached.', 503);
       throw new PlumbError('VENUE_ERROR', `OKX returned error code ${code}.`, 502);
     }
     if (!Array.isArray(envelope.data)) return invalid();
