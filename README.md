@@ -6,6 +6,8 @@ PLUMB monitors hedge integrity on Even Realities G2. A trader explicitly pairs B
 
 Built for the **Exchanges & Stocks** track of the Heads Up Even Realities Hackathon.
 
+[Watch the 87-second official simulator walkthrough](https://github.com/karagozemin/plumb/releases/download/v1.0.0/plumb-demo.mp4) · [Download the Even Hub package](https://github.com/karagozemin/plumb/releases/download/v1.0.0/PLUMB.ehpk)
+
 ![PLUMB companion showing short exposure in Paper Demo](docs/evidence/companion-alert.png)
 
 ## Try Judge Mode

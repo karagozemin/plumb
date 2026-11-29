@@ -22,6 +22,7 @@ Even AI can explain hedging. PLUMB observes the customer's explicitly paired pos
 
 ## Submission fields
 
-- Public repository URL and demo video URL are pending publication.
+- Public repository [karagozemin/plumb](https://github.com/karagozemin/plumb)
+- Demo video [87-second Paper Demo walkthrough](https://github.com/karagozemin/plumb/releases/download/v1.0.0/plumb-demo.mp4)
 - Include `PLUMB.ehpk` if the submission supports file attachments.
 - Team details and any pre-build-week work should be declared by the submitter.

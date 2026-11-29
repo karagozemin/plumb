@@ -13,6 +13,7 @@
 | `npm run build` | Passed. |
 | `npm run pack` | Official CLI produced `PLUMB.ehpk` and stamped minimum app version 2.2.10. |
 | Official simulator | Built local app and offline bundle each passed monitor, alert, detail, preview, default cancel, deliberate approval, verified result, receipt, and root exit dialog. |
+| Recording | An 87.2-second H.264/AAC video captured the official framebuffer and companion in one linked paper session. Both cancellation and verified quantities were checked during recording. |
 | Companion | Installed Chrome completed Paper Demo including cancellation, confirmation, verified receipt, Demo setup diagnostics and a 390 px viewport. |
 | Public exchange reads | Bybit Demo instruments and public Bybit tickers both returned HTTP 200. BTCUSDT metadata parsed from the Demo result. |
 | Authenticated exchange | No Demo credentials were configured. No authenticated request or order was sent. |

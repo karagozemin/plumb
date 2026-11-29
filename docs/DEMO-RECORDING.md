@@ -1,6 +1,8 @@
 # Record the PLUMB demo
 
-Target 90–150 seconds. Maximum three minutes. Capture the companion and the official Even Hub simulator on the same screen. Use the shared paper-session command in the companion. Hide terminals, local unlock codes, bookmarks, and unrelated windows.
+The released [87-second narrated recording](https://github.com/karagozemin/plumb/releases/download/v1.0.0/plumb-demo.mp4) captures the running companion and the actual simulator framebuffer in one paper session. It can be recreated on macOS with `node scripts/record-demo.mjs /tmp/plumb-demo.mp4` while the production app runs. The recorder uses installed Chrome, the official simulator, FFmpeg and macOS speech synthesis.
+
+For a manual recording, target 90–150 seconds. Maximum three minutes. Capture the companion and the official Even Hub simulator on the same screen. Use the shared paper-session command in the companion. Hide terminals, local unlock codes, bookmarks, and unrelated windows.
 
 | Time | Action and narration |
 |---|---|

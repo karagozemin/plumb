@@ -1,6 +1,6 @@
 # Demo proof
 
-The linked [run record](evidence/paper-run.json) came from the running production build and official Even Hub simulator 0.9.5, using SDK 0.0.16. The capture ran on macOS Apple Silicon on 29 November 2026 at 18:18 Türkiye time. The repository history ties the evidence to the tagged release.
+The linked [run record](evidence/paper-run.json) came from the running production build and official Even Hub simulator 0.9.5, using SDK 0.0.16. The capture ran on macOS Apple Silicon on 29 November 2026 at 18:18 Türkiye time. The implementation tested in this run is [commit `2a7af29`](https://github.com/karagozemin/plumb/commit/2a7af29). The [recorded walkthrough](https://github.com/karagozemin/plumb/releases/download/v1.0.0/plumb-demo.mp4) uses a separate Paper Demo session.
 
 | Step | Observed result |
 |---|---|
