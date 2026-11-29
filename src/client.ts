@@ -7,6 +7,7 @@ import type { PortfolioPayload } from '../shared/portfolio.ts';
 import type { HedgeAssignment } from '../shared/registry.ts';
 import type { RiskEvent } from '../shared/events.ts';
 import type { V2RepairPreview } from '../shared/v2-repair.ts';
+import type { V2ExecutionRecord } from '../shared/v2-execution.ts';
 
 export interface AppClient {
   readonly mode: Mode;
@@ -25,8 +26,10 @@ export interface AppClient {
   }): Promise<HedgeAssignment>;
   events?(): Promise<RiskEvent[]>;
   eventsCsv?(): Promise<string>;
-  previewV2?(input: { assignmentId: string; maxBookAgeMs: number; maxSlippageBps: string;
+  previewV2?(input: { assignmentId: string; action: 'REDUCE_SHORT' | 'REDUCE_SPOT'; maxBookAgeMs: number; maxSlippageBps: string;
     maxFeeBps: string; maxNotionalUsdt: string }): Promise<V2RepairPreview>;
+  confirmV2?(previewId: string): Promise<V2ExecutionRecord>;
+  executionV2?(id: string): Promise<V2ExecutionRecord>;
 }
 
 export const modeLabel = (mode: Mode) => mode === 'paper' ? 'PAPER DEMO' : 'BYBIT DEMO';
@@ -155,8 +158,10 @@ export class RemoteClient implements AppClient {
     if (this.current !== 'demo' || !this.demoToken) return Promise.reject(new PlumbError('UNAUTHORIZED', 'Unlock the Demo session.', 401));
     return requestText('demo/v2/events.csv', this.demoToken);
   }
-  previewV2(input: { assignmentId: string; maxBookAgeMs: number; maxSlippageBps: string;
+  previewV2(input: { assignmentId: string; action: 'REDUCE_SHORT' | 'REDUCE_SPOT'; maxBookAgeMs: number; maxSlippageBps: string;
     maxFeeBps: string; maxNotionalUsdt: string }) { return this.send<V2RepairPreview>('v2/repair/preview', input); }
+  confirmV2(previewId: string) { return this.send<V2ExecutionRecord>('v2/repair/confirm', { previewId, approve: true }); }
+  executionV2(id: string) { return this.send<V2ExecutionRecord>('v2/execution/' + id); }
 }
 
 export function embeddedPaper(hosted = false): AppClient {

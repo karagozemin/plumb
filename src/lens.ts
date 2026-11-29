@@ -3,11 +3,14 @@ import { PlumbError, STALE_MS, unresolved } from '../shared/types.ts';
 import type { HedgeStatus, Mode, Ticket } from '../shared/types.ts';
 import type { AppClient } from './client.ts';
 import type { PortfolioPayload } from '../shared/portfolio.ts';
+import type { V2RepairPreview } from '../shared/v2-repair.ts';
+import type { V2ExecutionRecord } from '../shared/v2-execution.ts';
 import { modeLabel } from './client.ts';
 import { age, btc, compact, percent } from './format.ts';
 
 export type Gesture = 'tap' | 'up' | 'down' | 'back' | 'long';
-type Page = 'home' | 'detail' | 'radar-detail' | 'preview' | 'confirm' | 'receipt' | 'scenario';
+type Page = 'home' | 'detail' | 'radar-detail' | 'v2-preview' | 'v2-confirm' | 'v2-receipt' |
+  'preview' | 'confirm' | 'receipt' | 'scenario';
 export interface LensFrame {
   code: string;
   title: string;
@@ -54,6 +57,9 @@ export class LensController {
   private portfolioReadAt = 0;
   private selectedHedge = 0;
   private portfolioError = '';
+  private v2Preview: V2RepairPreview | null = null;
+  private v2Execution: V2ExecutionRecord | null = null;
+  private v2Armed = false;
 
   constructor(api: AppClient, onExit: () => void) {
     this.api = api;
@@ -99,6 +105,9 @@ export class LensController {
     this.portfolioReadAt = 0;
     this.selectedHedge = 0;
     this.portfolioError = '';
+    this.v2Preview = null;
+    this.v2Execution = null;
+    this.v2Armed = false;
     this.emit();
     void this.refresh();
   }
@@ -116,6 +125,13 @@ export class LensController {
   get pending(): boolean { return this.busy || unresolved(this.state.execution); }
   get portfolio(): PortfolioPayload | null { return this.portfolioState; }
   get portfolioIssue(): string { return this.portfolioError; }
+  get latestV2Execution(): V2ExecutionRecord | null { return this.v2Execution; }
+  reviewV2(preview: V2RepairPreview): void {
+    this.v2Preview = preview;
+    this.v2Armed = false;
+    this.page = 'v2-preview';
+    this.emit();
+  }
   history() { return this.api.history?.() ?? Promise.resolve([]); }
   get notice(): string { return Date.now() < this.feedbackUntil ? this.feedback : ''; }
   get seconds(): number {
@@ -154,6 +170,15 @@ export class LensController {
         } finally {
           this.portfolioReadAt = Date.now();
         }
+      }
+      if (generation === this.generation && this.v2Execution && this.api.executionV2 &&
+          ['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(this.v2Execution.state)) {
+        try {
+          this.v2Execution = await this.api.executionV2(this.v2Execution.id);
+          if (!['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(this.v2Execution.state)) {
+            this.page = 'v2-receipt';
+          }
+        } catch { /* Keep the V2 execution unresolved without degrading the independent v1 status. */ }
       }
     }).catch((error: unknown) => {
       if (generation !== this.generation) return;
@@ -231,6 +256,13 @@ export class LensController {
       return;
     }
     if (gesture === 'back') {
+      if (this.page === 'v2-preview' || this.page === 'v2-confirm' || this.page === 'v2-receipt') {
+        this.v2Preview = null;
+        this.v2Armed = false;
+        this.page = 'home';
+        this.emit();
+        return;
+      }
       if (this.ticket) return this.cancel();
       if (this.page === 'home') this.onExit();
       else {
@@ -239,6 +271,34 @@ export class LensController {
         if (result) this.resultSeen = result.id;
         this.emit();
       }
+      return;
+    }
+    if (this.page === 'v2-confirm') {
+      if (gesture === 'up' || gesture === 'down') {
+        this.v2Armed = !this.v2Armed;
+        this.emit();
+      } else if (gesture === 'tap') {
+        if (!this.v2Armed || !this.v2Preview || !this.api.confirmV2) {
+          this.v2Preview = null;
+          this.v2Armed = false;
+          this.page = 'radar-detail';
+          this.emit();
+          return;
+        }
+        const preview = this.v2Preview;
+        await this.action('SUBMITTING ONCE', async () => {
+          this.v2Execution = await this.api.confirmV2!(preview.id);
+          this.page = 'v2-receipt';
+        });
+      }
+      return;
+    }
+    if (this.page === 'v2-preview') {
+      if (gesture === 'tap') { this.page = 'v2-confirm'; this.v2Armed = false; this.emit(); }
+      return;
+    }
+    if (this.page === 'v2-receipt') {
+      if (gesture === 'tap') { this.v2Preview = null; this.page = 'home'; this.emit(); }
       return;
     }
     const radarItems = status.mode === 'demo' ? this.portfolioState?.items ?? [] : [];
@@ -346,6 +406,26 @@ export class LensController {
         'Residual ' + compact(fill.afterRisk?.netUsdt ?? null) + ' USDT', 'Tap to return');
     }
     if (this.notice) return make('notice', 'ACTION BLOCKED', short(this.notice), 'Review current account state', 'See companion for details');
+    if (this.v2Execution && ['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(this.v2Execution.state)) {
+      return make('v2-pending', this.v2Execution.state.replace('_', ' '), `${btc(this.v2Execution.filledQty)} filled`,
+        this.v2Execution.note, 'One submission · verification pending');
+    }
+    if (this.v2Preview && this.page === 'v2-preview') {
+      return make('v2-preview', this.v2Preview.action.replace('_', ' '),
+        `${this.v2Preview.quote.side} ${btc(this.v2Preview.quote.qty)} ${this.v2Preview.risk.asset}`,
+        `${this.v2Preview.quote.slippageBps} bps slip · ${this.v2Preview.quote.estimatedFeeUsdt} fee`,
+        'Tap approval  /  Double-tap back');
+    }
+    if (this.v2Preview && this.page === 'v2-confirm') {
+      return make(this.v2Armed ? 'v2-armed' : 'v2-confirm', this.v2Armed ? '> CONFIRM DEMO REPAIR' : '> CANCEL',
+        `${this.v2Preview.quote.side} ${btc(this.v2Preview.quote.qty)} ${this.v2Preview.risk.asset}`,
+        'One-use approval · expires soon', this.v2Armed ? 'Tap submit  /  Swipe cancel' : 'Swipe confirm  /  Tap cancel');
+    }
+    if (this.v2Execution && this.page === 'v2-receipt') {
+      return make('v2-receipt', this.v2Execution.state.replace('_', ' '),
+        `${btc(this.v2Execution.filledQty)} / ${btc(this.v2Execution.preview.quote.qty)} filled`,
+        this.v2Execution.note, 'Tap return  /  See companion');
+    }
     const radarItems = s.mode === 'demo' ? this.portfolioState?.items ?? [] : [];
     const radar = radarItems[this.selectedHedge];
     if (radar && this.page === 'radar-detail') {

@@ -127,7 +127,9 @@ The Bybit adapter now has pair-generic BTC/ETH/SOL primitives for reduce-only ma
 
 The V2 execution service serializes confirmations, persists `SUBMITTING` and consumes an exact one-use assignment/quantity grant before calling the venue. Duplicate confirmation returns the same journal record. Lost responses become `UNKNOWN_OUTCOME`; restart reconciliation searches by the original client ID and never resubmits. Terminal fills must equal venue cumulative quantity and the resulting signed wallet/position observation before `VERIFIED`; partial terminal fills become `RESIDUAL_EXPOSURE` without a follow-up order. The HTTP gate defaults closed and requires both Demo writes enabled and `PLUMB_V2_DEMO_GRANT=id:assignment:REDUCE_SHORT:qty`.
 
-Spot-excess reduction has a separate pure model that walks bids and enforces owned inventory, quantity precision and `reservedSpotQty`. It is labeled `inventoryOnly`, never `reduceOnly`, and remains disconnected from venue execution until separate `REDUCE_SPOT` authorization and spot metadata validation are complete.
+Spot-excess reduction has a separate model that walks bids and enforces owned inventory, current spot `basePrecision`, `minOrderAmt`, `maxMarketOrderQty` and `reservedSpotQty`. It is labeled `inventoryOnly`, never `reduceOnly`. Bybit orders explicitly set `isLeverage=0`, `marketUnit=baseCoin` and `orderFilter=Order`. Execution requires a distinct `REDUCE_SPOT` grant; verification requires the wallet to decrease by the unique filled quantity while the assigned short remains unchanged.
+
+Both actions use the same G2 discipline: pair preview, default Cancel, deliberate swipe to arm, tap to submit once, pending verification, and a terminal verified/residual/unresolved receipt. A server without the exact action/assignment/quantity grant rejects confirmation before durable intent or venue submission.
 
 ## Delivery status
 

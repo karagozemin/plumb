@@ -7,7 +7,7 @@
 | Check | Result |
 |---|---|
 | Branch and version | `v2-development`, package `2.0.0-dev.0`; `v1.1.0` tag preserved. |
-| `npm test` | 62 passing behavioral tests, including durable V2 concurrency/restart/partial-fill recovery and reserved-inventory spot-reduction math. |
+| `npm test` | 65 passing behavioral tests, including bidirectional V2 execution, action-specific grants and G2 default-Cancel confirmation. |
 | `npm run typecheck` | Passed with strict TypeScript checks. |
 | `npm run build` | Passed. |
 | `npm run build:site` | Passed; hosted profile remains Paper-only. |

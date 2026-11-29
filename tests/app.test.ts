@@ -14,6 +14,8 @@ import { PAIR } from '../shared/types.ts';
 import type { HedgeAssignment } from '../shared/registry.ts';
 import { portfolioOverview } from '../shared/portfolio.ts';
 import type { HedgeObservation, PortfolioPayload } from '../shared/portfolio.ts';
+import type { V2RepairPreview } from '../shared/v2-repair.ts';
+import type { V2ExecutionRecord } from '../shared/v2-execution.ts';
 import type { Execution, HedgeStatus, Ticket } from '../shared/types.ts';
 import type { AppClient } from '../src/client.ts';
 import { gestureOf } from '../src/glasses.ts';
@@ -176,10 +178,20 @@ test('v2 G2 Risk Radar ranks pairs, cycles with swipe and opens pair inspection'
     { assignment: ethAssignment, observation: observation(ethAssignment, '2', '2', '3000') },
   ], ['-5', '5'], demo.at);
   const portfolio: PortfolioPayload = { ...overview, instruments: {} };
+  let confirmations = 0;
+  let lensPreview: V2RepairPreview;
   const api: AppClient = {
     mode: 'demo', status: () => repair.status(), portfolio: async () => portfolio,
     preview: () => repair.preview(PAIR), confirm: id => repair.confirm(id), cancel: id => repair.cancel(id),
     scenario: async () => {}, register: async () => repair.status(),
+    confirmV2: async () => {
+      confirmations++;
+      return { id: lensPreview.id, assignment: btcAssignment, preview: lensPreview,
+        linkId: 'plumb2-' + 'a'.repeat(29), orderId: 'order', state: 'VERIFIED', exchangeStatus: 'Filled',
+        fills: [{ id: 'fill', qty: '0.004', price: '60000', at: demo.at }], filledQty: '0.004',
+        startedAt: demo.at, updatedAt: demo.at, after: observation(btcAssignment, '0.006', '0.006', '60000'),
+        afterRisk: null, note: 'Verified fixture.' } satisfies V2ExecutionRecord;
+    },
   };
   const lens = new LensController(api, () => assert.fail('Unexpected exit'));
   await lens.refresh();
@@ -192,4 +204,28 @@ test('v2 G2 Risk Radar ranks pairs, cycles with swipe and opens pair inspection'
   assert.match(lens.frame().primary, /SPOT \+2/);
   await lens.input('back');
   assert.equal(lens.frame().code, 'risk-radar');
+  lensPreview = {
+    id: '33333333-3333-4333-8333-333333333333', assignmentId: btcAssignment.id,
+    pairId: btcAssignment.pairId, environment: btcAssignment.environment, action: 'REDUCE_SHORT',
+    createdAt: demo.at, expiresAt: demo.at + 20_000,
+    observation: observation(btcAssignment, '0.006', '0.010', '60000'), risk: overview.items[0]!,
+    instrument: { step: '0.001', minQty: '0.001', maxMarketQty: '10', minNotional: '5', trading: true },
+    bounds: { maxBookAgeMs: 2_000, maxSlippageBps: '10', maxFeeBps: '10', maxNotionalUsdt: '500' },
+    quote: { symbol: 'BTCUSDT', side: 'Buy', reduceOnly: true, qty: '0.004', referencePrice: '60000',
+      bestBid: '59990', bestAsk: '60010', midPrice: '60000', averageFillPrice: '60010', worstFillPrice: '60010',
+      grossNotionalUsdt: '240.04', estimatedFeeUsdt: '0.132', spreadBps: '3.3333', slippageBps: '1.6667',
+      priceBound: '60060', expectedNetQty: '0', bookObservedAt: demo.at, bookAgeMs: 0, levelsConsumed: 1 },
+  };
+  lens.reviewV2(lensPreview);
+  await lens.input('tap');
+  assert.equal(lens.frame().code, 'v2-confirm');
+  await lens.input('tap');
+  assert.equal(confirmations, 0);
+  lens.reviewV2(lensPreview);
+  await lens.input('tap');
+  await lens.input('down');
+  assert.equal(lens.frame().code, 'v2-armed');
+  await lens.input('tap');
+  assert.equal(confirmations, 1);
+  assert.equal(lens.frame().code, 'v2-receipt');
 });

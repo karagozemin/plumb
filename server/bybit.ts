@@ -8,8 +8,8 @@ import { definition } from '../shared/registry.ts';
 import type { HedgeAsset, HedgeAssignment, HedgeDefinition } from '../shared/registry.ts';
 import type { AuthenticatedHedgeRead } from '../shared/portfolio.ts';
 import type { AccountExecutionEvidence } from '../shared/events.ts';
-import { quoteReduceShort } from '../shared/liquidity.ts';
-import type { ExecutionBounds, OrderBook, ReduceShortQuote } from '../shared/liquidity.ts';
+import { quoteReduceShort, quoteReduceSpot } from '../shared/liquidity.ts';
+import type { ExecutionBounds, OrderBook, ReduceShortQuote, ReduceSpotQuote } from '../shared/liquidity.ts';
 import { measureAssignedHedge } from '../shared/portfolio.ts';
 
 export const DEMO_HOST = 'https://api-demo.bybit.com';
@@ -136,6 +136,22 @@ export function instrument(result: ObjectValue, pair: HedgeDefinition = definiti
   const maxMarketQty = positive(lot.maxMktOrderQty);
   if (new D(minQty).gt(maxMarketQty) || new D(step).gt(maxMarketQty)) return invalid();
   return { step, minQty, maxMarketQty, minNotional: positive(lot.minNotionalValue), trading: true };
+}
+
+export function spotInstrument(result: ObjectValue, pair: HedgeDefinition): Instrument {
+  const list = rows(result, 'spot');
+  if (list.length !== 1) return invalid();
+  const row = list[0]!;
+  sameSymbol(row, pair.spotSymbol);
+  const lot = object(row.lotSizeFilter);
+  if (row.baseCoin !== pair.asset || row.quoteCoin !== pair.quote || row.status !== 'Trading') {
+    unsupported(`${pair.spotSymbol} spot is outside the supported inventory configuration.`);
+  }
+  const step = positive(lot.basePrecision);
+  const maxMarketQty = positive(lot.maxMarketOrderQty);
+  const minNotional = positive(lot.minOrderAmt);
+  if (new D(step).gt(maxMarketQty)) return invalid();
+  return { step, minQty: step, maxMarketQty, minNotional, trading: true };
 }
 
 function accountMode(result: ObjectValue): string {
@@ -496,6 +512,57 @@ export class BybitDemo implements VenueAdapter {
     return id(result.orderId);
   }
 
+  async spotRepairQuote(assignment: HedgeAssignment, bounds: ExecutionBounds, feeBps: string): Promise<{
+    read: AuthenticatedHedgeRead; instrument: Instrument; quote: ReduceSpotQuote;
+  }> {
+    const pair = definition(assignment.pairId);
+    const [reads, filters, ticker, bookWire, ordersWire] = await Promise.all([
+      this.readAssignedHedges([assignment]),
+      this.request('/v5/market/instruments-info', { category: 'spot', symbol: pair.spotSymbol }, undefined, false),
+      this.request('/v5/market/tickers', { category: 'spot', symbol: pair.spotSymbol }, undefined, false),
+      this.request('/v5/market/orderbook', { category: 'spot', symbol: pair.spotSymbol, limit: '50' }, undefined, false),
+      this.request('/v5/order/realtime', { category: 'spot', symbol: pair.spotSymbol, openOnly: '0', limit: '50' }),
+    ]);
+    const read = reads[0];
+    if (!read) return invalid();
+    if (rows(ordersWire.result, 'spot').length || ordersWire.result.nextPageCursor) {
+      throw new PlumbError('CONFLICTING_ORDER', `Resolve open ${pair.spotSymbol} spot orders before inventory reduction.`);
+    }
+    const tickerRows = rows(ticker.result, 'spot');
+    if (tickerRows.length !== 1) return invalid();
+    const tickerRow = tickerRows[0]!;
+    sameSymbol(tickerRow, pair.spotSymbol);
+    const currentInstrument = spotInstrument(filters.result, pair);
+    return {
+      read,
+      instrument: currentInstrument,
+      quote: quoteReduceSpot({
+        symbol: pair.spotSymbol, spotQty: read.observation.spotQty, shortQty: read.observation.shortQty,
+        targetRatio: assignment.targetRatio, reservedSpotQty: assignment.reservedSpotQty,
+        referencePrice: positive(tickerRow.lastPrice), feeBps, instrument: currentInstrument,
+        book: orderBook(bookWire.result, pair, bookWire.at), bounds, now: Date.now(),
+      }),
+    };
+  }
+
+  async submitAssignedSpotReduction(assignment: HedgeAssignment, qty: string, linkId: string,
+    maxSlippageBps: string): Promise<string> {
+    const pair = definition(assignment.pairId);
+    if (assignment.environment !== 'AUTHENTICATED_DEMO' || assignment.venue !== 'bybit-demo' ||
+        assignment.accountId !== this.identity || !/^plumb2-[a-f0-9]{29}$/.test(linkId)) {
+      throw new PlumbError('SOURCE_MISMATCH', 'The spot reduction is not bound to this Bybit Demo assignment.');
+    }
+    const tolerance = new D(decimal(maxSlippageBps)).div(100);
+    if (tolerance.lte(0) || tolerance.gt(10)) throw new PlumbError('INVALID_BOUND', 'Spot slippage bound is invalid.');
+    const { result } = await this.request('/v5/order/create', {}, {
+      category: 'spot', symbol: pair.spotSymbol, side: 'Sell', orderType: 'Market', qty: positive(qty),
+      marketUnit: 'baseCoin', isLeverage: 0, orderFilter: 'Order', orderLinkId: linkId,
+      slippageToleranceType: 'Percent', slippageTolerance: tolerance.toFixed(2),
+    });
+    if (result.orderLinkId !== linkId) return invalid();
+    return id(result.orderId);
+  }
+
   async assignedOrderEvidence(assignment: HedgeAssignment, linkId: string, orderId: string | null,
     startedAt: number): Promise<OrderEvidence> {
     const pair = definition(assignment.pairId);
@@ -529,6 +596,42 @@ export class BybitDemo implements VenueAdapter {
     const exchangeStatus = text(order.orderStatus);
     const state = Object.hasOwn(TERMINALS, exchangeStatus) ? TERMINALS[exchangeStatus]!
       : ['New', 'PartiallyFilled', 'Created', 'Untriggered', 'Triggered'].includes(exchangeStatus) ? 'OPEN' : 'UNKNOWN';
+    return { orderId: identity, state, exchangeStatus, fills, cumulativeQty: decimal(order.cumExecQty),
+      terminalAt: state === 'OPEN' || state === 'UNKNOWN' ? null : time(order.updatedTime) };
+  }
+
+  async assignedSpotOrderEvidence(assignment: HedgeAssignment, linkId: string, orderId: string | null,
+    startedAt: number): Promise<OrderEvidence> {
+    const pair = definition(assignment.pairId);
+    if (assignment.environment !== 'AUTHENTICATED_DEMO' || assignment.venue !== 'bybit-demo' ||
+        assignment.accountId !== this.identity || !/^plumb2-[a-f0-9]{29}$/.test(linkId)) {
+      throw new PlumbError('SOURCE_MISMATCH', 'The spot evidence is not bound to this assignment.');
+    }
+    const params = { category: 'spot', symbol: pair.spotSymbol, orderLinkId: linkId };
+    let list = rows((await this.request('/v5/order/realtime', params)).result, 'spot');
+    if (!list.length) list = rows((await this.request('/v5/order/history', params)).result, 'spot');
+    if (list.length > 1) return invalid();
+    const order = list[0];
+    if (order && (order.symbol !== pair.spotSymbol || order.orderLinkId !== linkId || order.side !== 'Sell' ||
+        order.orderType !== 'Market')) return invalid();
+    const identity = order ? id(order.orderId) : orderId;
+    if (orderId && identity !== orderId) return invalid();
+    const trades = await this.paged('/v5/execution/list', {
+      ...params, ...(identity ? { orderId: identity } : {}), execType: 'Trade', limit: '100',
+      startTime: String(Math.max(startedAt - 5_000, Date.now() - 6 * 86_400_000)),
+    }, 'spot');
+    let inferredId = identity;
+    const fills = rows(trades.result, 'spot').map((row): Fill => {
+      const actualId = id(row.orderId);
+      if (row.symbol !== pair.spotSymbol || row.orderLinkId !== linkId || row.side !== 'Sell' ||
+          row.orderType !== 'Market' || row.execType !== 'Trade' || (inferredId && actualId !== inferredId)) return invalid();
+      inferredId = actualId;
+      return { id: id(row.execId), qty: positive(row.execQty), price: positive(row.execPrice), at: time(row.execTime) };
+    });
+    if (!order) return { orderId: inferredId, state: 'UNKNOWN', exchangeStatus: null, cumulativeQty: '0', terminalAt: null, fills };
+    const exchangeStatus = text(order.orderStatus);
+    const state = Object.hasOwn(TERMINALS, exchangeStatus) ? TERMINALS[exchangeStatus]!
+      : ['New', 'PartiallyFilled', 'Created'].includes(exchangeStatus) ? 'OPEN' : 'UNKNOWN';
     return { orderId: identity, state, exchangeStatus, fills, cumulativeQty: decimal(order.cumExecQty),
       terminalAt: state === 'OPEN' || state === 'UNKNOWN' ? null : time(order.updatedTime) };
   }

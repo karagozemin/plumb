@@ -7,7 +7,7 @@ import type { KeyValueStore } from './adapter.ts';
 import type { ExecutionState, Fill, OrderEvidence } from './types.ts';
 import { PlumbError } from './types.ts';
 import type { V2RepairPreview, V2PreviewStore } from './v2-repair.ts';
-import type { ExecutionBounds, ReduceShortQuote } from './liquidity.ts';
+import type { ExecutionBounds, ReduceShortQuote, ReduceSpotQuote } from './liquidity.ts';
 
 export interface V2ExecutionRecord {
   id: string;
@@ -36,9 +36,16 @@ export interface V2ExecutionVenue {
   repairQuote(assignment: HedgeAssignment, bounds: ExecutionBounds, feeBps: string): Promise<{
     read: AuthenticatedHedgeRead; quote: ReduceShortQuote;
   }>;
+  spotRepairQuote(assignment: HedgeAssignment, bounds: ExecutionBounds, feeBps: string): Promise<{
+    read: AuthenticatedHedgeRead; instrument: import('./types.ts').Instrument; quote: ReduceSpotQuote;
+  }>;
   submitAssignedReduceShort(assignment: HedgeAssignment, qty: string, linkId: string,
     maxSlippageBps: string): Promise<string>;
   assignedOrderEvidence(assignment: HedgeAssignment, linkId: string, orderId: string | null,
+    startedAt: number): Promise<OrderEvidence>;
+  submitAssignedSpotReduction(assignment: HedgeAssignment, qty: string, linkId: string,
+    maxSlippageBps: string): Promise<string>;
+  assignedSpotOrderEvidence(assignment: HedgeAssignment, linkId: string, orderId: string | null,
     startedAt: number): Promise<OrderEvidence>;
   readAssignedHedges(assignments: readonly HedgeAssignment[]): Promise<AuthenticatedHedgeRead[]>;
 }
@@ -46,7 +53,7 @@ export interface V2ExecutionVenue {
 export interface V2ExecutionOptions {
   writable: boolean;
   feeBps: string;
-  grant?: { id: string; assignmentId: string; qty: string; action: 'REDUCE_SHORT' };
+  grant?: { id: string; assignmentId: string; qty: string; action: 'REDUCE_SHORT' | 'REDUCE_SPOT' };
   now?: () => number;
   uuid?: () => string;
 }
@@ -109,19 +116,25 @@ export class V2ExecutionService {
     if (unresolved) throw new PlumbError('UNKNOWN_OUTCOME', 'An unresolved V2 order locks new repairs.');
     if (!this.options.writable) throw new PlumbError('WRITES_DISABLED', 'V2 Demo writes are disabled.', 403);
     const grant = this.options.grant;
-    if (!grant || journal.consumedGrants.includes(grant.id) || grant.action !== 'REDUCE_SHORT' ||
+    if (!grant || journal.consumedGrants.includes(grant.id) || grant.action !== preview.action ||
         grant.assignmentId !== preview.assignmentId || !new D(decimal(grant.qty)).eq(preview.quote.qty)) {
       throw new PlumbError('DEMO_GRANT_MISMATCH', 'This one-use Demo authorization does not match the preview.', 403);
     }
   }
 
-  private samePreflight(before: V2RepairPreview, current: { read: AuthenticatedHedgeRead; quote: ReduceShortQuote }): boolean {
+  private samePreflight(before: V2RepairPreview, current: { read: AuthenticatedHedgeRead; quote: ReduceShortQuote | ReduceSpotQuote;
+    instrument?: import('./types.ts').Instrument }): boolean {
+    const currentPriceBound = 'priceBound' in current.quote ? current.quote.priceBound : current.quote.priceFloor;
+    const approvedPriceBound = 'priceBound' in before.quote ? before.quote.priceBound : before.quote.priceFloor;
+    const priceSafe = 'priceBound' in before.quote
+      ? new D(current.quote.worstFillPrice).lte(approvedPriceBound)
+      : new D(current.quote.worstFillPrice).gte(approvedPriceBound);
     return current.read.observation.spotQty === before.observation.spotQty &&
       current.read.observation.shortQty === before.observation.shortQty &&
       current.read.observation.environment === before.environment &&
-      JSON.stringify(current.read.instrument) === JSON.stringify(before.instrument) &&
+      JSON.stringify(current.instrument ?? current.read.instrument) === JSON.stringify(before.instrument) &&
       new D(current.quote.qty).eq(before.quote.qty) &&
-      new D(current.quote.worstFillPrice).lte(before.quote.priceBound) &&
+      currentPriceBound.length > 0 && priceSafe &&
       new D(current.quote.grossNotionalUsdt).lte(before.bounds.maxNotionalUsdt);
   }
 
@@ -135,7 +148,9 @@ export class V2ExecutionService {
         throw new PlumbError('EXPIRED_TICKET', 'The V2 repair preview is missing, mismatched or expired.');
       }
       this.assertAuthorized(preview);
-      const current = await this.venue.repairQuote(assignment, preview.bounds, this.options.feeBps);
+      const current = preview.action === 'REDUCE_SHORT'
+        ? await this.venue.repairQuote(assignment, preview.bounds, this.options.feeBps)
+        : await this.venue.spotRepairQuote(assignment, preview.bounds, this.options.feeBps);
       if (this.now() >= preview.expiresAt) throw new PlumbError('EXPIRED_TICKET', 'The preview expired during preflight.');
       if (!this.samePreflight(preview, current)) {
         throw new PlumbError('CHANGED_SNAPSHOT', 'Account, instrument or bounded book terms changed. Open a new preview.');
@@ -149,8 +164,9 @@ export class V2ExecutionService {
       this.save(execution, true);
       let orderId: string;
       try {
-        orderId = await this.venue.submitAssignedReduceShort(assignment, preview.quote.qty, execution.linkId,
-          preview.bounds.maxSlippageBps);
+        orderId = preview.action === 'REDUCE_SHORT'
+          ? await this.venue.submitAssignedReduceShort(assignment, preview.quote.qty, execution.linkId, preview.bounds.maxSlippageBps)
+          : await this.venue.submitAssignedSpotReduction(assignment, preview.quote.qty, execution.linkId, preview.bounds.maxSlippageBps);
       } catch (error) {
         const rejected = error instanceof PlumbError && error.code === 'EXCHANGE_REJECTED';
         const next = { ...execution, state: rejected ? 'REJECTED' as const : 'UNKNOWN_OUTCOME' as const,
@@ -183,7 +199,9 @@ export class V2ExecutionService {
   private async reconcileRecord(record: V2ExecutionRecord): Promise<V2ExecutionRecord> {
     let evidence: OrderEvidence;
     try {
-      evidence = await this.venue.assignedOrderEvidence(record.assignment, record.linkId, record.orderId, record.startedAt);
+      evidence = record.preview.action === 'REDUCE_SHORT'
+        ? await this.venue.assignedOrderEvidence(record.assignment, record.linkId, record.orderId, record.startedAt)
+        : await this.venue.assignedSpotOrderEvidence(record.assignment, record.linkId, record.orderId, record.startedAt);
     } catch {
       const next = this.waiting(record, 'Order evidence is unavailable. New writes remain locked.');
       this.save(next);
@@ -228,8 +246,9 @@ export class V2ExecutionService {
     }
     const after = afterRead.observation;
     const afterRisk = measureAssignedHedge(record.assignment, after, [], this.now());
-    const expectedShort = new D(record.preview.observation.shortQty).minus(filled);
-    if (after.spotQty !== record.preview.observation.spotQty || !expectedShort.eq(after.shortQty)) {
+    const expectedShort = new D(record.preview.observation.shortQty).minus(record.preview.action === 'REDUCE_SHORT' ? filled : 0);
+    const expectedSpot = new D(record.preview.observation.spotQty).minus(record.preview.action === 'REDUCE_SPOT' ? filled : 0);
+    if (!expectedSpot.eq(after.spotQty) || !expectedShort.eq(after.shortQty)) {
       const waiting = this.waiting({ ...next, after, afterRisk }, 'Fresh account quantities do not corroborate the fills.');
       this.save(waiting);
       return waiting;

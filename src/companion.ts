@@ -62,6 +62,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
             <p>A read-only quote. Creating it cannot submit an exchange order.</p>
             <div class="quote-form">
               <label>Assignment<select id="quote-assignment"></select></label>
+              <label>Repair action<select id="quote-action"><option value="REDUCE_SHORT">Reduce excess short</option><option value="REDUCE_SPOT">Sell excess owned spot</option></select></label>
               <label>Max book age (ms)<input id="quote-age" value="2000" inputmode="numeric"></label>
               <label>Max slippage (bps)<input id="quote-slippage" value="10" inputmode="decimal"></label>
               <label>Max fee (bps)<input id="quote-fee" value="10" inputmode="decimal"></label>
@@ -235,7 +236,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     const preview = activeV2Preview;
     hide('quote-result', !preview);
     if (!preview) return;
-    text('quote-order', `${preview.quote.side} ${preview.quote.qty} ${preview.risk.asset} · reduce-only`);
+    text('quote-order', `${preview.quote.side} ${preview.quote.qty} ${preview.risk.asset} · ${preview.action === 'REDUCE_SHORT' ? 'reduce-only' : 'owned inventory only'}`);
     text('quote-fill', `${number(preview.quote.averageFillPrice)} avg · ${number(preview.quote.worstFillPrice)} worst · ${preview.quote.levelsConsumed} levels`);
     text('quote-cost', `${preview.quote.spreadBps} / ${preview.quote.slippageBps} bps`);
     text('quote-estimated-fee', `${preview.quote.estimatedFeeUsdt} USDT`);
@@ -464,9 +465,10 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     text('lens-secondary', frame.secondary);
     text('lens-footer', frame.footer);
     if (!hosted) {
-      text('tap', frame.code === 'armed' ? 'Submit repair' : frame.code === 'confirm' ? 'Cancel' :
-        frame.code === 'alert' ? 'Review hedge' : frame.code === 'preview' ? 'Review approval' : 'Tap');
-      text('swipe', frame.code === 'confirm' ? 'Select confirm' : frame.code === 'armed' ? 'Select cancel' : 'Swipe');
+      text('tap', ['armed', 'v2-armed'].includes(frame.code) ? 'Submit repair' : ['confirm', 'v2-confirm'].includes(frame.code) ? 'Cancel' :
+        frame.code === 'alert' ? 'Review hedge' : ['preview', 'v2-preview'].includes(frame.code) ? 'Review approval' : 'Tap');
+      text('swipe', ['confirm', 'v2-confirm'].includes(frame.code) ? 'Select confirm' :
+        ['armed', 'v2-armed'].includes(frame.code) ? 'Select cancel' : 'Swipe');
     }
     disable('paper-tab', lens.pending && !paper);
     disable('demo-tab', lens.pending && paper);
@@ -487,6 +489,10 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
       disable('register', !el<HTMLInputElement>('owns').checked || lens.pending);
     }
     receipt(status.execution);
+    const v2Execution = lens.latestV2Execution;
+    if (v2Execution) {
+      text('quote-message', `${v2Execution.state.replaceAll('_', ' ')} · ${v2Execution.filledQty} filled. ${v2Execution.note}`);
+    }
   }
 
   lens.subscribe(render);
@@ -584,6 +590,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
       try {
         activeV2Preview = await remote.previewV2({
           assignmentId: el<HTMLSelectElement>('quote-assignment').value,
+          action: el<HTMLSelectElement>('quote-action').value as 'REDUCE_SHORT' | 'REDUCE_SPOT',
           maxBookAgeMs: Number(el<HTMLInputElement>('quote-age').value),
           maxSlippageBps: el<HTMLInputElement>('quote-slippage').value,
           maxFeeBps: el<HTMLInputElement>('quote-fee').value,
@@ -591,6 +598,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
         });
         text('quote-message', 'Immutable quote prepared. No exchange order was submitted.');
         renderV2Preview();
+        lens.reviewV2(activeV2Preview);
       } catch (error) {
         text('quote-message', error instanceof Error ? error.message : 'Repair quote unavailable.');
       } finally {

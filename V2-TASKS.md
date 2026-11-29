@@ -36,16 +36,16 @@ All work in this file is post-submission and belongs on `v2-development`. Do not
 - [x] Add a pure fresh-order-book walk with fee, spread, slippage and expected-residual estimates.
 - [x] Enforce explicit preview bounds for book age, fee, slippage, notional, depth and precision.
 - [x] Connect quotes to the fresh Bybit order-book reader and persistent 20-second pair-scoped preview tickets.
-- [ ] Re-read account, book and bounds at confirmation and map them to verified bounded venue semantics.
+- [x] Re-read account, instrument, open orders, book and bounds at confirmation and map the approved bps bound to venue semantics.
 - [x] Generalize Bybit Demo reduce-only submission and order/fill evidence contracts for BTC, ETH and SOL behind the closed V2 write gate.
 - [x] Add pair-generic durable intent, duplicate-confirm serialization, ambiguous-outcome restart reconciliation and terminal partial-fill handling.
 - [x] Add pure bid-depth and reserved-inventory enforcement for spot reduction.
-- [ ] Connect spot metadata, preview, separate `REDUCE_SPOT` authorization and independently verified execution.
+- [x] Connect spot metadata, bid preview, separate `REDUCE_SPOT` authorization and independently verified wallet execution.
 
 ## Phase 5–8
 
 - [ ] Verify a complete OKX Demo adapter contract before enabling it.
 - [x] Implement the read-only 576×288 Risk Radar, pair inspection and stress display.
-- [ ] Complete pair-scoped preview, confirmation, pending and receipt screens after generalized execution is proven.
+- [x] Complete pair-scoped preview, default-Cancel confirmation, pending and receipt screens.
 - [ ] Add fault-injection and property-style invariants without a heavyweight dependency.
 - [ ] Produce a continuous authenticated simulator demonstration after credential rotation and explicit order authorization.

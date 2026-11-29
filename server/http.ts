@@ -130,11 +130,12 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
       demoEvents = new RiskEventJournal(demoStore);
       demoPortfolioStore = demoStore;
       demoPreviews = new V2PreviewStore(demoStore);
-      let v2Grant: { id: string; assignmentId: string; qty: string; action: 'REDUCE_SHORT' } | undefined;
+      let v2Grant: { id: string; assignmentId: string; qty: string; action: 'REDUCE_SHORT' | 'REDUCE_SPOT' } | undefined;
       if (env.PLUMB_V2_DEMO_GRANT) {
         const [grantId, assignmentId, action, qty, ...extra] = env.PLUMB_V2_DEMO_GRANT.split(':');
-        if (!grantId || !/^[a-zA-Z0-9-]{1,64}$/.test(grantId) || !assignmentId || action !== 'REDUCE_SHORT' ||
-            !qty || extra.length) throw new Error('PLUMB_V2_DEMO_GRANT requires id:assignment:REDUCE_SHORT:qty.');
+        if (!grantId || !/^[a-zA-Z0-9-]{1,64}$/.test(grantId) || !assignmentId ||
+            (action !== 'REDUCE_SHORT' && action !== 'REDUCE_SPOT') ||
+            !qty || extra.length) throw new Error('PLUMB_V2_DEMO_GRANT requires id:assignment:REDUCE_SHORT|REDUCE_SPOT:qty.');
         v2Grant = { id: grantId, assignmentId, action, qty: positive(qty) };
       }
       if (venue instanceof BybitDemo) {
@@ -311,8 +312,9 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
           return json(res, await demoV2Execution.confirm(preview.id, assignment), 202);
         }
         if (route === '/v2/repair/preview' && !paperVenue) {
-          const request = await body(req, ['assignmentId', 'maxBookAgeMs', 'maxSlippageBps', 'maxFeeBps', 'maxNotionalUsdt']);
-          if (typeof request.assignmentId !== 'string' || !Number.isSafeInteger(request.maxBookAgeMs) ||
+          const request = await body(req, ['assignmentId', 'action', 'maxBookAgeMs', 'maxSlippageBps', 'maxFeeBps', 'maxNotionalUsdt']);
+          if (typeof request.assignmentId !== 'string' || !['REDUCE_SHORT', 'REDUCE_SPOT'].includes(String(request.action)) ||
+              !Number.isSafeInteger(request.maxBookAgeMs) ||
               (request.maxBookAgeMs as number) < 100 || (request.maxBookAgeMs as number) > 5_000 ||
               typeof request.maxSlippageBps !== 'string' || typeof request.maxFeeBps !== 'string' ||
               typeof request.maxNotionalUsdt !== 'string') {
@@ -329,14 +331,18 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
             maxFeeBps: request.maxFeeBps,
             maxNotionalUsdt: request.maxNotionalUsdt,
           };
-          const { read, quote } = await venue.repairQuote(assignment, bounds, env.BYBIT_TAKER_FEE_BPS || '5.5');
+          const action = request.action as 'REDUCE_SHORT' | 'REDUCE_SPOT';
+          const result = action === 'REDUCE_SHORT'
+            ? await venue.repairQuote(assignment, bounds, env.BYBIT_TAKER_FEE_BPS || '5.5')
+            : await venue.spotRepairQuote(assignment, bounds, env.BYBIT_TAKER_FEE_BPS || '5.5');
+          const { read, quote } = result;
           const createdAt = Date.now();
           const preview = demoPreviews.save({
             id: randomUUID(), assignmentId: assignment.id, pairId: assignment.pairId,
-            environment: assignment.environment, createdAt, expiresAt: createdAt + 20_000,
+            environment: assignment.environment, action, createdAt, expiresAt: createdAt + 20_000,
             observation: read.observation,
             risk: measureAssignedHedge(assignment, read.observation, [], createdAt),
-            instrument: read.instrument, bounds, quote,
+            instrument: 'instrument' in result ? result.instrument : read.instrument, bounds, quote,
           });
           return json(res, preview, 201);
         }

@@ -1,5 +1,5 @@
 import type { AssignedHedgeRisk, HedgeObservation } from './portfolio.ts';
-import type { ExecutionBounds, ReduceShortQuote } from './liquidity.ts';
+import type { ExecutionBounds, ReduceShortQuote, ReduceSpotQuote } from './liquidity.ts';
 import type { HedgeAssignment } from './registry.ts';
 import type { Instrument } from './types.ts';
 import type { KeyValueStore } from './adapter.ts';
@@ -10,13 +10,14 @@ export interface V2RepairPreview {
   assignmentId: string;
   pairId: HedgeAssignment['pairId'];
   environment: HedgeAssignment['environment'];
+  action: 'REDUCE_SHORT' | 'REDUCE_SPOT';
   createdAt: number;
   expiresAt: number;
   observation: HedgeObservation;
   risk: AssignedHedgeRisk;
   instrument: Instrument;
   bounds: ExecutionBounds;
-  quote: ReduceShortQuote;
+  quote: ReduceShortQuote | ReduceSpotQuote;
 }
 
 const PREVIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

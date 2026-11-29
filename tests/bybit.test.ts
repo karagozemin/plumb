@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
-import { BybitDemo, DEMO_HOST, instrument, orderBook, shortPosition, wallet } from '../server/bybit.ts';
+import { BybitDemo, DEMO_HOST, instrument, orderBook, shortPosition, spotInstrument, wallet } from '../server/bybit.ts';
 import { isFresh } from '../shared/hedge.ts';
 import { HEDGE_DEFINITIONS } from '../shared/registry.ts';
 import type { HedgeAssignment } from '../shared/registry.ts';
@@ -75,6 +75,14 @@ test('v2 Bybit order book parser binds symbol, depth and exchange timestamp', ()
     HEDGE_DEFINITIONS['btc-spot-btcusdt-short'], receivedAt), { code: 'MALFORMED_DATA' });
   assert.throws(() => orderBook({ s: 'BTCUSDT', ts: receivedAt - 2_001, b: [], a: [] },
     HEDGE_DEFINITIONS['btc-spot-btcusdt-short'], receivedAt), { code: 'STALE_BOOK' });
+});
+
+test('v2 spot instrument uses current base precision, amount minimum and market maximum', () => {
+  const pair = HEDGE_DEFINITIONS['btc-spot-btcusdt-short'];
+  assert.deepEqual(spotInstrument({ category: 'spot', list: [{
+    symbol: 'BTCUSDT', baseCoin: 'BTC', quoteCoin: 'USDT', status: 'Trading',
+    lotSizeFilter: { basePrecision: '0.000001', minOrderAmt: '5', maxMarketOrderQty: '10' },
+  }] }, pair), { step: '0.000001', minQty: '0.000001', maxMarketQty: '10', minNotional: '5', trading: true });
 });
 
 test('v2 Bybit reader returns coherent authenticated observations and constraints for registered pairs', async () => {
@@ -337,6 +345,24 @@ test('v2 pair-generic submission preserves reduce-only bounded terms and reconci
   assert.equal(evidence.state, 'FILLED');
   assert.equal(evidence.fills[0]?.qty, '0.25');
   assert.equal(creates, 1);
+});
+
+test('v2 spot reduction explicitly disables borrowing and sells base inventory with bounded slippage', async () => {
+  const linkId = 'plumb2-' + 'b'.repeat(29);
+  const venue = new BybitDemo('spot-key', 'spot-secret', async (_input, init) => {
+    assert.deepEqual(JSON.parse(String(init?.body)), {
+      category: 'spot', symbol: 'SOLUSDT', side: 'Sell', orderType: 'Market', qty: '1.5',
+      marketUnit: 'baseCoin', isLeverage: 0, orderFilter: 'Order', orderLinkId: linkId,
+      slippageToleranceType: 'Percent', slippageTolerance: '0.20',
+    });
+    return Response.json({ retCode: 0, result: { orderId: 'spot-order', orderLinkId: linkId }, time: Date.now() });
+  });
+  const assignment: HedgeAssignment = {
+    id: 'sol-primary', pairId: 'sol-spot-solusdt-short', environment: 'AUTHENTICATED_DEMO',
+    venue: 'bybit-demo', accountId: venue.identity, targetRatio: '1', toleranceQty: '0',
+    driftThresholdQty: '0.1', reservedSpotQty: '2',
+  };
+  assert.equal(await venue.submitAssignedSpotReduction(assignment, '1.5', linkId, '20'), 'spot-order');
 });
 
 test('Bybit fails closed when a pagination cursor repeats', async () => {
