@@ -263,3 +263,8 @@ button:hover:enabled { filter: brightness(.92); }
   @keyframes develop { from { opacity: .35; transform: scale(1.055); } to { opacity: 1; transform: scale(1); } }
   @keyframes signal { from { color: white; text-shadow: 0 0 8px currentColor; } to { color: var(--screen); text-shadow: none; } }
 }
+#app:not(.hosted) button:active:enabled { background-color: #d7dfcd; color: #162219; box-shadow: inset 0 2px 4px #1d301a33; }
+@media(prefers-reduced-motion: no-preference) {
+  #app:not(.hosted) button { transition: transform .12s,background-color .15s,box-shadow .15s; }
+  #app:not(.hosted) button:active:enabled { transform: translateY(2px) scale(.98); }
+}

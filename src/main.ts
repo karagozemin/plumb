@@ -1,4 +1,5 @@
 import './style.css';
+import './optics.css';
 import { installExhibition } from './exhibition.ts';
 import { embeddedPaper, RemoteClient } from './client.ts';
 import { mountCompanion } from './companion.ts';
@@ -18,7 +19,7 @@ if (hosted) {
   installHostedControls(app, lens);
   installLab(app);
   installPaperQueries(app, lens);
-  installExhibition(app);
+  installExhibition(app, lens);
 }
 lens.start();
 

@@ -19,7 +19,18 @@ async function until(expression, label) {
 }
 
 const screen = code => until(`document.querySelector('#lens')?.dataset.screen === '${code}'`, code);
-const click = id => evaluate(`document.querySelector('#${id}').click()`);
+async function click(id) {
+  const position = await evaluate(`(() => {
+    const button = document.getElementById('${id}');
+    if (!button || !button.offsetWidth || button.disabled) return null;
+    button.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    const rect = button.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  })()`);
+  assert.ok(position, id + ' must be visible and enabled');
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, ...position });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, ...position });
+}
 async function screenshot(name) {
   if (!output) return;
   await mkdir(output, { recursive: true });
@@ -33,16 +44,11 @@ try {
   await screen('monitor');
   assert.equal(await evaluate("document.querySelector('#demo-tab').offsetParent === null"), true);
   assert.equal(await evaluate("document.querySelector('#lens-mode').textContent"), 'PAPER DEMO');
-  await until("document.querySelector('.cover-art img').naturalWidth > 0", 'Cover artwork');
-  await evaluate(`const slider = document.querySelector('#study-spot'); slider.value = '60';
-    slider.dispatchEvent(new Event('input'));`);
-  assert.equal(await evaluate("document.querySelector('#study-match').value"), '60%');
-  assert.equal(await evaluate("document.querySelector('#match').textContent"), '100%');
-  await evaluate(`document.querySelector('#study-spot').value = '100';
-    document.querySelector('#study-spot').dispatchEvent(new Event('input'));`);
+  await until("document.querySelector('.flight-photo').naturalWidth > 0", 'Optics cover');
+  await until("document.querySelector('#flight-match').textContent === '100%'", 'Session preview');
   await screenshot('hosted-monitor');
   await evaluate("document.querySelector('.primary-link').click()");
-  await until("location.hash === '#paper-console' && document.querySelector('#paper-console').getBoundingClientRect().top < 4", 'Simulator navigation');
+  await until("document.querySelector('#app').dataset.view === 'simulator' && document.querySelector('#break').offsetWidth > 0", 'Guided simulator navigation');
   await click('break');
   await screen('alert');
   assert.equal(await evaluate("document.getElementById('net-usdt').textContent"), '−4,000');
@@ -61,6 +67,8 @@ try {
   await screen('preview');
   await click('tap');
   await screen('confirm');
+  assert.equal(await evaluate("document.querySelector('#swipe').textContent"), 'Select confirm');
+  assert.equal(await evaluate("document.querySelector('#tap').textContent"), 'Cancel repair');
   await click('swipe');
   await screen('armed');
   await screenshot('hosted-confirm');
@@ -84,9 +92,14 @@ try {
   await resize(390, 844);
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.hanging-weight')).transitionDuration"), '0s');
+  await click('tap');
+  await screen('receipt');
+  assert.match(await evaluate("document.querySelector('.inline-receipt').textContent"), /0.040 BTC.*0.00 USDT/);
   await click('reset');
   await screen('monitor');
   assert.equal(await evaluate("document.querySelector('#receipt-body').hidden"), true);
+  await evaluate("document.querySelector('.site-nav a[data-view=lab]').click()");
+  await until("document.querySelector('#app').dataset.view === 'lab'", 'Lab navigation');
   await evaluate(`document.querySelector('#lab details').open = true;
     document.querySelector('#lab-form').requestSubmit();`);
   await until("document.querySelectorAll('#lab-portfolio li').length === 1", 'Saved paper hedge');
@@ -95,6 +108,8 @@ try {
   await click('lab-confirm');
   assert.equal(await evaluate("document.querySelector('#lab-form [name=spot]').value"), '0.06');
   assert.equal(await evaluate("document.querySelector('#lab-match').textContent"), '100.00%');
+  await evaluate("document.querySelector('.site-nav a[data-view=simulator]').click()");
+  await until("document.querySelector('#app').dataset.view === 'simulator'", 'Return to simulator');
   await evaluate(`const node = document.querySelector('.paper-queries'); node.open = true;
     node.querySelector('input').value = 'Net exposure'; node.querySelector('form').requestSubmit();`);
   await until("document.querySelector('.paper-queries output').textContent.includes('0.00 USDT')", 'Read-only hedge response');

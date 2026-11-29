@@ -1,6 +1,6 @@
 # PLUMB
 
-**Risk in plain sight.**
+**Bitcoin risk, in your lens.**
 
 PLUMB monitors hedge integrity on Even Realities G2. A trader explicitly pairs BTC spot with a one-way BTCUSDT perpetual short. PLUMB detects a mismatch, shows its signed exposure on the glasses, prepares an exact reduce-only demo repair, and checks the fill records against the refreshed account.
 
@@ -8,7 +8,7 @@ Built for the **Exchanges & Stocks** track of the Heads Up Even Realities Hackat
 
 [Try the hosted Paper Demo](https://plumb-g2.vercel.app/) · [Watch the demo](https://github.com/karagozemin/plumb/releases/download/v1.1.0/plumb-demo.mp4) · [Download the Even Hub package](https://github.com/karagozemin/plumb/releases/download/v1.1.0/PLUMB.ehpk)
 
-[![PLUMB’s interactive plumb line and hedge console](docs/evidence/hosted-cover.jpg)](https://plumb-g2.vercel.app/)
+[![PLUMB’s glasses preview with a live paper hedge reading](docs/evidence/hosted-cover.jpg)](https://plumb-g2.vercel.app/)
 
 ## Try Judge Mode
 

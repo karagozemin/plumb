@@ -1,15 +1,30 @@
+import type { LensController } from './lens.ts';
+import { percent, btc } from './format.ts';
+
 export const introduction = `
-  <header class="cover" aria-labelledby="cover-title">
-    <div class="cover-copy">
-      <div class="overline"><i class="sight-mark" aria-hidden="true"></i> Hedge monitoring for Even G2</div>
-      <h1 id="cover-title">Risk in<br><em>plain sight.</em></h1>
-      <p>See when BTC spot and its perpetual hedge fall out of balance. Review the exact repair on your glasses.</p>
-      <div class="cover-actions">
-        <a class="primary-link" href="#paper-console">Launch simulator</a>
-        <a class="film-link" href="#proof"><i aria-hidden="true"></i> Watch the recovery</a>
+  <section class="flight" aria-labelledby="flight-title">
+    <div class="flight-scene">
+      <img class="flight-photo" src="./media/optics.webp" alt="" fetchpriority="high">
+      <div class="flight-copy">
+        <div class="flight-kicker"><i aria-hidden="true"></i> EVEN G2 &nbsp;/&nbsp; HEDGE MONITOR</div>
+        <h1 id="flight-title">Bitcoin risk,<br><em>in your lens.</em></h1>
+        <p>Sell some Bitcoin and the short protecting it can become too large. PLUMB shows the gap on your glasses and lets you approve the fix.</p>
+        <div class="flight-actions"><a class="launch primary-link" href="#paper-console"><i class="play-triangle" aria-hidden="true"></i>Try the demo</a>
+        <a class="film-link" href="#proof">Watch recovery <small>00:32</small></a></div>
+      </div>
+      <div class="projection" aria-label="Paper session heads-up preview">
+        <div class="projection-label"><i></i> In-lens preview</div><strong id="flight-reading">Connecting</strong><span id="flight-direction">Paper account</span>
       </div>
     </div>
-    <figure class="study">
+    <div class="flight-strip">
+      <div class="pair-name"><i aria-hidden="true">₿</i><span><strong>Bitcoin hedge</strong><small>Paper session</small></span></div>
+      <div><small>Spot position</small><strong id="flight-spot">—</strong></div>
+      <div><small>Short position</small><strong id="flight-short">—</strong></div>
+      <div><small>Quantity match</small><strong id="flight-match">—</strong></div>
+    </div>
+  </section>`;
+
+const study = `    <figure class="study">
       <div class="cover-art">
       <div class="hanging-weight">
       <img src="./media/plumb-line.webp" width="1755" height="1088" fetchpriority="high" alt="A machined steel plumb bob suspended above a vermilion surface"></div>
@@ -22,13 +37,12 @@ export const introduction = `
         <input type="range" id="study-spot" min="60" max="100" step="1" value="100" aria-describedby="study-reference" aria-valuetext="0.100 BTC, 100 percent matched">
         <span id="study-reference">Paper study · Short fixed at 0.100 BTC</span>
       </figcaption>
-    </figure>
-  </header>`;
+    </figure>`;
 
 export const workspaceHeading = `
   <header class="workspace-heading" id="paper-console" tabindex="-1">
-    <div><div class="overline"><i class="sight-mark" aria-hidden="true"></i> Paper environment</div><h2>Hedge console<span>.</span></h2></div>
-    <p>Sell a portion of the paper spot leg, then use the G2 controls to review and approve a repair.</p>
+    <div><div class="overline"><i class="sight-mark" aria-hidden="true"></i> Interactive paper session</div><h2>Hedge simulator</h2></div>
+    <p>Follow the guided actions to break a hedge, review the alert and verify the repair.</p>
   </header>
   <ol class="session-progress" aria-label="Scenario progress"><li>Balanced</li><li>Drift detected</li><li>Review &amp; approve</li><li>Verified</li></ol>`;
 
@@ -36,7 +50,7 @@ export const evidence = `
   <section id="proof" class="proof" aria-labelledby="proof-heading">
     <div class="proof-copy">
       <div class="overline"><i class="sight-mark" aria-hidden="true"></i> Bybit Demo exchange record</div>
-      <h2 id="proof-heading">Anatomy of<br><em>a recovery.</em></h2>
+      <h2 id="proof-heading">Verified<br><em>recovery.</em></h2>
       <p>A spot sale left the account 0.004 BTC net short. One approved reduce-only buy brought both legs back to 0.006 BTC.</p>
       <a class="record-link" href="https://github.com/karagozemin/plumb/blob/main/docs/evidence/bybit-run.json">View the exchange record</a>
     </div>
@@ -47,7 +61,53 @@ export const evidence = `
     <div class="proof-resources"><a href="https://github.com/karagozemin/plumb/releases/download/v1.0.0/plumb-demo.mp4">Official simulator walkthrough <small>87 s · Narrated</small></a><a href="https://github.com/karagozemin/plumb">Source &amp; local setup <small>GitHub</small></a></div>
   </section>`;
 
-export function installExhibition(root: HTMLElement): void {
+export function installExhibition(root: HTMLElement, lens: LensController): void {
+  const lab = root.querySelector<HTMLDetailsElement>('#lab details')!;
+  lab.insertAdjacentHTML('beforeend', '<details class="lab-study"><summary>Explore quantity matching</summary>' + study + '</details>');
+  const hero = root.querySelector<HTMLElement>('.flight')!;
+  const workspace = root.querySelector<HTMLElement>('.workspace-heading')!;
+  const sections = {
+    overview: [hero],
+    simulator: [workspace, root.querySelector<HTMLElement>('.session-progress')!, root.querySelector<HTMLElement>('.dashboard')!],
+    lab: [root.querySelector<HTMLElement>('#lab')!],
+    evidence: [root.querySelector<HTMLElement>('#proof')!],
+  };
+  function navigate() {
+    const hash = location.hash;
+    const view = hash === '#paper-console' ? 'simulator' : hash === '#proof' ? 'evidence'
+      : hash === '#lab' || hash.startsWith('#lab=') ? 'lab' : 'overview';
+    for (const [name, elements] of Object.entries(sections)) {
+      for (const element of elements) element.hidden = name !== view;
+    }
+    root.dataset.view = view;
+    root.querySelectorAll<HTMLAnchorElement>('.site-nav a').forEach(a => {
+      if (a.dataset.view === view) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+    if (view === 'lab') lab.open = true;
+    const film = root.querySelector<HTMLVideoElement>('#recovery-film')!;
+    if (view !== 'evidence') film.pause();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    const heading = sections[view][0]?.querySelector<HTMLElement>('h1, h2, summary') ?? workspace;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
+  window.addEventListener('hashchange', navigate);
+  navigate();
+  lens.subscribe(() => {
+    const state = lens.status;
+    const frame = lens.frame();
+    for (const [id, value] of Object.entries({
+      'flight-reading': frame.code === 'sampling' ? 'Checking hedge' : frame.primary,
+      'flight-direction': frame.code === 'sampling' ? 'Reading both legs' : frame.title,
+      'flight-match': percent(state.risk.matchedPct),
+      'flight-spot': state.snapshot ? '+' + btc(state.snapshot.spotQty) + ' BTC' : '—',
+      'flight-short': state.snapshot ? '−' + btc(state.snapshot.shortQty) + ' BTC' : '—',
+    })) {
+      const el = root.querySelector('#' + id)!;
+      if (el.textContent !== value) el.textContent = value;
+    }
+  });
   const slider = root.querySelector<HTMLInputElement>('#study-spot')!;
   const art = root.querySelector<HTMLElement>('.cover-art')!;
   const match = root.querySelector<HTMLOutputElement>('#study-match')!;

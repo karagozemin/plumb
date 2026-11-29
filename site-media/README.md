@@ -1,5 +1,11 @@
-# Cover artwork
+# Site artwork
 
-The built-in ImageGen tool generated the steel plumb bob used in [the interactive cover](plumb-line.webp). The site serves a WebP crop with extended margins for rotation.
+The built-in ImageGen tool generated the [editorial portrait](optics.webp) for the overview. The HUD and balances are live HTML from the paper session. The portrait is an illustration of the experience.
+
+> Photoreal indie eyewear campaign still. Cinematic widescreen landscape 16:9. Tight candid three-quarter profile of a striking androgynous young adult with short dark textured hair, wearing beautifully thin matte-black roundish rectangular optical eyeglasses with transparent lenses, dark technical jacket. The person is at the far RIGHT of the frame looking left across a northern mountain pass, cool blue hour. Close cropped from crown to collarbone. Crisp rim light on the brow, nose bridge, hair and glasses; a tiny spectral green reflection at the very edge of transparent lens. Natural skin texture. Left half shows unoccupied moody layered slate teal alpine peaks with pine silhouettes, atmospheric mist, dark enough to overlay white type. Desaturated blue-green duotone film grading, deep midnight charcoal, silver specular on glasses, elegant independent fashion editorial, high contrast yet legible shadows. No text, no graphics, no badges, no logos, no sci-fi helmets, no data HUD, no drawn lines. Person occupies rightmost 48 percent, framed straight horizon, frame eyeglasses near x=76%, y=35%.
+
+## Hedge Lab study
+
+The built-in ImageGen tool generated the steel plumb bob used in [the interactive quantity study](plumb-line.webp). The site serves a WebP crop with extended margins for rotation.
 
 > Square editorial product photograph, a single precision-machined steel surveyor's plumb bob hanging vertically dead center on a thin taut black braided cord exiting the top edge. Wide brushed silver turned cylindrical body, narrow knurled screw cap, two fine recessed ring grooves, long taper to a razor-sharp conical point. Sculptural tool fills about 65 percent of frame height and 28 percent of width. Seamless saturated vermilion orange backdrop and floor, grazing hard studio light from upper left, long soft-edged cast shadow toward lower right. Front view level camera, realistic steel highlights, analog film grain, Swiss industrial catalogue art direction. No graphics, letters, scales, markings or other objects.

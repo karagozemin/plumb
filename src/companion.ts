@@ -31,9 +31,9 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
   <a class="skip" href="#paper-console">Skip to hedge console</a>
   <header class="top">
     <div class="top-inner">
-      <a class="brand" href="./" aria-label="PLUMB home"><span class="brand-mark" aria-hidden="true"></span>PLUMB</a>
+      <a class="brand" href="${hosted ? '#overview' : './'}" aria-label="PLUMB home"><span class="brand-mark" aria-hidden="true"></span>PLUMB</a>
       <div class="top-right">
-        ${hosted ? '<nav class="site-nav" aria-label="Main navigation"><a href="#paper-console">Simulator</a><a href="#lab">Hedge Lab</a><a href="#proof">Evidence</a></nav>' : ''}
+        ${hosted ? '<nav class="site-nav" aria-label="Main navigation"><a href="#overview" data-view="overview">Overview</a><a href="#paper-console" data-view="simulator">Simulator</a><a href="#lab" data-view="lab">Hedge Lab</a><a href="#proof" data-view="evidence">Evidence</a></nav>' : ''}
         <nav class="mode-control" aria-label="Trading environment"${hosted ? ' hidden' : ''}>
           <button id="paper-tab" type="button">Paper demo</button>
           <button id="demo-tab" type="button">Bybit Demo</button>
@@ -297,9 +297,11 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     text('lens-primary', frame.primary);
     text('lens-secondary', frame.secondary);
     text('lens-footer', frame.footer);
-    text('tap', frame.code === 'armed' ? 'Submit repair' : frame.code === 'confirm' ? 'Cancel' :
-      frame.code === 'alert' ? 'Review hedge' : frame.code === 'preview' ? 'Review approval' : 'Tap');
-    text('swipe', frame.code === 'confirm' ? 'Select confirm' : frame.code === 'armed' ? 'Select cancel' : 'Swipe');
+    if (!hosted) {
+      text('tap', frame.code === 'armed' ? 'Submit repair' : frame.code === 'confirm' ? 'Cancel' :
+        frame.code === 'alert' ? 'Review hedge' : frame.code === 'preview' ? 'Review approval' : 'Tap');
+      text('swipe', frame.code === 'confirm' ? 'Select confirm' : frame.code === 'armed' ? 'Select cancel' : 'Swipe');
+    }
     disable('paper-tab', lens.pending && !paper);
     disable('demo-tab', lens.pending && paper);
     for (const id of ['tap', 'swipe', 'back', 'reset']) disable(id, lens.pending);
