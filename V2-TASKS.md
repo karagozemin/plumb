@@ -32,8 +32,10 @@ All work in this file is post-submission and belongs on `v2-development`. Do not
 
 ## Phase 3–4 — repair and execution reliability
 
-- [ ] Add fresh order-book depth, fee, spread and slippage estimates.
-- [ ] Add explicit user bounds and bounded venue semantics.
+- [x] Add a pure fresh-order-book walk with fee, spread, slippage and expected-residual estimates.
+- [x] Enforce explicit preview bounds for book age, fee, slippage, notional, depth and precision.
+- [ ] Connect quotes to a venue order-book reader and immutable pair-scoped repair tickets.
+- [ ] Map approved user bounds to verified bounded venue semantics.
 - [ ] Preserve v1 durable intent, idempotency, partial-fill and restart guarantees for every pair.
 - [ ] Add separately authorized, inventory-respecting spot reduction.
 

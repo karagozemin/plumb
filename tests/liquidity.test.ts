@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { quoteReduceShort } from '../shared/liquidity.ts';
+import type { OrderBook } from '../shared/liquidity.ts';
+
+const now = 3_000_000;
+const instrument = { step: '0.001', minQty: '0.001', maxMarketQty: '10', minNotional: '5', trading: true };
+const book: OrderBook = {
+  symbol: 'BTCUSDT', observedAt: now - 250,
+  bids: [{ price: '59990', qty: '1' }, { price: '59980', qty: '2' }],
+  asks: [{ price: '60010', qty: '0.002' }, { price: '60020', qty: '0.004' }],
+};
+const bounds = { maxBookAgeMs: 2_000, maxSlippageBps: '10', maxFeeBps: '10', maxNotionalUsdt: '500' };
+
+test('v2 repair quote walks fresh asks and exposes fee, spread, slippage and remaining exposure', () => {
+  const quote = quoteReduceShort({
+    symbol: 'BTCUSDT', qty: '0.004', beforeNetQty: '-0.004', referencePrice: '60000', feeBps: '5.5',
+    instrument, book, bounds, now,
+  });
+  assert.equal(quote.averageFillPrice, '60015');
+  assert.equal(quote.worstFillPrice, '60020');
+  assert.equal(quote.grossNotionalUsdt, '240.06');
+  assert.equal(quote.estimatedFeeUsdt, '0.132033');
+  assert.equal(quote.expectedNetQty, '0');
+  assert.equal(quote.levelsConsumed, 2);
+  assert.equal(quote.bookAgeMs, 250);
+  assert.equal(quote.reduceOnly, true);
+});
+
+test('v2 repair quote fails closed on stale, crossed, unsorted and shallow books', () => {
+  const base = { symbol: 'BTCUSDT', qty: '0.004', beforeNetQty: '-0.004', referencePrice: '60000',
+    feeBps: '5', instrument, bounds, now };
+  assert.throws(() => quoteReduceShort({ ...base, book: { ...book, observedAt: now - 2_001 } }), { code: 'STALE_BOOK' });
+  assert.throws(() => quoteReduceShort({ ...base, book: { ...book, bids: [{ price: '60010', qty: '1' }] } }),
+    { code: 'CROSSED_BOOK' });
+  assert.throws(() => quoteReduceShort({ ...base, book: { ...book, asks: [...book.asks].reverse() } }),
+    { code: 'INVALID_BOOK' });
+  assert.throws(() => quoteReduceShort({ ...base, book: { ...book, asks: [{ price: '60010', qty: '0.001' }] } }),
+    { code: 'INSUFFICIENT_DEPTH' });
+});
+
+test('v2 repair quote enforces precision, fees, price and notional bounds', () => {
+  const base = { symbol: 'BTCUSDT', qty: '0.004', beforeNetQty: '-0.004', referencePrice: '60000',
+    feeBps: '5', instrument, book, bounds, now };
+  assert.throws(() => quoteReduceShort({ ...base, qty: '0.0045' }), { code: 'QUANTITY_LIMIT' });
+  assert.throws(() => quoteReduceShort({ ...base, feeBps: '11' }), { code: 'FEE_BOUND' });
+  assert.throws(() => quoteReduceShort({ ...base, referencePrice: '59000' }), { code: 'PRICE_DIVERGENCE' });
+  assert.throws(() => quoteReduceShort({ ...base, bounds: { ...bounds, maxNotionalUsdt: '200' } }),
+    { code: 'NOTIONAL_BOUND' });
+  assert.throws(() => quoteReduceShort({ ...base, beforeNetQty: '-0.002' }), { code: 'INVALID_REPAIR' });
+});

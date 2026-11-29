@@ -105,8 +105,14 @@ All V2 routes inherit the existing loopback origin checks and Demo bearer-token 
 
 No V2 exchange-write route exists in this slice. `BYBIT_DEMO_WRITES_ENABLED` continues to govern only the separately proven v1 flow.
 
+## Book-aware repair quotes
+
+`shared/liquidity.ts` walks a fresh, correctly sorted ask book for a reduce-short buy. It validates the current instrument step and minimums, rejects crossed or shallow books, and reports average/worst fill price, spread, depth slippage, estimated fee and expected remaining directional quantity. Explicit bounds cover book age, reference divergence, fee rate, visible-depth slippage and total notional. The quote refuses a quantity that could cross through zero.
+
+This is intentionally a pure preview primitive. It is not connected to a V2 submit route yet. A future pair-scoped ticket must freeze the book identity and bounds, re-read them at confirmation, and map them to venue-supported bounded semantics before this component can authorize execution.
+
 ## Delivery status
 
-Implemented and tested now: typed registry, persistent assignment ownership, BTC/ETH/SOL normalization, signed multi-pair Bybit Demo reads, risk-ranked aggregation, configurable directional stress and evidence-correlated event journaling/export.
+Implemented and tested now: typed registry, persistent assignment ownership, BTC/ETH/SOL normalization, signed multi-pair Bybit Demo reads, risk-ranked aggregation, configurable directional stress, evidence-correlated event journaling/export, and a pure bounded order-book quote engine.
 
 Still required before calling V2 complete: companion and 576×288 Risk Radar, live journal wiring, book-aware bounded repair previews, pair-scoped durable execution, browser/simulator regression, and a newly authorized authenticated Demo recording. See the [implementation tracker](../V2-TASKS.md) for the honest status.
