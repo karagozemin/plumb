@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { setTimeout } from 'node:timers/promises';
+import { OsEventTypeList } from '@evenrealities/even_hub_sdk';
+import type { EvenHubEvent } from '@evenrealities/even_hub_sdk';
+import { createApi } from '../server/http.ts';
+import { PaperVenue } from '../shared/paper.ts';
+import { RepairService } from '../shared/repair.ts';
+import { PAIR } from '../shared/types.ts';
+import type { Execution, HedgeStatus, Ticket } from '../shared/types.ts';
+import type { AppClient } from '../src/client.ts';
+import { gestureOf } from '../src/glasses.ts';
+import { LensController } from '../src/lens.ts';
+import { clock, FixtureVenue, memory, options, snapshot } from './fixtures.ts';
+
+test('T16 HTTP enforces origin, exact payloads and attachment to the correct mode and paper session', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'plumb-http-'));
+  const demo = new FixtureVenue();
+  let api: ReturnType<typeof createApi> | undefined;
+  const server = createServer((req, res) => { void api?.handle(req, res, req.url ?? '/'); });
+  await new Promise<void>(resolve => { server.listen(0, '127.0.0.1', resolve); });
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const base = `http://127.0.0.1:${address.port}`;
+  api = createApi({
+    port: address.port, dataDir: directory, testVenue: demo,
+    env: { PLUMB_DEMO_ACCESS_TOKEN: 'fixture-local-code-32-characters-long', BYBIT_DEMO_WRITES_ENABLED: 'true' },
+  });
+  async function request<T>(route: string, body?: object, token?: string, origin = base) {
+    const response = await fetch(base + '/api/' + route, {
+      method: body ? 'POST' : 'GET', headers: { Origin: origin,
+        ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return { status: response.status, value: await response.json() as T };
+  }
+  try {
+    const first = await request<{ id: string }>('paper/session', {});
+    assert.equal(first.status, 201);
+    const one = first.value.id;
+    await setTimeout(170);
+    const two = (await request<{ id: string }>('paper/session', {})).value.id;
+    assert.notEqual(one, two);
+    assert.equal((await request('paper/scenario', { action: 'break' }, one, 'https://invalid.example')).status, 403);
+    assert.equal((await request('demo/repair/confirm', { ticketId: one, approve: true }, one)).status, 401);
+    assert.equal((await request('paper/scenario', { action: 'break' }, one)).status, 200);
+    assert.equal((await request<HedgeStatus>('paper/status', undefined, two)).value.risk.state, 'BALANCED');
+    const draft = await request<Ticket>('paper/repair/preview', { pairId: PAIR }, one);
+    assert.equal(draft.status, 201);
+    const ticketId = draft.value.id;
+    assert.equal((await request('paper/repair/confirm', { ticketId, approve: false }, one)).status, 400);
+    assert.equal((await request('paper/repair/confirm', { ticketId, approve: true, qty: '100' }, one)).status, 400);
+    assert.equal((await request('paper/repair/confirm', { ticketId, approve: true }, two)).status, 409);
+    assert.equal((await request('paper/repair/confirm', { ticketId, approve: true }, one)).status, 202);
+    const result = await request<Execution>('paper/execution/' + ticketId, undefined, one);
+    assert.equal(result.value.state, 'VERIFIED');
+    assert.equal(result.value.afterRisk?.netUsdt, '0');
+    assert.equal(result.value.ticket.mode, 'paper');
+    assert.equal((await request('paper/execution/' + ticketId, undefined, two)).status, 404);
+    assert.equal(demo.submitted.length, 0);
+  } finally {
+    await new Promise<void>(resolve => { server.close(() => resolve()); });
+    api.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('T17 SDK envelopes route zero-valued tap, swipe and double-tap without mistaking unrelated events for tap', () => {
+  const E = OsEventTypeList;
+  assert.equal(gestureOf({ sysEvent: {} } as EvenHubEvent), 'tap');
+  assert.equal(gestureOf({ textEvent: { eventType: E.SCROLL_BOTTOM_EVENT } } as EvenHubEvent), 'down');
+  assert.equal(gestureOf({ textEvent: { eventType: E.DOUBLE_CLICK_EVENT }, sysEvent: {} } as EvenHubEvent), 'back');
+  assert.equal(gestureOf({ sysEvent: { eventType: E.LONG_PRESS_RELEASE_EVENT } } as EvenHubEvent), null);
+  assert.equal(gestureOf({ audioEvent: {} } as EvenHubEvent), null);
+  assert.equal(gestureOf({ sysEvent: { eventType: E.FOREGROUND_EXIT_EVENT } } as EvenHubEvent), null);
+});
+
+test('T17 G2 controller starts at CANCEL; deliberate swipe plus tap repairs, including repeat input', async () => {
+  let now = Date.now();
+  const store = memory();
+  const venue = new PaperVenue(store, () => now);
+  const service = new RepairService(venue, store, { ...options, now: () => now });
+  let attempts = 0;
+  const api: AppClient = {
+    mode: 'paper', status: () => service.status(), preview: () => service.preview(PAIR),
+    confirm: id => { attempts++; return service.confirm(id); }, cancel: id => service.cancel(id),
+    scenario: action => service.changePaper(() => venue.scenario(action)), register: () => service.status(),
+  };
+  const lens = new LensController(api, () => assert.fail('Unexpected app exit'));
+  await lens.refresh();
+  now += 2_500;
+  await lens.refresh();
+  assert.equal(lens.frame().code, 'monitor');
+  await lens.scenario('break');
+  now += 2_500;
+  await lens.refresh();
+  assert.equal(lens.frame().code, 'alert');
+  await lens.input('tap');
+  await lens.input('tap');
+  assert.equal(lens.frame().code, 'preview');
+  await lens.input('tap');
+  assert.equal(lens.frame().code, 'confirm');
+  assert.equal(lens.selectedConfirm, false);
+  await lens.input('tap');
+  assert.equal(attempts, 0);
+  assert.equal(lens.frame().code, 'detail');
+  await lens.input('tap');
+  await lens.input('tap');
+  await lens.input('down');
+  assert.equal(lens.frame().code, 'armed');
+  await Promise.all([lens.input('tap'), lens.input('tap')]);
+  await lens.refresh();
+  assert.equal(attempts, 1);
+  assert.equal(lens.frame().code, 'verified');
+});
+
+test('T18 large values remain compact and lose financial classification on offline data', async () => {
+  const demo = new FixtureVenue();
+  demo.patch = { spotQty: '600000000000', shortQty: '900000000000', refPrice: '1000000' };
+  const repair = new RepairService(demo, memory(), { ...options, now: () => demo.at });
+  const api: AppClient = {
+    mode: 'demo', status: () => repair.status(), preview: () => repair.preview(PAIR), confirm: id => repair.confirm(id),
+    cancel: id => repair.cancel(id), scenario: async () => {}, register: async () => { await repair.register(); return repair.status(); },
+  };
+  const lens = new LensController(api, () => {});
+  await lens.register();
+  demo.at += 2500;
+  await lens.refresh();
+  assert.equal(lens.frame().title, 'HEDGE BROKEN');
+  assert.match(lens.frame().primary, /^−3\.00e17 USDT$/);
+  demo.at = clock.epoch + 20_000;
+  demo.onRead = async () => snapshot({ spotObservedAt: demo.at - 20_000 }, demo.at);
+  await lens.refresh();
+  assert.equal(lens.frame().title, 'DATA STALE');
+  assert.equal(lens.frame().mode, 'BYBIT DEMO');
+  assert.equal(lens.status.risk.netUsdt, null);
+});

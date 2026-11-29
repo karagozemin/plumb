@@ -1,0 +1,153 @@
+import { PaperVenue } from '../shared/paper.ts';
+import { RepairService } from '../shared/repair.ts';
+import { PAIR, PlumbError } from '../shared/types.ts';
+import type { Execution, HedgeStatus, Mode, Ticket } from '../shared/types.ts';
+import type { KeyValueStore } from '../shared/adapter.ts';
+
+export interface AppClient {
+  readonly mode: Mode;
+  status(): Promise<HedgeStatus>;
+  preview(): Promise<Ticket>;
+  confirm(id: string): Promise<Execution>;
+  cancel(id: string): Promise<void>;
+  scenario(action: 'break' | 'reset'): Promise<void>;
+  register(): Promise<HedgeStatus>;
+}
+
+export const modeLabel = (mode: Mode) => mode === 'paper' ? 'PAPER DEMO' : 'BYBIT DEMO';
+
+function sessionGet(key: string): string {
+  try { return sessionStorage.getItem(key) ?? ''; } catch { return ''; }
+}
+
+function sessionSet(key: string, value: string): void {
+  try { sessionStorage.setItem(key, value); } catch { /* Some host webviews disable storage. */ }
+}
+
+async function request<T>(path: string, body?: object, token?: string): Promise<T> {
+  const headers = new Headers();
+  if (token) headers.set('Authorization', 'Bearer ' + token);
+  if (body) headers.set('Content-Type', 'application/json');
+  const response = await fetch('./api/' + path, {
+    method: body ? 'POST' : 'GET', headers, cache: 'no-store',
+    body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(6_000), redirect: 'error',
+  });
+  if (!response.ok) {
+    const issue = await response.json().catch(() => ({})) as { code?: string; message?: string };
+    throw new PlumbError(issue.code ?? 'CONNECTION_ERROR', issue.message ?? 'Connection unavailable.', response.status);
+  }
+  return response.json() as Promise<T>;
+}
+
+export class RemoteClient implements AppClient {
+  private current: Mode = 'paper';
+  private paperId = '';
+  private demoToken = sessionGet('plumb-demo-auth');
+  private issuing: Promise<string> | null = null;
+
+  constructor() {
+    const fragment = new URLSearchParams(location.hash.slice(1));
+    this.current = fragment.get('mode') === 'demo' || (!fragment.has('paper') && sessionGet('plumb-mode') === 'demo') ? 'demo' : 'paper';
+    this.paperId = fragment.get('paper') || sessionGet('plumb-paper-session');
+    if (this.paperId) sessionSet('plumb-paper-session', this.paperId);
+    // The paper-only pairing code should not persist in navigation history.
+    if (fragment.has('paper')) {
+      sessionSet('plumb-mode', 'paper');
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+  }
+
+  get mode(): Mode { return this.current; }
+
+  switch(mode: Mode): void {
+    this.current = mode;
+    sessionSet('plumb-mode', mode);
+  }
+
+  unlock(token: string): void {
+    this.demoToken = token;
+    sessionSet('plumb-demo-auth', token);
+  }
+
+  lock(): void {
+    this.unlock('');
+  }
+
+  modes() {
+    return request<{ demoConfigured: boolean; demoReason: string | null }>('modes');
+  }
+
+  async paperUrl(): Promise<string> {
+    const url = new URL(location.pathname, location.origin);
+    url.hash = new URLSearchParams({ paper: await this.ensurePaper() }).toString();
+    return url.toString();
+  }
+
+  private ensurePaper(): Promise<string> {
+    if (this.paperId) return Promise.resolve(this.paperId);
+    this.issuing ??= request<{ id: string }>('paper/session', {}).then(({ id }) => {
+      sessionSet('plumb-paper-session', id);
+      this.paperId = id;
+      return id;
+    }).finally(() => { this.issuing = null; });
+    return this.issuing;
+  }
+
+  private async send<T>(path: string, body?: object): Promise<T> {
+    const mode = this.current;
+    const token = mode === 'paper' ? await this.ensurePaper() : this.demoToken;
+    try {
+      return await request<T>(mode + '/' + path, body, token);
+    } catch (error) {
+      if (mode === 'paper' && path === 'status' && error instanceof PlumbError && error.status === 401 && token === this.paperId) {
+        this.paperId = '';
+        sessionSet('plumb-paper-session', '');
+        return request<T>('paper/status', undefined, await this.ensurePaper());
+      }
+      throw error;
+    }
+  }
+
+  status() { return this.send<HedgeStatus>('status'); }
+  preview() { return this.send<Ticket>('repair/preview', { pairId: PAIR }); }
+  confirm(id: string) { return this.send<Execution>('repair/confirm', { ticketId: id, approve: true }); }
+  async cancel(id: string) { await this.send('repair/cancel', { ticketId: id }); }
+  async scenario(action: 'break' | 'reset') {
+    if (this.mode !== 'paper') throw new PlumbError('MODE_MISMATCH', 'Open Judge Mode to use the scenario.');
+    await this.send('scenario', { action });
+  }
+  register() { return this.send<HedgeStatus>('pair', { pairId: PAIR, ownsBothLegs: true }); }
+}
+
+export function embeddedPaper(): AppClient {
+  const values = new Map<string, string>();
+  const prefix = 'plumb-offline-v1:';
+  let storage: Storage | null = null;
+  try {
+    storage = window.localStorage;
+    storage.setItem(prefix + 'available', 'yes');
+    storage.removeItem(prefix + 'available');
+  } catch { storage = null; }
+  const store: KeyValueStore = {
+    get<T>(key: string): T | null {
+      const value = storage ? storage.getItem(prefix + key) : values.get(key);
+      return value ? JSON.parse(value) as T : null;
+    },
+    set<T>(key: string, value: T): void {
+      const data = JSON.stringify(value);
+      if (storage) storage.setItem(prefix + key, data);
+      else values.set(key, data);
+    },
+  };
+  const venue = new PaperVenue(store);
+  const service = new RepairService(venue, store, { tolerance: '0', cap: '5000', writable: true });
+  return {
+    mode: 'paper',
+    status: () => service.status(),
+    preview: () => service.preview(PAIR),
+    confirm: id => service.confirm(id),
+    cancel: id => service.cancel(id),
+    scenario: action => service.changePaper(() => venue.scenario(action)),
+    register: () => service.status(),
+  };
+}

@@ -1,0 +1,340 @@
+import { blankRisk } from '../shared/hedge.ts';
+import { PlumbError, STALE_MS, unresolved } from '../shared/types.ts';
+import type { HedgeStatus, Mode, Ticket } from '../shared/types.ts';
+import type { AppClient } from './client.ts';
+import { modeLabel } from './client.ts';
+import { age, btc, compact, percent } from './format.ts';
+
+export type Gesture = 'tap' | 'up' | 'down' | 'back' | 'long';
+type Page = 'home' | 'detail' | 'preview' | 'confirm' | 'receipt' | 'scenario';
+export interface LensFrame {
+  code: string;
+  title: string;
+  primary: string;
+  secondary: string;
+  footer: string;
+  mode: string;
+}
+
+function fallback(mode: Mode): HedgeStatus {
+  return {
+    mode, configured: false, canWrite: false, registered: false, connection: 'CONNECTING',
+    risk: blankRisk(), snapshot: null, snapshotAgeMs: null, reason: null, repairBlock: null,
+    incident: null, stable: false, execution: null, preview: null, tolerance: '0', cap: '0', serverTime: Date.now(),
+  };
+}
+
+function short(text: string, length = 39): string {
+  return text.length <= length ? text : text.slice(0, length - 1).trimEnd() + '…';
+}
+
+export class LensController {
+  private readonly api: AppClient;
+  private readonly onExit: () => void;
+  private state: HedgeStatus;
+  private page: Page = 'home';
+  private ticket: Ticket | null = null;
+  private armed = false;
+  private busy = false;
+  private workingLabel = '';
+  private feedback = '';
+  private feedbackUntil = 0;
+  private request: Promise<void> | null = null;
+  private listeners = new Set<() => void>();
+  private clockSkew = 0;
+  private readAt = Date.now();
+  private tickId: ReturnType<typeof setInterval> | null = null;
+  private pollId: ReturnType<typeof setInterval> | null = null;
+  private deviceOnline = true;
+  private generation = 0;
+  private resultSeen: string | null = null;
+  private resetSelected = false;
+
+  constructor(api: AppClient, onExit: () => void) {
+    this.api = api;
+    this.onExit = onExit;
+    this.state = fallback(api.mode);
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private emit(): void { this.listeners.forEach(listener => listener()); }
+
+  start(): void {
+    if (this.pollId !== null) return;
+    void this.refresh();
+    this.pollId = setInterval(() => { void this.refresh(); }, 1_200);
+    this.tickId = setInterval(() => { if (this.ticket || this.feedback) this.emit(); }, 250);
+  }
+
+  stop(): void {
+    if (this.pollId !== null) clearInterval(this.pollId);
+    if (this.tickId !== null) clearInterval(this.tickId);
+    this.pollId = this.tickId = null;
+    this.disarm();
+  }
+
+  setDeviceOnline(value: boolean): void {
+    this.deviceOnline = value;
+    if (!value) this.disarm();
+    this.emit();
+  }
+
+  resetView(): void {
+    this.generation++;
+    this.state = fallback(this.api.mode);
+    this.page = 'home';
+    this.disarm();
+    this.feedback = '';
+    this.resultSeen = null;
+    this.emit();
+    void this.refresh();
+  }
+
+  get status(): HedgeStatus {
+    const ageNow = this.state.snapshotAgeMs === null ? null : this.state.snapshotAgeMs + Math.max(0, Date.now() - this.readAt);
+    if (ageNow !== null && ageNow > STALE_MS && this.state.connection === 'FRESH') {
+      return { ...this.state, connection: 'STALE', stable: false, risk: blankRisk(), snapshotAgeMs: ageNow };
+    }
+    return { ...this.state, snapshotAgeMs: ageNow };
+  }
+
+  get activeTicket(): Ticket | null { return this.ticket; }
+  get selectedConfirm(): boolean { return this.armed; }
+  get pending(): boolean { return this.busy || unresolved(this.state.execution); }
+  get notice(): string { return Date.now() < this.feedbackUntil ? this.feedback : ''; }
+  get seconds(): number {
+    return this.ticket ? Math.max(0, Math.ceil((this.ticket.expiresAt - (Date.now() + this.clockSkew)) / 1_000)) : 0;
+  }
+
+  private disarm(): void {
+    this.armed = false;
+    this.ticket = null;
+    if (this.page === 'confirm' || this.page === 'preview') this.page = 'home';
+  }
+
+  private apply(state: HedgeStatus): void {
+    this.readAt = Date.now();
+    this.clockSkew = state.serverTime - this.readAt;
+    this.state = state;
+    if (this.ticket && (state.connection !== 'FRESH' || state.preview?.id !== this.ticket.id || !this.seconds)) this.disarm();
+    if (this.resultSeen && !state.execution) this.resultSeen = null;
+  }
+
+  async refresh(): Promise<void> {
+    if (this.request) return this.request;
+    if (this.busy) return;
+    const generation = this.generation;
+    this.request = this.api.status().then(status => {
+      if (generation === this.generation && status.mode === this.api.mode) this.apply(status);
+    }).catch((error: unknown) => {
+      if (generation !== this.generation) return;
+      const message = error instanceof PlumbError ? error.message : 'The local service could not be reached.';
+      this.state = { ...this.status, mode: this.api.mode, risk: blankRisk(), stable: false, connection:
+        error instanceof PlumbError && error.status === 401 ? 'AUTH_ERROR' : 'OFFLINE', reason: message };
+      this.readAt = Date.now();
+      this.disarm();
+    }).finally(() => {
+      this.request = null;
+      this.emit();
+      if (generation !== this.generation) void this.refresh();
+    });
+    return this.request;
+  }
+
+  private async action(label: string, fn: () => Promise<void>): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.workingLabel = label;
+    this.feedback = '';
+    this.emit();
+    try {
+      // Finish any older response before applying an action.
+      await this.request;
+      await fn();
+    } catch (error) {
+      this.disarm();
+      this.feedback = error instanceof PlumbError ? error.message : 'Request interrupted. Check current status.';
+      this.feedbackUntil = Date.now() + 6_000;
+    } finally {
+      this.busy = false;
+      this.workingLabel = '';
+      await this.refresh();
+      this.emit();
+    }
+  }
+
+  async scenario(action: 'break' | 'reset'): Promise<void> {
+    if (this.api.mode !== 'paper' || this.pending) return;
+    await this.action('CHANGING PAPER ACCOUNT', async () => {
+      await this.api.scenario(action);
+      this.disarm();
+      this.page = 'home';
+    });
+  }
+
+  async register(): Promise<void> {
+    await this.action('VALIDATING HEDGE LEGS', async () => this.apply(await this.api.register()));
+  }
+
+  private async preview(): Promise<void> {
+    await this.action('CHECKING REPAIR', async () => {
+      this.ticket = await this.api.preview();
+      this.armed = false;
+      this.page = 'preview';
+    });
+  }
+
+  private async cancel(): Promise<void> {
+    const ticket = this.ticket;
+    this.disarm();
+    this.page = 'detail';
+    this.emit();
+    if (ticket) await this.action('CANCELLING PREVIEW', async () => this.api.cancel(ticket.id));
+  }
+
+  async input(gesture: Gesture): Promise<void> {
+    if (this.busy || !this.deviceOnline) return;
+    const status = this.status;
+    if (unresolved(status.execution)) return;
+    if (this.ticket && (status.connection !== 'FRESH' || !this.seconds)) {
+      this.disarm();
+      this.emit();
+      return;
+    }
+    if (gesture === 'back') {
+      if (this.ticket) return this.cancel();
+      if (this.page === 'home') this.onExit();
+      else {
+        this.page = 'home';
+        const result = status.execution;
+        if (result) this.resultSeen = result.id;
+        this.emit();
+      }
+      return;
+    }
+    if (this.page === 'confirm') {
+      if (gesture === 'up' || gesture === 'down') {
+        this.armed = !this.armed;
+        this.emit();
+      } else if (gesture === 'tap') {
+        if (!this.armed || !this.ticket) return this.cancel();
+        const id = this.ticket.id;
+        this.disarm();
+        this.page = 'home';
+        await this.action('SUBMITTING ONCE', async () => {
+          const execution = await this.api.confirm(id);
+          this.state = { ...this.state, execution };
+        });
+      }
+      return;
+    }
+    if (this.page === 'preview' && gesture === 'tap') {
+      this.page = 'confirm';
+      this.armed = false;
+    } else if (this.page === 'scenario') {
+      if (gesture === 'up' || gesture === 'down') this.resetSelected = !this.resetSelected;
+      if (gesture === 'tap') return this.scenario(this.resetSelected ? 'reset' : 'break');
+    } else if (this.page === 'receipt' && gesture === 'tap') {
+      this.resultSeen = status.execution?.id ?? null;
+      this.page = 'home';
+    } else if (this.page === 'home' && (gesture === 'up' || gesture === 'down') && status.mode === 'paper') {
+      this.resetSelected = status.risk.state !== 'BALANCED' || status.execution !== null;
+      this.page = 'scenario';
+    } else if (this.page === 'home' && (gesture === 'tap' || gesture === 'long') && status.connection === 'FRESH' && status.snapshot) {
+      const result = status.execution;
+      const recent = result && result.id !== this.resultSeen;
+      this.page = recent && (this.isRestored(status) || result.state === 'REJECTED' || result.state === 'CANCELLED') ? 'receipt' : 'detail';
+    } else if (this.page === 'detail' && gesture === 'tap' && status.connection === 'FRESH' && status.risk.state === 'SHORT_EXCESS' &&
+        !status.repairBlock) {
+      return this.preview();
+    }
+    this.emit();
+  }
+
+  private isRestored(status: HedgeStatus): boolean {
+    return status.execution?.state === 'VERIFIED' && status.connection === 'FRESH' &&
+      status.snapshot?.fingerprint === status.execution.after?.fingerprint &&
+      (status.risk.state === 'BALANCED' || status.risk.state === 'FLAT');
+  }
+
+  frame(): LensFrame {
+    const s = this.status;
+    const risk = s.risk;
+    const mode = modeLabel(s.mode);
+    const make = (code: string, title: string, primary: string, secondary: string, footer: string): LensFrame =>
+      ({ code, mode, title, primary, secondary, footer });
+    const fill = s.execution;
+    if (!this.deviceOnline) return make('device-offline', 'GLASSES OFFLINE', 'Reconnect in Even Hub', '', '');
+    if (this.busy) return make('busy', this.workingLabel, 'Please wait', '', '');
+    if (fill && unresolved(fill)) {
+      const labels: Record<string, string> = {
+        SUBMITTING: 'SUBMITTING', ACCEPTED: 'ORDER ACCEPTED', VERIFYING: 'VERIFYING ORDER',
+        PARTIAL: 'PARTIAL FILL', UNKNOWN_OUTCOME: 'OUTCOME UNKNOWN',
+      };
+      return make('execution-' + fill.state, labels[fill.state]!, btc(fill.filledQty) + ' BTC filled',
+        fill.state === 'UNKNOWN_OUTCOME' ? 'New repairs locked' : 'Checking order and account',
+        fill.state === 'UNKNOWN_OUTCOME' ? 'See companion for status' : 'One submission');
+    }
+    if (s.connection !== 'FRESH') {
+      const labels = { CONNECTING: 'WAITING FOR DATA', STALE: 'DATA STALE', AUTH_ERROR: 'ACCOUNT LOCKED', OFFLINE: 'CONNECTION LOST' };
+      return make('offline', labels[s.connection], s.snapshotAgeMs === null ? 'Account state unknown' : 'Last seen ' + age(s.snapshotAgeMs) + ' ago',
+        s.mode === 'demo' ? 'Check companion setup' : short(s.reason ?? 'Connecting to local service'), 'Repairs paused');
+    }
+    if (risk.state === 'UNSUPPORTED' || !s.registered) {
+      return make('blocked', s.registered ? 'ACCOUNT UNSUPPORTED' : 'REGISTER HEDGE',
+        s.registered ? 'Open companion for details' : 'Assign both legs in companion', '', 'Repairs paused');
+    }
+    if (this.page === 'scenario') {
+      return make('scenario', 'JUDGE SCENARIO', this.resetSelected ? '> RESET TO BALANCED' : '> BREAK SPOT LEG',
+        this.resetSelected ? 'Spot +0.100 / short -0.100' : 'Spot 0.100 -> 0.060 BTC', 'Swipe to switch  /  Tap to apply');
+    }
+    if (this.ticket && this.seconds && (this.page === 'preview' || this.page === 'confirm')) {
+      const t = this.ticket;
+      if (this.page === 'confirm') {
+        return make(this.armed ? 'armed' : 'confirm', this.armed ? '> CONFIRM REPAIR' : '> CANCEL',
+          'Buy ' + t.qty + ' BTC', 'Approval expires in ' + this.seconds + 's',
+          this.armed ? 'Tap submit  /  Swipe cancel' : 'Swipe to confirm  /  Tap cancel');
+      }
+      return make('preview', 'REDUCE SHORT / REDUCE ONLY', 'Buy ' + t.qty + ' BTC',
+        compact(t.beforeRisk.netUsdt) + ' -> ' + compact(t.expectedNetUsdt) + ' USDT est.', 'Tap review  /  Double-tap back');
+    }
+    if (fill && this.page === 'receipt') {
+      return make('receipt', fill.state === 'VERIFIED' ? 'VERIFIED RECEIPT' : 'LAST REPAIR',
+        btc(fill.filledQty) + ' / ' + btc(fill.ticket.qty) + ' BTC filled',
+        'Residual ' + compact(fill.afterRisk?.netUsdt ?? null) + ' USDT', 'Tap to return');
+    }
+    if (this.notice) return make('notice', 'ACTION BLOCKED', short(this.notice), 'Review current account state', 'See companion for details');
+    if (this.page === 'detail' && s.snapshot) {
+      const direction = risk.state === 'SHORT_EXCESS' ? 'NET SHORT' : risk.state === 'SPOT_EXCESS' ? 'NET LONG' : 'BTC HEDGE';
+      return make('detail', direction, 'SPOT +' + btc(s.snapshot.spotQty) + ' / SHORT −' + btc(s.snapshot.shortQty),
+        short(s.incident ?? ('5% adverse move  ' + compact(risk.stressUsdt) + ' USDT')),
+        risk.state === 'SHORT_EXCESS' && !s.repairBlock ? 'Tap preview  /  Double-tap back'
+          : (s.repairBlock ? short(s.repairBlock) : 'Double-tap back'));
+    }
+    if (this.isRestored(s) && fill?.id !== this.resultSeen) {
+      return make('verified', 'HEDGE RESTORED', percent(risk.matchedPct) + ' QUANTITY MATCH',
+        btc(fill?.filledQty) + ' BTC fill verified', 'Tap receipt');
+    }
+    if (fill && (fill.state === 'REJECTED' || fill.state === 'CANCELLED') && fill.id !== this.resultSeen) {
+      return make('order-ended', fill.state === 'REJECTED' ? 'ORDER REJECTED' : 'ORDER CANCELLED',
+        'No fill recorded', 'Account exposure may remain', 'Tap receipt');
+    }
+    if (fill?.state === 'RESIDUAL_EXPOSURE' && fill.id !== this.resultSeen) {
+      return make('residual', 'RESIDUAL EXPOSURE', compact(risk.netUsdt) + ' USDT',
+        btc(fill.filledQty) + ' BTC filled', 'Tap details  /  See companion');
+    }
+    if ((risk.state === 'SHORT_EXCESS' || risk.state === 'SPOT_EXCESS') && s.stable) {
+      return make('alert', 'HEDGE BROKEN', compact(risk.netUsdt) + ' USDT', (risk.state === 'SHORT_EXCESS' ? 'NET SHORT' : 'NET LONG')
+        + '  /  ' + percent(risk.matchedPct) + ' MATCHED', 'Tap to review');
+    }
+    if (!s.stable) return make('sampling', 'CHECKING HEDGE', 'Confirming account quantities', 'DATA FRESH', '');
+    if (risk.state === 'FLAT') return make('flat', 'BTC HEDGE FLAT', 'Both legs are zero', 'DATA FRESH', 'Tap for details');
+    return make('monitor', 'BTC HEDGE', percent(risk.matchedPct) + ' MATCHED',
+      'DATA FRESH' + (risk.netUsdt && risk.netUsdt !== '0' ? '  /  ' + compact(risk.netUsdt) + ' USDT' : ''),
+      s.mode === 'paper' ? 'Tap details  /  Swipe scenario' : 'Tap for details');
+  }
+}

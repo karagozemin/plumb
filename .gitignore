@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-even/
+.env
+.env.*
+!.env.example
+.plumb/
+*.sqlite*
+*.log
+.DS_Store
+coverage/
+*.pem

@@ -1,0 +1,228 @@
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { join } from 'node:path';
+import { blankRisk, decimal, positive } from '../shared/hedge.ts';
+import { PaperVenue } from '../shared/paper.ts';
+import { RepairService } from '../shared/repair.ts';
+import { PAIR, PlumbError, unresolved } from '../shared/types.ts';
+import type { Execution, HedgeStatus } from '../shared/types.ts';
+import type { VenueAdapter } from '../shared/adapter.ts';
+import { BybitDemo, publicTicker } from './bybit.ts';
+import { Storage } from './ledger.ts';
+
+interface ApiOptions {
+  dataDir: string;
+  port: number;
+  env: NodeJS.ProcessEnv;
+  testVenue?: VenueAdapter;
+}
+type PaperSession = { service: RepairService; venue: PaperVenue };
+type Body = Record<string, unknown>;
+
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const hash = (value: string) => createHash('sha256').update(value).digest();
+
+function json(res: ServerResponse, value: unknown, status = 200): void {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(value));
+}
+
+async function body(req: IncomingMessage, fields: string[]): Promise<Body> {
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
+    throw new PlumbError('INVALID_REQUEST', 'Use a JSON request body.', 415);
+  }
+  let raw = '';
+  let length = 0;
+  for await (const chunk of req) {
+    length += Buffer.byteLength(chunk as Buffer);
+    if (length > 2_048) throw new PlumbError('INVALID_REQUEST', 'Request body is too large.', 413);
+    raw += String(chunk);
+  }
+  let value: unknown;
+  try { value = JSON.parse(raw); }
+  catch { throw new PlumbError('INVALID_REQUEST', 'Request body is not valid JSON.', 400); }
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      Object.keys(value).length !== fields.length || fields.some(field => !Object.hasOwn(value, field))) {
+    throw new PlumbError('INVALID_REQUEST', 'Request parameters are invalid.', 400);
+  }
+  return value as Body;
+}
+
+function requiredId(value: unknown): string {
+  if (typeof value !== 'string' || !ID.test(value)) throw new PlumbError('INVALID_REQUEST', 'Invalid ticket identity.', 400);
+  return value;
+}
+
+export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
+  const cap = positive(env.MAX_REPAIR_NOTIONAL_USDT || '5000');
+  const tolerance = decimal(env.HEDGE_TOLERANCE_BTC || '0');
+  const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+  const origins = new Set([...hosts].map(host => 'http://' + host));
+  if (env.ALLOWED_ORIGIN) {
+    const origin = new URL(env.ALLOWED_ORIGIN);
+    if (origin.origin !== env.ALLOWED_ORIGIN || !['http:', 'https:'].includes(origin.protocol)) {
+      throw new Error('ALLOWED_ORIGIN must be an exact HTTP(S) origin.');
+    }
+    origins.add(origin.origin);
+  }
+
+  const paperStorage = new Storage(join(dataDir, 'paper.sqlite'));
+  const demoStorage = new Storage(join(dataDir, 'demo.sqlite'));
+  const accessToken = env.PLUMB_DEMO_ACCESS_TOKEN || '';
+  const token = accessToken.length >= 32 ? hash(accessToken) : null;
+  const demoConfig = demoStorage.scope('demo-config');
+  const key = env.BYBIT_DEMO_API_KEY;
+  const secret = env.BYBIT_DEMO_API_SECRET;
+  const venue = testVenue ?? (key && secret && token ? new BybitDemo(key, secret) : null);
+  let demo: RepairService | null = null;
+  let demoReason = 'Configure a Demo Trading key, secret and separate local unlock code.';
+  if (venue) {
+    const identity = venue instanceof BybitDemo ? venue.identity : 'fixture';
+    const binding = demoConfig.get<string>('binding');
+    const previous = binding ? demoStorage.scope(binding) : null;
+    const journal = previous?.get<{ latest: string | null; records: Record<string, Execution> }>('journal');
+    const pending = journal?.latest ? journal.records[journal.latest] ?? null : null;
+    if (binding && binding !== identity && unresolved(pending)) {
+      demoReason = 'Restore the previous Demo credentials to reconcile an unresolved order.';
+    } else {
+      const demoStore = demoStorage.scope(identity);
+      if (binding !== identity) {
+        demoStore.set('registered', false);
+        demoConfig.set('binding', identity);
+      }
+      demo = new RepairService(venue, demoStore, { tolerance, cap, writable: env.BYBIT_DEMO_WRITES_ENABLED === 'true' });
+    }
+  }
+  const paperOptions = { tolerance: '0', cap: '5000', writable: true };
+  const paper = new Map<string, PaperSession>();
+  let lastIssuedAt = 0;
+  function paperSession(id: string): PaperSession {
+    const existing = paper.get(id);
+    if (existing) return existing;
+    const store = paperStorage.scope(id);
+    if (store.get('session') !== true) throw new PlumbError('UNAUTHORIZED', 'Open a new Judge Mode session.', 401);
+    const venue = new PaperVenue(store, Date.now, env.PAPER_PUBLIC_PRICE === 'true' ? publicTicker : undefined);
+    const session = { venue, service: new RepairService(venue, store, paperOptions) };
+    // Retain the instance for the lifetime of the process to preserve per-session serialization.
+    paper.set(id, session);
+    return session;
+  }
+
+  function unavailable(): HedgeStatus {
+    return {
+      mode: 'demo', configured: false, canWrite: false, registered: false, connection: 'CONNECTING',
+      risk: blankRisk(), snapshot: null, snapshotAgeMs: null, reason: demoReason, repairBlock: demoReason,
+      incident: null, stable: false, execution: null, preview: null, tolerance, cap, serverTime: Date.now(),
+    };
+  }
+
+  // The service will only read in the background when a durable execution requires reconciliation.
+  const timer = setInterval(() => {
+    if (demo && unresolved(demo.peek().execution)) void demo.status().catch(() => undefined);
+  }, 1_250).unref();
+
+  function acceptedHost(req: IncomingMessage): boolean {
+    return typeof req.headers.host === 'string' && hosts.has(req.headers.host);
+  }
+
+  async function handle(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {
+    try {
+      const origin = req.headers.origin;
+      if (origin && !origins.has(origin)) throw new PlumbError('FORBIDDEN_ORIGIN', 'Origin is not allowed.', 403);
+      if (req.headers['sec-fetch-site'] === 'cross-site' && (!origin || !origins.has(origin))) {
+        throw new PlumbError('FORBIDDEN_ORIGIN', 'Cross-site requests are blocked.', 403);
+      }
+      if (origin && origins.has(origin)) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+      }
+      if (req.method === 'OPTIONS') {
+        if (!origin) throw new PlumbError('FORBIDDEN_ORIGIN', 'Origin is required.', 403);
+        res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Authorization, Content-Type' });
+        res.end();
+        return;
+      }
+      if (req.method === 'POST' && !origin) throw new PlumbError('FORBIDDEN_ORIGIN', 'An authorized origin is required.', 403);
+      if (path === '/api/modes' && req.method === 'GET') {
+        return json(res, { demoConfigured: demo !== null, demoReason: demo ? null : demoReason });
+      }
+      if (path === '/api/paper/session' && req.method === 'POST') {
+        await body(req, []);
+        if (Date.now() - lastIssuedAt < 150) throw new PlumbError('RATE_LIMIT', 'Wait briefly and open Judge Mode again.', 429);
+        lastIssuedAt = Date.now();
+        const id = randomUUID();
+        paperStorage.scope(id).set('session', true);
+        return json(res, { id }, 201);
+      }
+
+      const match = /^\/api\/(paper|demo)(\/.*)$/.exec(path);
+      if (!match) throw new PlumbError('NOT_FOUND', 'Route not found.', 404);
+      const bearer = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : '';
+      let selected: RepairService;
+      let paperVenue: PaperVenue | null = null;
+      if (match[1] === 'paper') {
+        if (!ID.test(bearer)) throw new PlumbError('UNAUTHORIZED', 'Open a Judge Mode session.', 401);
+        const session = paperSession(bearer);
+        selected = session.service;
+        paperVenue = session.venue;
+      } else {
+        if (!demo && match[2] === '/status' && req.method === 'GET') return json(res, unavailable());
+        if (!token || !bearer || !timingSafeEqual(hash(bearer), token)) {
+          throw new PlumbError('UNAUTHORIZED', 'Unlock the local Bybit Demo session.', 401);
+        }
+        if (!demo) throw new PlumbError('DEMO_UNAVAILABLE', demoReason, 503);
+        selected = demo;
+      }
+      const route = match[2];
+      if (req.method === 'GET') {
+        if (route === '/status' || route === '/hedge') return json(res, await selected.status());
+        if (route?.startsWith('/execution/')) {
+          await selected.status();
+          const record = selected.execution(requiredId(route.slice('/execution/'.length)));
+          if (record) return json(res, record);
+        }
+      }
+      if (req.method === 'POST') {
+        if (route === '/pair' && !paperVenue) {
+          const request = await body(req, ['pairId', 'ownsBothLegs']);
+          if (request.pairId !== PAIR || request.ownsBothLegs !== true) {
+            throw new PlumbError('INVALID_PAIR', 'Confirm ownership and assignment of both hedge legs.', 400);
+          }
+          await selected.register();
+          return json(res, selected.peek());
+        }
+        if (route === '/repair/preview') {
+          const request = await body(req, ['pairId']);
+          if (request.pairId !== PAIR) throw new PlumbError('INVALID_PAIR', 'This hedge pair is unsupported.', 400);
+          return json(res, await selected.preview(PAIR), 201);
+        }
+        if (route === '/repair/confirm') {
+          const request = await body(req, ['ticketId', 'approve']);
+          if (request.approve !== true) throw new PlumbError('APPROVAL_REQUIRED', 'Explicit approval is required.', 400);
+          return json(res, await selected.confirm(requiredId(request.ticketId)), 202);
+        }
+        if (route === '/repair/cancel') {
+          const request = await body(req, ['ticketId']);
+          await selected.cancel(requiredId(request.ticketId));
+          return json(res, { cancelled: true });
+        }
+        if (route === '/scenario' && paperVenue) {
+          const request = await body(req, ['action']);
+          const action = request.action;
+          if (action !== 'break' && action !== 'reset') throw new PlumbError('INVALID_REQUEST', 'Unknown scenario.', 400);
+          const isolated = paperVenue;
+          await selected.changePaper(() => isolated.scenario(action));
+          return json(res, selected.peek());
+        }
+      }
+      throw new PlumbError('NOT_FOUND', 'Route not found.', 404);
+    } catch (error) {
+      if (res.destroyed) return;
+      if (error instanceof PlumbError) json(res, { code: error.code, message: error.message }, error.status);
+      else json(res, { code: 'INTERNAL', message: 'Local storage or service is unavailable.' }, 500);
+    }
+  }
+
+  return { acceptedHost, handle, close() { clearInterval(timer); paperStorage.close(); demoStorage.close(); } };
+}
