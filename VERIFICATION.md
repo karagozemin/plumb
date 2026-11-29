@@ -12,7 +12,7 @@
 | `npm run build` | Passed. |
 | `npm run build:site` | Passed; hosted profile remains Paper-only. |
 | Authenticated writes | None performed during V2 development. The new adapters remain closed without per-venue switches and exact one-use grants. |
-| Real browser | Hosted Paper V2 ranked BTC/SOL/ETH, quoted and repaired `0.004 BTC`, verified the persisted fill, and refreshed BTC to 100% match with no broken resources. |
+| Vercel production browser | `https://plumb-g2.vercel.app/` ranked BTC/SOL/ETH, quoted and repaired `0.004 BTC`, displayed default Cancel and explicit Confirm, persisted the order/fill, refreshed BTC to 100% match, and retained the balanced state through a page reload. Chrome recorded no Bybit/OKX resource request. |
 | Official Even Hub Simulator | Official input events opened Risk Radar detail, created the bounded quote, showed default Cancel, armed confirmation, submitted once and displayed `VERIFIED 0.004 / 0.004 filled`. The simulator console contained normal bridge events and no application error. |
 | OKX Demo contract | Official REST host/simulation header, HMAC signing, contract conversion, account constraints, IOC order terms and reconciliation passed deterministic fixtures. No authenticated OKX account claim is made. |
 
