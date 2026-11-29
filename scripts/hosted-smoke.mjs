@@ -73,6 +73,10 @@ try {
   await screen('armed');
   await screenshot('hosted-confirm');
   await click('tap');
+  await screen('execution-SUBMITTING');
+  await screen('execution-ACCEPTED');
+  assert.equal(await evaluate("document.querySelector('#scenario').getAttribute('aria-busy')"), 'true');
+  assert.equal(await evaluate("document.querySelectorAll('#scenario .actions button:not([hidden]):enabled').length"), 0);
   await screen('verified');
   assert.equal(await evaluate("document.querySelector('#receipt-tag').textContent"), 'PAPER DEMO · VERIFIED');
   assert.match(await evaluate("document.querySelector('#receipt-after').textContent"), /0\.060.*0\.060.*0\.00 USDT/);

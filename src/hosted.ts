@@ -10,6 +10,8 @@ interface Step {
 }
 
 const guideSteps: Record<string, Step> = {
+  'execution-SUBMITTING': { title: 'Sending your paper order…', description: 'Your approval is recorded. The simulator is waiting for the order acknowledgement.' },
+  'execution-ACCEPTED': { title: 'Checking the paper fill…', description: 'The paper venue accepted the order. PLUMB checks the fill against fresh spot and short balances.' },
   monitor: { title: 'Start with a balanced hedge.', description: 'You hold 0.100 BTC and an equal short. Sell 0.040 paper BTC to see what your glasses pick up.', primary: ['break', 'Sell 0.040 paper BTC'] },
   sampling: { title: 'Checking both positions…', description: 'The monitor is comparing the latest paper balances.' },
   alert: { title: 'Your hedge just drifted.', description: 'Your spot balance fell. The short stayed the same. Open the alert to inspect the difference.', primary: ['tap', 'Inspect the alert'] },
@@ -116,7 +118,11 @@ export function installHostedControls(root: HTMLElement, lens: LensController): 
     }
     const initial = screen === 'monitor' && !status.execution;
     let entry = guideSteps[screen];
-    if (screen === 'detail' && status.risk.state !== 'SHORT_EXCESS') {
+    if (screen === 'busy' && frame.title === 'CHANGING PAPER ACCOUNT') {
+      entry = { title: 'Updating the paper account…', description: 'Reading the spot and short positions after the change.' };
+    } else if (screen === 'busy' && frame.title === 'CHECKING REPAIR') {
+      entry = { title: 'Preparing the repair…', description: 'Checking the current positions and the size of the reduce-only buy.' };
+    } else if (screen === 'detail' && status.risk.state !== 'SHORT_EXCESS') {
       entry = { title: 'Both positions match.', description: 'Return to the monitor to continue the scenario.', primary: ['back', 'Return to monitor'] };
     } else if (screen === 'monitor' && status.execution) {
       entry = { title: 'This session is complete.', description: 'Start again from equal spot and short positions.', primary: ['reset', 'Run the demo again'] };
@@ -130,7 +136,8 @@ export function installHostedControls(root: HTMLElement, lens: LensController): 
     panel.setAttribute('aria-busy', String(isWorking));
     setText(heading, entry.title);
     setText(guide, entry.description);
-    setText(feed, isWorking ? frame.title : screen === 'alert' ? 'Spot sale detected' : screen === 'armed' ? 'Confirmation selected'
+    setText(feed, screen === 'execution-SUBMITTING' ? 'Approval recorded' : screen === 'execution-ACCEPTED' ? 'Paper order accepted'
+      : isWorking ? frame.title : screen === 'alert' ? 'Spot sale detected' : screen === 'armed' ? 'Confirmation selected'
       : screen === 'verified' || screen === 'receipt' ? 'Fill verified' : screen === 'preview' ? 'Repair calculated' : initial ? 'Paper account ready' : 'Paper session');
     for (const [id, button] of controls) {
       const action = entry.primary?.[0] === id ? entry.primary : entry.secondary?.[0] === id ? entry.secondary : null;
@@ -139,7 +146,10 @@ export function installHostedControls(root: HTMLElement, lens: LensController): 
       if (action) setText(button, action[1]);
     }
     if (previousScreen !== screen && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      feed.animate([{ opacity: .25, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: 240 });
+      for (const element of [heading, guide, feed]) {
+        element.animate([{ opacity: .55, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }],
+          { duration: 230, easing: 'ease-out' });
+      }
     }
     if (keyboardAction && !isWorking && (document.activeElement === document.body || actions.contains(document.activeElement))) {
       const next = screen === 'confirm' || screen === 'armed' ? entry.secondary : entry.primary;

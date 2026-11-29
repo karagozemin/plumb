@@ -76,7 +76,7 @@
 .action-feedback::before { content: ''; width: 8px; height: 8px; background: currentColor; border-radius: 50%; }
 .command-deck[data-phase=alert] .action-feedback { color: #ffcb91; }
 .command-deck [aria-busy=true] .action-feedback::before { background: transparent; border: 2px solid #698c78; border-top-color: #d6fbab; }
-.command-deck .actions { align-items: stretch; flex-wrap: wrap; }
+.command-deck .actions { align-items: stretch; flex-wrap: wrap; min-height: 47px; }
 .command-primary { order: -1; }
 .command-secondary { padding: 9px 14px; border: 1px solid #70887a; border-radius: 7px; background: transparent; color: #dceade; min-height: 44px; font-size: .9rem; }
 .command-deck .paper-queries { color: #b9cabc; }

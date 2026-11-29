@@ -142,14 +142,29 @@ export function embeddedPaper(hosted = false): AppClient {
     },
   };
   const venue = new PaperVenue(store);
-  const service = new RepairService(venue, store, { tolerance: '0', cap: '5000', writable: true });
+  // Pace delivery of successful local replies. The venue records the order immediately,
+  // and the service still checks its evidence and a fresh snapshot before verification.
+  async function paperReply<T>(work: Promise<T>, minimumMs: number): Promise<T> {
+    const [result] = await Promise.all([work, new Promise<void>(resolve => setTimeout(resolve, minimumMs))]);
+    return result;
+  }
+  const adapter = hosted ? {
+    mode: venue.mode,
+    read: () => venue.read(),
+    submit: (qty: string, linkId: string) => paperReply(venue.submit(qty, linkId), 650),
+    evidence: (linkId: string) => paperReply(venue.evidence(linkId), 1350),
+  } : venue;
+  const service = new RepairService(adapter, store, { tolerance: '0', cap: '5000', writable: true });
   return {
     mode: 'paper',
     status: () => service.status(),
-    preview: () => service.preview(PAIR),
+    preview: () => hosted ? paperReply(service.preview(PAIR), 420) : service.preview(PAIR),
     confirm: id => service.confirm(id),
     cancel: id => service.cancel(id),
-    scenario: action => service.changePaper(() => venue.scenario(action)),
+    scenario: action => {
+      const update = service.changePaper(() => venue.scenario(action));
+      return hosted ? paperReply(update, 380) : update;
+    },
     register: () => service.status(),
     history: async () => service.recentExecutions(),
   };
