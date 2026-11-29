@@ -25,6 +25,7 @@ jobs:
         run: |
           test -s dist-site/media/bybit-recap.mp4
           test -s dist-site/index.html
+          test -s dist-site/plumb-emblem.png
           if grep -R -a -l -E 'api-demo\.bybit\.com|BYBIT_DEMO_API_SECRET|/api/demo/' dist-site; then
             exit 1
           fi

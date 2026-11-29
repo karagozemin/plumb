@@ -45,6 +45,8 @@ try {
   assert.equal(await evaluate("document.querySelector('#demo-tab').offsetParent === null"), true);
   assert.equal(await evaluate("document.querySelector('#lens-mode').textContent"), 'PAPER DEMO');
   await until("document.querySelector('.flight-photo').naturalWidth > 0", 'Optics cover');
+  await until("document.querySelector('.brand-emblem img').naturalWidth === 512", 'Brand emblem');
+  assert.equal(await evaluate("document.querySelector('.flight-emblem img').naturalWidth"), 512);
   await until("document.querySelector('#flight-match').textContent === '100%'", 'Session preview');
   await screenshot('hosted-monitor');
   await evaluate("document.querySelector('.primary-link').click()");
@@ -122,6 +124,9 @@ try {
   const recap = await fetch(new URL('media/bybit-recap.mp4', app), { method: 'HEAD' });
   assert.equal(recap.status, 200);
   assert.match(recap.headers.get('content-type') || '', /video\/mp4/);
+  const emblem = await fetch(new URL('plumb-emblem.png', app), { method: 'HEAD' });
+  assert.equal(emblem.status, 200);
+  assert.match(emblem.headers.get('content-type') || '', /image\/png/);
   const api = await fetch(new URL('api/demo/status', app));
   assert.equal(api.status, 404);
   console.log('Hosted Paper Demo verified through reset, drift, cancel, confirmation, receipt and mobile layout.');

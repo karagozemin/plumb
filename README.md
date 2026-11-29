@@ -1,4 +1,8 @@
-# PLUMB
+<p align="center">
+  <img src="public/plumb-emblem.png" alt="PLUMB precision balance emblem" width="176">
+</p>
+
+<h1 align="center">PLUMB</h1>
 
 <p align="center">
   <strong>Bitcoin risk, in your lens.</strong><br>

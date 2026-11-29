@@ -6,7 +6,7 @@ export const introduction = `
     <div class="flight-scene">
       <img class="flight-photo" src="./media/optics.webp" alt="" fetchpriority="high">
       <div class="flight-copy">
-        <div class="flight-kicker"><i aria-hidden="true"></i> EVEN G2 &nbsp;/&nbsp; HEDGE MONITOR</div>
+        <div class="flight-kicker"><span class="flight-emblem" aria-hidden="true"><img src="./plumb-emblem.png" alt=""></span> EVEN G2 &nbsp;/&nbsp; HEDGE MONITOR</div>
         <h1 id="flight-title">Bitcoin risk,<br><em>in your lens.</em></h1>
         <p>Sell some Bitcoin and the short protecting it can become too large. PLUMB shows the gap on your glasses and lets you approve the fix.</p>
         <div class="flight-actions"><a class="launch primary-link" href="#paper-console"><i class="play-triangle" aria-hidden="true"></i>Try the demo</a>

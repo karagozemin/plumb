@@ -23,8 +23,11 @@ button:disabled { cursor: default; opacity: .45; }
 .top-inner, main { width: min(100%, 1640px); padding-inline: var(--edge); margin-inline: auto; }
 .top-inner { display: flex; justify-content: space-between; align-items: center; min-height: 76px; gap: 18px; }
 .top { border-bottom: 1px solid var(--line); }
-.brand { display: inline-flex; align-items: center; gap: 11px; text-decoration: none; font-weight: 850; font-size: 1.77rem; line-height: .95; letter-spacing: -.078em; }
-.brand-mark { display: inline-block; position: relative; height: 29px; width: 18px; background: currentColor; clip-path: polygon(43% 0,57% 0,57% 26%,80% 26%,94% 45%,94% 56%,50% 100%,6% 56%,6% 45%,20% 26%,43% 26%); }
+.brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; font-weight: 850; font-size: 1.77rem; line-height: .95; letter-spacing: -.078em; }
+.brand-emblem,.flight-emblem { position: relative; display: inline-block; flex: none; overflow: hidden; background: #0c0f10; }
+.brand-emblem { width: 36px; height: 36px; border-radius: 7px; border: 1px solid #343937; box-shadow: inset 0 1px #ffffff14,0 5px 14px #08100c1a; }
+.brand-emblem img,.flight-emblem img { position: absolute; top: 50%; left: 50%; width: 145%; height: 145%; max-width: none; object-fit: cover; transform: translate(-50%,-50%); }
+.brand-word { display: inline-block; }
 .top-right, .site-nav, .mode-control { display: flex; align-items: center; }
 .top-right { gap: clamp(20px, 5vw, 88px); }
 .site-nav { gap: clamp(16px, 2vw, 32px); }
@@ -214,7 +217,7 @@ button:hover:enabled { filter: brightness(.92); }
   .top-inner { min-height: 61px; }
   .top-right { gap: 13px; }
   .brand { font-size: 1.45rem; gap: 7px; }
-  .brand-mark { height: 25px; width: 16px; }
+  .brand-emblem { width: 31px; height: 31px; border-radius: 6px; }
   .site-nav a { display: inline-flex; align-items: center; min-height: 44px; font-size: .83rem; }
   .source-link { display: none; }
   .cover { grid-template-columns: minmax(0,1fr); margin-top: 0; }

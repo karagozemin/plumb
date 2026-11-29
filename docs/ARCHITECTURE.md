@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../public/plumb-emblem.png" alt="PLUMB precision balance emblem" width="112">
+</p>
+
 # PLUMB Architecture
 
 PLUMB is a hedge-integrity monitor for one explicitly assigned relationship. A BTC spot balance should match a normal one-way BTCUSDT perpetual short. The system observes both legs, classifies the directional exposure, presents the result on Even G2, and can prepare one exact reduce-only Demo repair after deliberate human approval.

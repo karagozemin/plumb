@@ -31,7 +31,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
   <a class="skip" href="#paper-console">Skip to hedge console</a>
   <header class="top">
     <div class="top-inner">
-      <a class="brand" href="${hosted ? '#overview' : './'}" aria-label="PLUMB home"><span class="brand-mark" aria-hidden="true"></span>PLUMB</a>
+      <a class="brand" href="${hosted ? '#overview' : './'}" aria-label="PLUMB home"><span class="brand-emblem" aria-hidden="true"><img src="./plumb-emblem.png" alt=""></span><span class="brand-word">PLUMB</span></a>
       <div class="top-right">
         ${hosted ? '<nav class="site-nav" aria-label="Main navigation"><a href="#overview" data-view="overview">Overview</a><a href="#paper-console" data-view="simulator">Simulator</a><a href="#lab" data-view="lab">Hedge Lab</a><a href="#proof" data-view="evidence">Evidence</a></nav>' : ''}
         <nav class="mode-control" aria-label="Trading environment"${hosted ? ' hidden' : ''}>
@@ -165,7 +165,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
       </aside>
     </div>
     ${hosted ? evidence : ''}
-    <footer class="site-foot"><a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>PLUMB</a><span>Hedge monitoring for Even G2</span></footer>
+    <footer class="site-foot"><a class="brand" href="./" aria-label="PLUMB home"><span class="brand-emblem" aria-hidden="true"><img src="./plumb-emblem.png" alt=""></span><span class="brand-word">PLUMB</span></a><span>Hedge monitoring for Even G2</span></footer>
   </main>`;
 
   const el = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>('#' + id)!;
