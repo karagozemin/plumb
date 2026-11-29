@@ -20,6 +20,7 @@ import type { AccountExecutionEvidence } from '../shared/events.ts';
 import type { HedgeObservation } from '../shared/portfolio.ts';
 import { V2PreviewStore } from '../shared/v2-repair.ts';
 import type { ExecutionBounds } from '../shared/liquidity.ts';
+import { V2ExecutionService } from '../shared/v2-execution.ts';
 
 interface ApiOptions {
   dataDir: string;
@@ -108,6 +109,7 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
   let demoEvents: RiskEventJournal | null = null;
   let demoPortfolioStore: KeyValueStore | null = null;
   let demoPreviews: V2PreviewStore | null = null;
+  let demoV2Execution: V2ExecutionService | null = null;
   let demoReason = 'Configure a Demo Trading key, secret and separate local unlock code.';
   if (venue) {
     const identity = venue instanceof BybitDemo ? venue.identity : 'fixture';
@@ -128,6 +130,18 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
       demoEvents = new RiskEventJournal(demoStore);
       demoPortfolioStore = demoStore;
       demoPreviews = new V2PreviewStore(demoStore);
+      let v2Grant: { id: string; assignmentId: string; qty: string; action: 'REDUCE_SHORT' } | undefined;
+      if (env.PLUMB_V2_DEMO_GRANT) {
+        const [grantId, assignmentId, action, qty, ...extra] = env.PLUMB_V2_DEMO_GRANT.split(':');
+        if (!grantId || !/^[a-zA-Z0-9-]{1,64}$/.test(grantId) || !assignmentId || action !== 'REDUCE_SHORT' ||
+            !qty || extra.length) throw new Error('PLUMB_V2_DEMO_GRANT requires id:assignment:REDUCE_SHORT:qty.');
+        v2Grant = { id: grantId, assignmentId, action, qty: positive(qty) };
+      }
+      if (venue instanceof BybitDemo) {
+        demoV2Execution = new V2ExecutionService(venue, demoStore, demoPreviews, {
+          writable: env.BYBIT_DEMO_WRITES_ENABLED === 'true', feeBps: env.BYBIT_TAKER_FEE_BPS || '5.5', grant: v2Grant,
+        });
+      }
     }
   }
   const stopDemoStream = demo && venue instanceof BybitDemo && key && secret && env.BYBIT_DEMO_WS === 'true'
@@ -159,6 +173,10 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
   // The service will only read in the background when a durable execution requires reconciliation.
   const timer = setInterval(() => {
     if (demo && unresolved(demo.peek().execution)) void demo.status().catch(() => undefined);
+    const latestV2 = demoV2Execution?.latest();
+    if (latestV2 && ['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(latestV2.state)) {
+      void demoV2Execution?.reconcile(latestV2.id).catch(() => undefined);
+    }
   }, 1_250).unref();
 
   function acceptedHost(req: IncomingMessage): boolean {
@@ -219,6 +237,15 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
         if (route === '/v2/hedges' && !paperVenue) return json(res, demoRegistry?.list() ?? []);
         if (route === '/v2/events' && !paperVenue) return json(res, demoEvents?.list() ?? []);
         if (route === '/v2/events.csv' && !paperVenue) return csv(res, demoEvents?.exportCsv() ?? '');
+        if (route === '/v2/executions' && !paperVenue) return json(res, demoV2Execution?.list() ?? []);
+        if (route?.startsWith('/v2/execution/') && !paperVenue) {
+          const id = requiredId(route.slice('/v2/execution/'.length));
+          const record = demoV2Execution?.get(id);
+          if (!record) throw new PlumbError('NOT_FOUND', 'V2 execution not found.', 404);
+          const current = ['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(record.state)
+            ? await demoV2Execution!.reconcile(id) : record;
+          return json(res, current);
+        }
         if (route?.startsWith('/v2/repair/preview/') && !paperVenue) {
           const preview = demoPreviews?.get(requiredId(route.slice('/v2/repair/preview/'.length)));
           if (!preview) throw new PlumbError('NOT_FOUND', 'V2 repair preview not found.', 404);
@@ -269,6 +296,20 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
         }
       }
       if (req.method === 'POST') {
+        if (route === '/v2/repair/confirm' && !paperVenue) {
+          const request = await body(req, ['previewId', 'approve']);
+          if (request.approve !== true || typeof request.previewId !== 'string') {
+            throw new PlumbError('APPROVAL_REQUIRED', 'Explicit approval of one V2 preview is required.', 400);
+          }
+          if (!demoV2Execution || !demoRegistry) {
+            throw new PlumbError('EXECUTION_UNAVAILABLE', 'V2 Demo execution is unavailable.', 503);
+          }
+          const preview = demoPreviews?.get(requiredId(request.previewId));
+          if (!preview) throw new PlumbError('NOT_FOUND', 'V2 repair preview not found.', 404);
+          const assignment = demoRegistry.get(preview.assignmentId);
+          if (!assignment) throw new PlumbError('NOT_FOUND', 'Hedge assignment not found.', 404);
+          return json(res, await demoV2Execution.confirm(preview.id, assignment), 202);
+        }
         if (route === '/v2/repair/preview' && !paperVenue) {
           const request = await body(req, ['assignmentId', 'maxBookAgeMs', 'maxSlippageBps', 'maxFeeBps', 'maxNotionalUsdt']);
           if (typeof request.assignmentId !== 'string' || !Number.isSafeInteger(request.maxBookAgeMs) ||

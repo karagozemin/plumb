@@ -3,6 +3,11 @@ import test from 'node:test';
 import { V2PreviewStore } from '../shared/v2-repair.ts';
 import type { V2RepairPreview } from '../shared/v2-repair.ts';
 import { memory } from './fixtures.ts';
+import { V2ExecutionService } from '../shared/v2-execution.ts';
+import type { V2ExecutionVenue } from '../shared/v2-execution.ts';
+import type { AuthenticatedHedgeRead } from '../shared/portfolio.ts';
+import type { HedgeAssignment } from '../shared/registry.ts';
+import type { OrderEvidence } from '../shared/types.ts';
 
 const now = 4_000_000;
 const preview: V2RepairPreview = {
@@ -40,4 +45,83 @@ test('v2 preview store persists immutable pair-scoped tickets and expires active
   assert.equal(previews.active('btc-primary', now + 19_999)?.id, preview.id);
   assert.equal(previews.active('btc-primary', now + 20_000), null);
   assert.throws(() => previews.get('bad'), { code: 'INVALID_PREVIEW' });
+});
+
+const assignment: HedgeAssignment = {
+  id: 'btc-primary', pairId: 'btc-spot-btcusdt-short', environment: 'AUTHENTICATED_DEMO', venue: 'bybit-demo',
+  accountId: 'fixture', targetRatio: '1', toleranceQty: '0', driftThresholdQty: '0.001', reservedSpotQty: '0',
+};
+
+class ExecutionVenue implements V2ExecutionVenue {
+  submits = 0;
+  failSubmit = false;
+  evidenceState: OrderEvidence['state'] = 'FILLED';
+  filled = '0.004';
+
+  async repairQuote() { return { read: this.beforeRead(), quote: structuredClone(preview.quote) }; }
+  async submitAssignedReduceShort() {
+    this.submits++;
+    if (this.failSubmit) throw new Error('lost response');
+    return 'fixture-order';
+  }
+  async assignedOrderEvidence(_assignment: HedgeAssignment, _link: string, _order: string | null,
+    startedAt: number): Promise<OrderEvidence> {
+    return {
+      orderId: 'fixture-order', state: this.evidenceState, exchangeStatus: this.evidenceState === 'FILLED' ? 'Filled' : 'Cancelled',
+      cumulativeQty: this.filled, terminalAt: startedAt + 20,
+      fills: this.filled === '0' ? [] : [{ id: 'fill-1', qty: this.filled, price: '60000', at: startedAt + 10 }],
+    };
+  }
+  async readAssignedHedges(): Promise<AuthenticatedHedgeRead[]> {
+    return [{ observation: { ...preview.observation, shortQty: String(0.01 - Number(this.filled)) }, instrument: preview.instrument }];
+  }
+  private beforeRead(): AuthenticatedHedgeRead {
+    return { observation: structuredClone(preview.observation), instrument: structuredClone(preview.instrument) };
+  }
+}
+
+function executionSetup(venue = new ExecutionVenue()) {
+  const store = memory();
+  const previews = new V2PreviewStore(store);
+  previews.save(preview);
+  const options = { writable: true, feeBps: '5.5', now: () => now + 100,
+    uuid: () => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    grant: { id: 'grant-1', assignmentId: assignment.id, qty: '0.004', action: 'REDUCE_SHORT' as const } };
+  return { venue, store, previews, options,
+    service: new V2ExecutionService(venue, store, previews, options) };
+}
+
+test('v2 durable execution serializes duplicate confirmation and verifies fills plus fresh account state', async () => {
+  const setup = executionSetup();
+  const [first, duplicate] = await Promise.all([
+    setup.service.confirm(preview.id, assignment), setup.service.confirm(preview.id, assignment),
+  ]);
+  assert.equal(setup.venue.submits, 1);
+  assert.equal(first.state, 'VERIFIED');
+  assert.equal(duplicate.state, 'VERIFIED');
+  assert.equal(first.afterRisk?.state, 'BALANCED');
+  assert.equal(setup.service.list().length, 1);
+});
+
+test('v2 ambiguous submission survives restart and reconciles without resubmission', async () => {
+  const setup = executionSetup();
+  setup.venue.failSubmit = true;
+  const uncertain = await setup.service.confirm(preview.id, assignment);
+  assert.equal(uncertain.state, 'UNKNOWN_OUTCOME');
+  setup.venue.failSubmit = false;
+  const restarted = new V2ExecutionService(setup.venue, setup.store, setup.previews, setup.options);
+  const recovered = await restarted.reconcile(preview.id);
+  assert.equal(recovered.state, 'VERIFIED');
+  assert.equal(setup.venue.submits, 1);
+});
+
+test('v2 terminal partial fill preserves verified residual without automatic follow-up', async () => {
+  const venue = new ExecutionVenue();
+  venue.evidenceState = 'CANCELLED';
+  venue.filled = '0.002';
+  const setup = executionSetup(venue);
+  const result = await setup.service.confirm(preview.id, assignment);
+  assert.equal(result.state, 'RESIDUAL_EXPOSURE');
+  assert.equal(result.afterRisk?.targetMismatchQty, '0.002');
+  assert.equal(venue.submits, 1);
 });

@@ -6,7 +6,7 @@ import type { Fill, Instrument, OrderEvidence, OrderState, Snapshot } from '../s
 import type { PaperPrice } from '../shared/paper.ts';
 import { definition } from '../shared/registry.ts';
 import type { HedgeAsset, HedgeAssignment, HedgeDefinition } from '../shared/registry.ts';
-import type { HedgeObservation } from '../shared/portfolio.ts';
+import type { AuthenticatedHedgeRead } from '../shared/portfolio.ts';
 import type { AccountExecutionEvidence } from '../shared/events.ts';
 import { quoteReduceShort } from '../shared/liquidity.ts';
 import type { ExecutionBounds, OrderBook, ReduceShortQuote } from '../shared/liquidity.ts';
@@ -25,11 +25,6 @@ type ObjectValue = Record<string, unknown>;
 type Fetch = typeof fetch;
 type Params = Record<string, string>;
 interface Wire { result: ObjectValue; at: number }
-
-export interface AuthenticatedHedgeRead {
-  observation: HedgeObservation;
-  instrument: Instrument;
-}
 
 function invalid(): never {
   throw new PlumbError('MALFORMED_DATA', 'Bybit returned an unexpected response.', 502);
@@ -451,12 +446,16 @@ export class BybitDemo implements VenueAdapter {
     read: AuthenticatedHedgeRead; quote: ReduceShortQuote;
   }> {
     const pair = definition(assignment.pairId);
-    const [reads, bookWire] = await Promise.all([
+    const [reads, bookWire, ordersWire] = await Promise.all([
       this.readAssignedHedges([assignment]),
       this.request('/v5/market/orderbook', { category: 'linear', symbol: pair.shortSymbol, limit: '50' }, undefined, false),
+      this.request('/v5/order/realtime', { category: 'linear', symbol: pair.shortSymbol, openOnly: '0', limit: '50' }),
     ]);
     const read = reads[0];
     if (!read) return invalid();
+    if (rows(ordersWire.result, 'linear').length || ordersWire.result.nextPageCursor) {
+      throw new PlumbError('CONFLICTING_ORDER', `Resolve open ${pair.shortSymbol} orders before repair.`);
+    }
     const now = Date.now();
     const risk = measureAssignedHedge(assignment, read.observation, [], now);
     if (risk.state !== 'SHORT_EXCESS' || !risk.targetMismatchQty || !risk.netQuantity) {

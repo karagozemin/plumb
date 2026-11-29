@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { quoteReduceShort } from '../shared/liquidity.ts';
+import { quoteReduceShort, quoteReduceSpot } from '../shared/liquidity.ts';
 import type { OrderBook } from '../shared/liquidity.ts';
 
 const now = 3_000_000;
@@ -48,4 +48,20 @@ test('v2 repair quote enforces precision, fees, price and notional bounds', () =
   assert.throws(() => quoteReduceShort({ ...base, bounds: { ...bounds, maxNotionalUsdt: '200' } }),
     { code: 'NOTIONAL_BOUND' });
   assert.throws(() => quoteReduceShort({ ...base, beforeNetQty: '-0.002' }), { code: 'INVALID_REPAIR' });
+});
+
+test('v2 spot reduction walks bids while preserving reserved owned inventory', () => {
+  const quote = quoteReduceSpot({
+    symbol: 'BTCUSDT', spotQty: '0.010', shortQty: '0.006', targetRatio: '1', reservedSpotQty: '0.005',
+    referencePrice: '60000', feeBps: '5.5', instrument, book, bounds, now,
+  });
+  assert.equal(quote.qty, '0.004');
+  assert.equal(quote.expectedSpotQty, '0.006');
+  assert.equal(quote.averageFillPrice, '59990');
+  assert.equal(quote.inventoryOnly, true);
+  assert.equal(quote.expectedNetQty, '0');
+  assert.throws(() => quoteReduceSpot({
+    symbol: 'BTCUSDT', spotQty: '0.010', shortQty: '0.006', targetRatio: '1', reservedSpotQty: '0.008',
+    referencePrice: '60000', feeBps: '5.5', instrument, book, bounds, now,
+  }), { code: 'INVENTORY_BOUND' });
 });

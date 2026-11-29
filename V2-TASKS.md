@@ -38,8 +38,9 @@ All work in this file is post-submission and belongs on `v2-development`. Do not
 - [x] Connect quotes to the fresh Bybit order-book reader and persistent 20-second pair-scoped preview tickets.
 - [ ] Re-read account, book and bounds at confirmation and map them to verified bounded venue semantics.
 - [x] Generalize Bybit Demo reduce-only submission and order/fill evidence contracts for BTC, ETH and SOL behind the closed V2 write gate.
-- [ ] Preserve v1 durable intent, idempotency, partial-fill and restart guarantees for every pair.
-- [ ] Add separately authorized, inventory-respecting spot reduction.
+- [x] Add pair-generic durable intent, duplicate-confirm serialization, ambiguous-outcome restart reconciliation and terminal partial-fill handling.
+- [x] Add pure bid-depth and reserved-inventory enforcement for spot reduction.
+- [ ] Connect spot metadata, preview, separate `REDUCE_SPOT` authorization and independently verified execution.
 
 ## Phase 5–8
 

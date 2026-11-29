@@ -43,6 +43,28 @@ export interface ReduceShortQuote {
   levelsConsumed: number;
 }
 
+export interface ReduceSpotQuote {
+  symbol: string;
+  side: 'Sell';
+  inventoryOnly: true;
+  qty: string;
+  reservedSpotQty: string;
+  expectedSpotQty: string;
+  bestBid: string;
+  bestAsk: string;
+  averageFillPrice: string;
+  worstFillPrice: string;
+  grossNotionalUsdt: string;
+  estimatedFeeUsdt: string;
+  spreadBps: string;
+  slippageBps: string;
+  priceFloor: string;
+  expectedNetQty: string;
+  bookObservedAt: number;
+  bookAgeMs: number;
+  levelsConsumed: number;
+}
+
 function bps(value: unknown, label: string): string {
   const result = decimal(value);
   if (new D(result).gt(10_000)) throw new PlumbError('INVALID_BOUND', `${label} must be between 0 and 10,000 bps.`);
@@ -156,5 +178,82 @@ export function quoteReduceShort(input: {
     bookObservedAt: input.book.observedAt,
     bookAgeMs: now - input.book.observedAt,
     levelsConsumed,
+  };
+}
+
+export function quoteReduceSpot(input: {
+  symbol: string;
+  spotQty: string;
+  shortQty: string;
+  targetRatio: string;
+  reservedSpotQty: string;
+  referencePrice: string;
+  feeBps: string;
+  instrument: Instrument;
+  book: OrderBook;
+  bounds: ExecutionBounds;
+  now?: number;
+}): ReduceSpotQuote {
+  const now = input.now ?? Date.now();
+  if (input.book.symbol !== input.symbol || !Number.isSafeInteger(now) || !Number.isSafeInteger(input.book.observedAt) ||
+      !Number.isSafeInteger(input.bounds.maxBookAgeMs) || input.bounds.maxBookAgeMs < 0 || now < input.book.observedAt ||
+      now - input.book.observedAt > input.bounds.maxBookAgeMs) throw new PlumbError('STALE_BOOK', 'A fresh matching spot book is required.');
+  const spot = new D(decimal(input.spotQty));
+  const short = new D(decimal(input.shortQty));
+  const ratio = new D(positive(input.targetRatio));
+  const reserved = new D(decimal(input.reservedSpotQty));
+  const step = new D(positive(input.instrument.step));
+  const desiredSpot = short.div(ratio);
+  const raw = spot.minus(desiredSpot);
+  if (raw.lte(0)) throw new PlumbError('NO_REPAIR', 'This assignment has no excess spot inventory.');
+  const qty = raw.div(step).floor().times(step);
+  const expectedSpot = spot.minus(qty);
+  if (!input.instrument.trading || qty.isZero() || qty.lt(input.instrument.minQty) || qty.gt(input.instrument.maxMarketQty) ||
+      expectedSpot.lt(reserved) || qty.gt(spot)) {
+    throw new PlumbError('INVENTORY_BOUND', 'The spot reduction violates precision, inventory or reserved-balance limits.');
+  }
+  const feeBps = new D(bps(input.feeBps, 'Fee rate'));
+  const maxFeeBps = new D(bps(input.bounds.maxFeeBps, 'Maximum fee'));
+  const maxSlippageBps = new D(bps(input.bounds.maxSlippageBps, 'Maximum slippage'));
+  if (feeBps.gt(maxFeeBps)) throw new PlumbError('FEE_BOUND', 'The estimated fee rate exceeds the configured bound.');
+  const bids = normalizedLevels(input.book.bids, 'bid');
+  const asks = normalizedLevels(input.book.asks, 'ask');
+  const bestBid = bids[0]!.price;
+  const bestAsk = asks[0]!.price;
+  if (bestBid.gte(bestAsk)) throw new PlumbError('CROSSED_BOOK', 'The spot book is crossed or incoherent.', 502);
+  const mid = bestBid.plus(bestAsk).div(2);
+  const reference = new D(positive(input.referencePrice));
+  if (mid.minus(reference).abs().div(reference).times(10_000).gt(maxSlippageBps)) {
+    throw new PlumbError('PRICE_DIVERGENCE', 'The spot book moved outside the configured reference bound.');
+  }
+  let remaining = qty;
+  let gross = new D(0);
+  let worst = bestBid;
+  let levelsConsumed = 0;
+  for (const level of bids) {
+    if (remaining.isZero()) break;
+    const take = D.min(remaining, level.qty);
+    gross = gross.plus(take.times(level.price));
+    remaining = remaining.minus(take);
+    worst = level.price;
+    levelsConsumed++;
+  }
+  if (!remaining.isZero()) throw new PlumbError('INSUFFICIENT_DEPTH', 'Visible bid depth cannot fill the inventory reduction.');
+  const average = gross.div(qty);
+  const spreadBps = bestAsk.minus(bestBid).div(mid).times(10_000);
+  const slippageBps = mid.minus(average).div(mid).times(10_000);
+  const priceFloor = mid.times(new D(1).minus(maxSlippageBps.div(10_000)));
+  if (slippageBps.gt(maxSlippageBps) || worst.lt(priceFloor)) {
+    throw new PlumbError('SLIPPAGE_BOUND', 'Visible bid depth exceeds the configured execution-price bound.');
+  }
+  if (gross.gt(positive(input.bounds.maxNotionalUsdt))) throw new PlumbError('NOTIONAL_BOUND', 'The spot reduction exceeds the configured notional bound.');
+  if (gross.lt(positive(input.instrument.minNotional))) throw new PlumbError('BELOW_MINIMUM', 'The spot reduction is below minimum notional.');
+  return {
+    symbol: input.symbol, side: 'Sell', inventoryOnly: true, qty: qty.toFixed(), reservedSpotQty: reserved.toFixed(),
+    expectedSpotQty: expectedSpot.toFixed(), bestBid: bestBid.toFixed(), bestAsk: bestAsk.toFixed(),
+    averageFillPrice: average.toFixed(), worstFillPrice: worst.toFixed(), grossNotionalUsdt: gross.toFixed(),
+    estimatedFeeUsdt: gross.times(feeBps).div(10_000).toFixed(), spreadBps: spreadBps.toFixed(4),
+    slippageBps: slippageBps.toFixed(4), priceFloor: priceFloor.toFixed(), expectedNetQty: expectedSpot.minus(short).toFixed(),
+    bookObservedAt: input.book.observedAt, bookAgeMs: now - input.book.observedAt, levelsConsumed,
   };
 }

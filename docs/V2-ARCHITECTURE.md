@@ -125,6 +125,10 @@ The companion sends explicit book-age, slippage, fee and notional limits to a re
 
 The Bybit adapter now has pair-generic BTC/ETH/SOL primitives for reduce-only market submission with an approved percentage slippage bound and for independent order/fill reconciliation. They are fixture-verified but intentionally unreachable from HTTP until the V2 durable intent state machine and explicit authorization grant are complete.
 
+The V2 execution service serializes confirmations, persists `SUBMITTING` and consumes an exact one-use assignment/quantity grant before calling the venue. Duplicate confirmation returns the same journal record. Lost responses become `UNKNOWN_OUTCOME`; restart reconciliation searches by the original client ID and never resubmits. Terminal fills must equal venue cumulative quantity and the resulting signed wallet/position observation before `VERIFIED`; partial terminal fills become `RESIDUAL_EXPOSURE` without a follow-up order. The HTTP gate defaults closed and requires both Demo writes enabled and `PLUMB_V2_DEMO_GRANT=id:assignment:REDUCE_SHORT:qty`.
+
+Spot-excess reduction has a separate pure model that walks bids and enforces owned inventory, quantity precision and `reservedSpotQty`. It is labeled `inventoryOnly`, never `reduceOnly`, and remains disconnected from venue execution until separate `REDUCE_SPOT` authorization and spot metadata validation are complete.
+
 ## Delivery status
 
 Implemented and tested now: typed registry, persistent assignment ownership, BTC/ETH/SOL normalization, signed multi-pair Bybit Demo reads, risk-ranked aggregation, configurable directional stress, evidence-correlated event journaling/export, and a pure bounded order-book quote engine.
