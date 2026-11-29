@@ -33,7 +33,16 @@ try {
   await screen('monitor');
   assert.equal(await evaluate("document.querySelector('#demo-tab').offsetParent === null"), true);
   assert.equal(await evaluate("document.querySelector('#lens-mode').textContent"), 'PAPER DEMO');
+  await until("document.querySelector('.cover-art img').naturalWidth > 0", 'Cover artwork');
+  await evaluate(`const slider = document.querySelector('#study-spot'); slider.value = '60';
+    slider.dispatchEvent(new Event('input'));`);
+  assert.equal(await evaluate("document.querySelector('#study-match').value"), '60%');
+  assert.equal(await evaluate("document.querySelector('#match').textContent"), '100%');
+  await evaluate(`document.querySelector('#study-spot').value = '100';
+    document.querySelector('#study-spot').dispatchEvent(new Event('input'));`);
   await screenshot('hosted-monitor');
+  await evaluate("document.querySelector('.primary-link').click()");
+  await until("location.hash === '#paper-console' && document.querySelector('#paper-console').getBoundingClientRect().top < 4", 'Simulator navigation');
   await click('break');
   await screen('alert');
   assert.equal(await evaluate("document.getElementById('net-usdt').textContent"), '−4,000');
@@ -68,6 +77,13 @@ try {
   await wait(150);
   assert.equal(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), true);
   await screenshot('hosted-mobile');
+  for (const width of [320, 768, 1024]) {
+    await resize(width, 900);
+    assert.equal(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), true, width + ' px layout');
+  }
+  await resize(390, 844);
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.hanging-weight')).transitionDuration"), '0s');
   await click('reset');
   await screen('monitor');
   assert.equal(await evaluate("document.querySelector('#receipt-body').hidden"), true);

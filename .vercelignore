@@ -8,5 +8,6 @@ dist-even
 dist-site
 docs/evidence/*
 !docs/evidence/plumb-bybit-recap.mp4
+!docs/evidence/g2-bybit-restored.png
 PLUMB_Master_PRD.*
 PLUMB.ehpk

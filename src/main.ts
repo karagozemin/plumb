@@ -1,4 +1,5 @@
 import './style.css';
+import { installExhibition } from './exhibition.ts';
 import { embeddedPaper, RemoteClient } from './client.ts';
 import { mountCompanion } from './companion.ts';
 import { connectGlasses } from './glasses.ts';
@@ -17,6 +18,7 @@ if (hosted) {
   installHostedControls(app, lens);
   installLab(app);
   installPaperQueries(app, lens);
+  installExhibition(app);
 }
 lens.start();
 

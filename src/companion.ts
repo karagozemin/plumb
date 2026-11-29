@@ -1,3 +1,4 @@
+import { introduction, workspaceHeading, evidence } from './exhibition.ts';
 import type { RemoteClient } from './client.ts';
 import { modeLabel } from './client.ts';
 import { age, btc, number, percent } from './format.ts';
@@ -27,32 +28,23 @@ function quantityPair(spot: string, short: string): string {
 export function mountCompanion(root: HTMLElement, lens: LensController, remote: RemoteClient | null, hosted = false) {
   if (hosted) root.classList.add('hosted');
   root.innerHTML = `
+  <a class="skip" href="#paper-console">Skip to hedge console</a>
   <header class="top">
     <div class="top-inner">
       <a class="brand" href="./" aria-label="PLUMB home"><span class="brand-mark" aria-hidden="true"></span>PLUMB</a>
       <div class="top-right">
-        <span class="top-caption">HEDGE INTEGRITY / EVEN G2</span>
+        ${hosted ? '<nav class="site-nav" aria-label="Main navigation"><a href="#paper-console">Simulator</a><a href="#lab">Hedge Lab</a><a href="#proof">Evidence</a></nav>' : ''}
         <nav class="mode-control" aria-label="Trading environment"${hosted ? ' hidden' : ''}>
           <button id="paper-tab" type="button">Paper demo</button>
           <button id="demo-tab" type="button">Bybit Demo</button>
         </nav>
-        ${hosted ? '<a class="nav-evidence" href="#proof">Verified evidence ↗</a><span class="paper-badge">PAPER DEMO</span>' : ''}
+        ${hosted ? '<a class="source-link" href="https://github.com/karagozemin/plumb">Source code</a>' : ''}
       </div>
     </div>
   </header>
   <main>
-    <header class="intro">
-      <div>
-        <div class="eyebrow"><i></i> ${hosted ? 'BTC HEDGE INTEGRITY / EVEN G2' : 'THE HEDGE MONITOR'}</div>
-        <h1>Nothing moved.<br><em>Your risk did.</em></h1>
-      </div>
-      <div class="intro-copy">
-        <p>Watch the relationship between BTC spot and a perpetual short. When the hedge drifts, review an exact repair and verify the resulting position.</p>
-        ${hosted ? '<div class="intro-actions"><a class="accent" href="#paper-console">Run the paper scenario <span aria-hidden="true">↓</span></a></div><p class="intro-note">No account or API key required.</p>' : ''}
-      </div>
-    </header>
-    ${hosted ? '<ol class="session-progress" aria-label="Scenario progress"><li data-step="0">Balanced</li><li data-step="1">Drift detected</li><li data-step="2">Review &amp; approve</li><li data-step="3">Verified</li></ol>' : ''}
-    <div class="dashboard" id="paper-console">
+    ${hosted ? introduction + workspaceHeading : '<header class="local-heading" id="paper-console"><div class="overline"><i class="sight-mark" aria-hidden="true"></i> EVEN G2 COMPANION</div><h1>Hedge console<span>.</span></h1></header>'}
+    <div class="dashboard">
       <div class="account-stack">
         <section class="instrument" aria-labelledby="instrument-title">
           <header class="instrument-head">
@@ -137,10 +129,10 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
           <p id="action-error" class="muted action-error" role="alert" hidden></p>
         </section>
         <section id="scenario" class="control-panel" aria-labelledby="scenario-heading">
-          <div class="section-head"><h2 id="scenario-heading">Judge Mode</h2><span class="eyebrow">PAPER DEMO</span></div>
+          <div class="section-head"><h2 id="scenario-heading">${hosted ? 'Run the scenario' : 'Judge Mode'}</h2><span class="eyebrow">PAPER DEMO</span></div>
           <p id="scenario-guide">Reduce paper spot by 0.040 BTC while the short stays in place. Then use the G2 display to review a repair.</p>
           <div class="actions">
-            <button class="accent" id="break" type="button">Break hedge <span aria-hidden="true">↗</span></button>
+            <button class="accent" id="break" type="button">Break hedge</button>
             <button class="outline" id="reset" type="button">Reset</button>
           </div>
           <details id="sim-help">
@@ -172,15 +164,8 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
         </section>
       </aside>
     </div>
-    ${hosted ? `<section id="proof" class="proof" aria-labelledby="proof-heading">
-      <div class="proof-intro"><div><div class="eyebrow">BYBIT DEMO / EXCHANGE EVIDENCE</div><h2 id="proof-heading">One fill. Both legs verified.</h2></div><p>On the Demo exchange, the short fell from 0.010 to 0.006 BTC after an approved reduce-only fill. A fresh signed account read confirmed both legs at 0.006 BTC.</p></div>
-      <div class="proof-grid">
-        <a href="./media/bybit-recap.mp4"><span><strong>Bybit Demo recap</strong><small>32 seconds · Verified exchange evidence</small></span><span aria-hidden="true">↗</span></a>
-        <a href="https://github.com/karagozemin/plumb/releases/download/v1.0.0/plumb-demo.mp4"><span><strong>Official simulator walkthrough</strong><small>87 seconds · Narrated Paper Demo</small></span><span aria-hidden="true">↗</span></a>
-        <a href="https://github.com/karagozemin/plumb"><span><strong>Source and setup</strong><small>Run the official Even Hub simulator locally</small></span><span aria-hidden="true">↗</span></a>
-      </div>
-    </section>` : ''}
-    <footer class="site-foot"><span>PLUMB / EXCHANGES &amp; STOCKS</span><span>Quantity alignment. Active monitoring. Demo execution.</span></footer>
+    ${hosted ? evidence : ''}
+    <footer class="site-foot"><a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>PLUMB</a><span>Hedge monitoring for Even G2</span></footer>
   </main>`;
 
   const el = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>('#' + id)!;
