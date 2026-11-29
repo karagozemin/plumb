@@ -4,6 +4,9 @@ import { modeLabel } from './client.ts';
 import { age, btc, number, percent } from './format.ts';
 import type { LensController } from './lens.ts';
 import type { Execution, HedgeStatus } from '../shared/types.ts';
+import type { AssignedHedgeRisk } from '../shared/portfolio.ts';
+import type { HedgeAssignment, HedgePairId } from '../shared/registry.ts';
+import type { RiskEvent } from '../shared/events.ts';
 
 const labels = {
   FLAT: 'Flat', BALANCED: 'Balanced', SHORT_EXCESS: 'Short excess', SPOT_EXCESS: 'Spot excess',
@@ -46,6 +49,15 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     ${hosted ? introduction + workspaceHeading : '<header class="local-heading" id="paper-console"><div class="overline"><i class="sight-mark" aria-hidden="true"></i> EVEN G2 COMPANION</div><h1>Hedge console<span>.</span></h1></header>'}
     <div class="dashboard">
       <div class="account-stack">
+        <section class="risk-radar" id="risk-radar" aria-labelledby="radar-title" hidden>
+          <div class="section-head"><div><span class="eyebrow">MULTI-HEDGE OVERVIEW</span><h2 id="radar-title">Risk Radar</h2></div><span class="eyebrow" id="radar-summary">AWAITING DATA</span></div>
+          <div class="radar-strip" id="radar-strip"></div>
+          <p class="muted" id="radar-note">Registered BTC, ETH and SOL assignments are ranked by data quality and directional drift.</p>
+          <details id="risk-events"><summary>Evidence-based risk timeline</summary>
+            <div class="timeline-actions"><button class="outline" id="events-refresh" type="button">Refresh events</button><button class="outline" id="events-export" type="button">Export CSV</button></div>
+            <ol class="risk-event-list" id="risk-event-list"></ol><p class="muted" id="events-message"></p>
+          </details>
+        </section>
         <section class="instrument" aria-labelledby="instrument-title">
           <header class="instrument-head">
             <div>
@@ -161,6 +173,20 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
             <button class="accent" type="button" id="register" disabled>Register hedge</button>
           </div>
           <button class="outline" id="lock" type="button" hidden>Lock session</button>
+          <details id="v2-registry">
+            <summary>PLUMB 2 multi-hedge registry</summary>
+            <p>Assign only hedge legs owned by this Demo account. Registration is local and read-only.</p>
+            <ul class="registry-list" id="registry-list"></ul>
+            <div class="registry-form">
+              <label>Asset<select id="registry-asset"><option value="BTC">BTC</option><option value="ETH">ETH</option><option value="SOL">SOL</option></select></label>
+              <label>Target ratio<input id="registry-ratio" value="1" inputmode="decimal"></label>
+              <label>Drift threshold<input id="registry-threshold" value="0.001" inputmode="decimal"></label>
+              <label>Reserved spot<input id="registry-reserve" value="0" inputmode="decimal"></label>
+            </div>
+            <label class="check"><input id="registry-owns" type="checkbox"> I assign this asset wallet and matching one-way USDT perpetual short to one PLUMB hedge.</label>
+            <button class="accent" id="registry-add" type="button" disabled>Register assignment</button>
+            <p class="muted" id="registry-message" role="status"></p>
+          </details>
         </section>
       </aside>
     </div>
@@ -178,6 +204,103 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
   let demoReason: string | null = null;
   let receiptKey = '';
   let historyRequest = 0;
+  let radarKey = '';
+  let assignments: HedgeAssignment[] = [];
+  let registryBusy = false;
+  let riskEvents: RiskEvent[] = [];
+
+  function renderEvents() {
+    const rows = [...riskEvents].reverse().slice(0, 24).map(event => {
+      const item = document.createElement('li');
+      const head = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = `${event.afterRisk.asset} · ${event.type.replaceAll('_', ' ')}`;
+      const time = document.createElement('time');
+      time.dateTime = new Date(event.occurredAt).toISOString();
+      time.textContent = localTime(event.occurredAt);
+      head.append(title, time);
+      const cause = document.createElement('span');
+      cause.textContent = event.cause.replaceAll('_', ' ');
+      const detail = document.createElement('small');
+      detail.textContent = event.explanation;
+      item.append(head, cause, detail);
+      return item;
+    });
+    el('risk-event-list').replaceChildren(...rows);
+    text('events-message', riskEvents.length ? `${riskEvents.length} durable event${riskEvents.length === 1 ? '' : 's'}.` : 'No risk events recorded yet.');
+  }
+
+  async function refreshEvents() {
+    if (!remote?.events || remote.mode !== 'demo') return;
+    try { riskEvents = await remote.events(); }
+    catch {
+      riskEvents = [];
+      renderEvents();
+      text('events-message', 'Unlock the Demo session to read risk events.');
+      return;
+    }
+    renderEvents();
+  }
+
+  function renderRegistry() {
+    const list = assignments.map(assignment => {
+      const item = document.createElement('li');
+      const pair = document.createElement('strong');
+      pair.textContent = assignment.pairId.split('-')[0]!.toUpperCase() + ' hedge';
+      const detail = document.createElement('span');
+      detail.textContent = `${assignment.targetRatio}:1 target · drift ${assignment.driftThresholdQty} · reserved ${assignment.reservedSpotQty}`;
+      item.append(pair, detail);
+      return item;
+    });
+    el('registry-list').replaceChildren(...list);
+    disable('registry-add', registryBusy || !el<HTMLInputElement>('registry-owns').checked);
+  }
+
+  async function refreshRegistry() {
+    if (!remote?.hedges || remote.mode !== 'demo') return;
+    try {
+      assignments = await remote.hedges();
+      text('registry-message', assignments.length ? `${assignments.length} assignment${assignments.length === 1 ? '' : 's'} registered.` : 'No V2 assignments yet.');
+    } catch {
+      assignments = [];
+      text('registry-message', 'Unlock the Demo session to manage assignments.');
+    }
+    renderRegistry();
+  }
+
+  function radarCard(item: AssignedHedgeRisk) {
+    const card = document.createElement('article');
+    card.className = 'radar-card';
+    card.dataset.tone = item.connection !== 'FRESH' ? 'unknown' : item.drifted ? 'alert' : 'good';
+    const head = document.createElement('div');
+    const asset = document.createElement('strong');
+    asset.textContent = item.asset;
+    const state = document.createElement('span');
+    state.textContent = item.connection === 'FRESH' ? item.state.replaceAll('_', ' ') : item.connection;
+    head.append(asset, state);
+    const exposure = document.createElement('output');
+    exposure.textContent = item.netUsdt === null ? '—' : number(item.netUsdt, 0, true) + ' USDT';
+    const detail = document.createElement('small');
+    detail.textContent = item.spotQty === null || item.shortQty === null ? (item.reason ?? 'Account data unavailable') :
+      `+${btc(item.spotQty)} spot / −${btc(item.shortQty)} short · ${percent(item.matchedPct)} match`;
+    card.append(head, exposure, detail);
+    return card;
+  }
+
+  function renderRadar(paper: boolean) {
+    const portfolio = lens.portfolio;
+    hide('risk-radar', paper);
+    if (paper) return;
+    const key = JSON.stringify(portfolio?.items.map(item => [item.assignmentId, item.observedAt, item.state, item.netUsdt]) ?? []);
+    if (key !== radarKey) {
+      radarKey = key;
+      el('radar-strip').replaceChildren(...(portfolio?.items.map(radarCard) ?? []));
+    }
+    text('radar-summary', portfolio ? `${portfolio.drifted} DRIFT · ${portfolio.unavailable} UNAVAILABLE` : 'AWAITING DATA');
+    text('radar-note', lens.portfolioIssue || (portfolio?.items.length ?
+      'Risk-ranked authenticated assignments. Directional stress is an estimate, not liquidation or total portfolio risk.' :
+      'Register an explicitly owned BTC, ETH or SOL hedge to start authenticated monitoring.'));
+  }
 
   function historyRow(record: Execution) {
     const item = document.createElement('li');
@@ -259,6 +382,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     const paper = status.mode === 'paper';
     const ready = status.connection === 'FRESH' && current !== null;
     const broken = risk.state === 'SPOT_EXCESS' || risk.state === 'SHORT_EXCESS';
+    renderRadar(paper);
     setPressed('paper-tab', paper);
     setPressed('demo-tab', !paper);
     hide('demo-tab', !remote);
@@ -357,6 +481,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
       remote.unlock(field.value);
       field.value = '';
       lens.resetView();
+      void refreshRegistry();
     });
     el('lock').addEventListener('click', () => {
       historyRequest++;
@@ -364,6 +489,8 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
       el('history-list').replaceChildren();
       remote.lock();
       lens.resetView();
+      assignments = [];
+      renderRegistry();
     });
     el('copy').addEventListener('click', async () => {
       try {
@@ -373,6 +500,60 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
         await navigator.clipboard?.writeText(direct);
       } catch {
         hide('sim-command', false);
+      }
+    });
+    const pairIds: Record<string, HedgePairId> = {
+      BTC: 'btc-spot-btcusdt-short', ETH: 'eth-spot-ethusdt-short', SOL: 'sol-spot-solusdt-short',
+    };
+    const thresholdDefaults: Record<string, string> = { BTC: '0.001', ETH: '0.01', SOL: '0.1' };
+    el('registry-asset').addEventListener('change', () => {
+      const asset = el<HTMLSelectElement>('registry-asset').value;
+      el<HTMLInputElement>('registry-threshold').value = thresholdDefaults[asset] ?? '0';
+    });
+    el('registry-owns').addEventListener('change', renderRegistry);
+    el<HTMLDetailsElement>('v2-registry').addEventListener('toggle', event => {
+      if ((event.currentTarget as HTMLDetailsElement).open) void refreshRegistry();
+    });
+    el<HTMLDetailsElement>('risk-events').addEventListener('toggle', event => {
+      if ((event.currentTarget as HTMLDetailsElement).open) void refreshEvents();
+    });
+    el('events-refresh').addEventListener('click', () => { void refreshEvents(); });
+    el('events-export').addEventListener('click', async () => {
+      if (!remote.eventsCsv) return;
+      try {
+        const value = await remote.eventsCsv();
+        const url = URL.createObjectURL(new Blob([value], { type: 'text/csv;charset=utf-8' }));
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = 'plumb-risk-events.csv';
+        anchor.click();
+        URL.revokeObjectURL(url);
+      } catch (error) {
+        text('events-message', error instanceof Error ? error.message : 'Event export unavailable.');
+      }
+    });
+    el('registry-add').addEventListener('click', async () => {
+      if (!remote.registerHedge || registryBusy || !el<HTMLInputElement>('registry-owns').checked) return;
+      const asset = el<HTMLSelectElement>('registry-asset').value;
+      const pairId = pairIds[asset];
+      if (!pairId) return;
+      registryBusy = true;
+      renderRegistry();
+      text('registry-message', 'Validating assignment ownership…');
+      try {
+        await remote.registerHedge({
+          id: asset.toLowerCase() + '-primary', pairId, targetRatio: el<HTMLInputElement>('registry-ratio').value,
+          toleranceQty: '0', driftThresholdQty: el<HTMLInputElement>('registry-threshold').value,
+          reservedSpotQty: el<HTMLInputElement>('registry-reserve').value, ownsBothLegs: true,
+        });
+        el<HTMLInputElement>('registry-owns').checked = false;
+        await refreshRegistry();
+        lens.resetView();
+      } catch (error) {
+        text('registry-message', error instanceof Error ? error.message : 'Assignment could not be registered.');
+      } finally {
+        registryBusy = false;
+        renderRegistry();
       }
     });
   }

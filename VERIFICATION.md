@@ -7,14 +7,14 @@
 | Check | Result |
 |---|---|
 | Branch and version | `v2-development`, package `2.0.0-dev.0`; `v1.1.0` tag preserved. |
-| `npm test` | 52 passing behavioral tests after the registry, portfolio reader, risk-event and bounded-quote slices. |
+| `npm test` | 55 passing behavioral tests after the registry, portfolio reader, live risk-event, Risk Radar and bounded-quote slices. |
 | `npm run typecheck` | Passed with strict TypeScript checks. |
 | `npm run build` | Passed. |
 | `npm run build:site` | Passed; hosted profile remains Paper-only. |
 | Authenticated writes | None performed during V2 development. |
 | Browser and simulator | Not rerun for V2 because the V2 Risk Radar UI is not implemented yet; prior v1 evidence remains applicable only to v1. |
 
-The new tests cover BTC/ETH/SOL definitions and normalization, shared-resource rejection, persisted assignments, signed multi-pair Bybit response normalization, per-pair freshness, portfolio ranking, configurable shock math, strict execution correlation, unknown causes, partial execution, stale data, duplicate-safe journaling, JSON/CSV export, order-book walking and execution-bound rejection.
+The new tests cover BTC/ETH/SOL definitions and normalization, shared-resource rejection, persisted assignments, signed multi-pair Bybit response normalization, per-pair freshness, portfolio ranking, G2 Risk Radar navigation, configurable shock math, multi-fill execution correlation, unknown causes, partial execution, stale data, duplicate-safe journaling, JSON/CSV export, order-book walking and execution-bound rejection.
 
 ## Environment
 

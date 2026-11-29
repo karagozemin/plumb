@@ -7,12 +7,17 @@ import { RepairService } from '../shared/repair.ts';
 import { HedgeRegistryStore } from '../shared/registry.ts';
 import type { HedgePairId } from '../shared/registry.ts';
 import { portfolioOverview } from '../shared/portfolio.ts';
+import type { PortfolioPayload } from '../shared/portfolio.ts';
 import { PAIR, PlumbError, unresolved } from '../shared/types.ts';
 import type { Execution, HedgeStatus } from '../shared/types.ts';
 import type { VenueAdapter } from '../shared/adapter.ts';
+import type { KeyValueStore } from '../shared/adapter.ts';
 import { BybitDemo, publicTicker } from './bybit.ts';
 import { watchDemoAccount } from './bybit-stream.ts';
 import { Storage } from './ledger.ts';
+import { RiskEventJournal, deriveRiskEvent } from '../shared/events.ts';
+import type { AccountExecutionEvidence } from '../shared/events.ts';
+import type { HedgeObservation } from '../shared/portfolio.ts';
 
 interface ApiOptions {
   dataDir: string;
@@ -29,6 +34,16 @@ const hash = (value: string) => createHash('sha256').update(value).digest();
 function json(res: ServerResponse, value: unknown, status = 200): void {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(value));
+}
+
+function csv(res: ServerResponse, value: string): void {
+  res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store',
+    'Content-Disposition': 'attachment; filename="plumb-risk-events.csv"' });
+  res.end(value);
+}
+
+function observationTime(value: HedgeObservation): number {
+  return Math.max(value.spotObservedAt, value.shortObservedAt, value.priceObservedAt, value.instrumentObservedAt);
 }
 
 async function body(req: IncomingMessage, fields: string[]): Promise<Body> {
@@ -88,6 +103,8 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
   const venue = testVenue ?? (key && secret && token ? new BybitDemo(key, secret) : null);
   let demo: RepairService | null = null;
   let demoRegistry: HedgeRegistryStore | null = null;
+  let demoEvents: RiskEventJournal | null = null;
+  let demoPortfolioStore: KeyValueStore | null = null;
   let demoReason = 'Configure a Demo Trading key, secret and separate local unlock code.';
   if (venue) {
     const identity = venue instanceof BybitDemo ? venue.identity : 'fixture';
@@ -105,6 +122,8 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
       }
       demo = new RepairService(venue, demoStore, { tolerance, cap, writable: env.BYBIT_DEMO_WRITES_ENABLED === 'true', demoGrant });
       demoRegistry = new HedgeRegistryStore(demoStore);
+      demoEvents = new RiskEventJournal(demoStore);
+      demoPortfolioStore = demoStore;
     }
   }
   const stopDemoStream = demo && venue instanceof BybitDemo && key && secret && env.BYBIT_DEMO_WS === 'true'
@@ -194,17 +213,43 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
       const route = match[2];
       if (req.method === 'GET') {
         if (route === '/v2/hedges' && !paperVenue) return json(res, demoRegistry?.list() ?? []);
+        if (route === '/v2/events' && !paperVenue) return json(res, demoEvents?.list() ?? []);
+        if (route === '/v2/events.csv' && !paperVenue) return csv(res, demoEvents?.exportCsv() ?? '');
         if (route === '/v2/portfolio' && !paperVenue) {
-          if (!(venue instanceof BybitDemo) || !demoRegistry) {
+          if (!(venue instanceof BybitDemo) || !demoRegistry || !demoEvents || !demoPortfolioStore) {
             throw new PlumbError('PORTFOLIO_UNAVAILABLE', 'Authenticated multi-hedge reads are unavailable for this adapter.', 503);
           }
           const assignments = demoRegistry.list();
           const reads = await venue.readAssignedHedges(assignments);
+          const previous = demoPortfolioStore.get<Record<string, HedgeObservation>>('portfolio-observations-v2') ?? {};
+          const recorded = new Set(demoEvents.list().map(event => event.id));
+          const next: Record<string, HedgeObservation> = {};
+          for (let index = 0; index < assignments.length; index++) {
+            const assignment = assignments[index]!;
+            const observation = reads[index]!.observation;
+            const before = previous[assignment.id] ?? null;
+            let evidence: AccountExecutionEvidence[] = [];
+            if (before && (before.spotQty !== observation.spotQty || before.shortQty !== observation.shortQty)) {
+              evidence = await venue.executionEvidence(assignment, Math.max(0, observationTime(before) - 5_000))
+                .catch(() => []);
+            }
+            const event = deriveRiskEvent({
+              id: `${assignment.id}:${observationTime(observation)}`,
+              assignment, before, after: observation, evidence, now: Date.now(), correlationWindowMs: 30_000,
+            });
+            if (event && !recorded.has(event.id)) {
+              demoEvents.append(event);
+              recorded.add(event.id);
+            }
+            next[assignment.id] = observation;
+          }
+          demoPortfolioStore.set('portfolio-observations-v2', next);
           const overview = portfolioOverview(assignments.map((assignment, index) => ({
             assignment, observation: reads[index]?.observation ?? null,
           })));
-          return json(res, { ...overview, instruments: Object.fromEntries(reads.map((read, index) =>
-            [assignments[index]!.id, read.instrument])) });
+          const payload: PortfolioPayload = { ...overview, instruments: Object.fromEntries(reads.map((read, index) =>
+            [assignments[index]!.id, read.instrument])) };
+          return json(res, payload);
         }
         if (route === '/status' || route === '/hedge') return json(res, await selected.status());
         if (route === '/history') return json(res, selected.recentExecutions());

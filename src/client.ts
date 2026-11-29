@@ -3,6 +3,9 @@ import { RepairService } from '../shared/repair.ts';
 import { PAIR, PlumbError } from '../shared/types.ts';
 import type { Execution, HedgeStatus, Mode, Ticket } from '../shared/types.ts';
 import type { KeyValueStore } from '../shared/adapter.ts';
+import type { PortfolioPayload } from '../shared/portfolio.ts';
+import type { HedgeAssignment } from '../shared/registry.ts';
+import type { RiskEvent } from '../shared/events.ts';
 
 export interface AppClient {
   readonly mode: Mode;
@@ -13,6 +16,14 @@ export interface AppClient {
   scenario(action: 'break' | 'reset'): Promise<void>;
   register(): Promise<HedgeStatus>;
   history?(): Promise<Execution[]>;
+  portfolio?(): Promise<PortfolioPayload>;
+  hedges?(): Promise<HedgeAssignment[]>;
+  registerHedge?(input: {
+    id: string; pairId: HedgeAssignment['pairId']; targetRatio: string; toleranceQty: string;
+    driftThresholdQty: string; reservedSpotQty: string; ownsBothLegs: true;
+  }): Promise<HedgeAssignment>;
+  events?(): Promise<RiskEvent[]>;
+  eventsCsv?(): Promise<string>;
 }
 
 export const modeLabel = (mode: Mode) => mode === 'paper' ? 'PAPER DEMO' : 'BYBIT DEMO';
@@ -38,6 +49,17 @@ async function request<T>(path: string, body?: object, token?: string): Promise<
     throw new PlumbError(issue.code ?? 'CONNECTION_ERROR', issue.message ?? 'Connection unavailable.', response.status);
   }
   return response.json() as Promise<T>;
+}
+
+async function requestText(path: string, token: string): Promise<string> {
+  const response = await fetch('./api/' + path, {
+    headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal: AbortSignal.timeout(6_000), redirect: 'error',
+  });
+  if (!response.ok) {
+    const issue = await response.json().catch(() => ({})) as { code?: string; message?: string };
+    throw new PlumbError(issue.code ?? 'CONNECTION_ERROR', issue.message ?? 'Connection unavailable.', response.status);
+  }
+  return response.text();
 }
 
 export class RemoteClient implements AppClient {
@@ -119,6 +141,17 @@ export class RemoteClient implements AppClient {
   }
   register() { return this.send<HedgeStatus>('pair', { pairId: PAIR, ownsBothLegs: true }); }
   history() { return this.send<Execution[]>('history'); }
+  portfolio() { return this.send<PortfolioPayload>('v2/portfolio'); }
+  hedges() { return this.send<HedgeAssignment[]>('v2/hedges'); }
+  registerHedge(input: {
+    id: string; pairId: HedgeAssignment['pairId']; targetRatio: string; toleranceQty: string;
+    driftThresholdQty: string; reservedSpotQty: string; ownsBothLegs: true;
+  }) { return this.send<HedgeAssignment>('v2/hedges', input); }
+  events() { return this.send<RiskEvent[]>('v2/events'); }
+  eventsCsv() {
+    if (this.current !== 'demo' || !this.demoToken) return Promise.reject(new PlumbError('UNAUTHORIZED', 'Unlock the Demo session.', 401));
+    return requestText('demo/v2/events.csv', this.demoToken);
+  }
 }
 
 export function embeddedPaper(hosted = false): AppClient {

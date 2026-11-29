@@ -53,6 +53,21 @@ test('v2 drift events only claim a verified spot cause with matching authenticat
   assert.deepEqual(wrongAccount?.evidenceIds, []);
 });
 
+test('v2 drift correlation combines multiple authenticated fills without over-claiming', () => {
+  const combined = deriveRiskEvent({
+    id: 'event-multi-fill', assignment, before: observation('0.010', '0.010'), after: observation('0.006', '0.010'),
+    evidence: [evidence({ id: 'fill-a', filledQty: '0.0015' }), evidence({ id: 'fill-b', filledQty: '0.0025' })], now,
+  });
+  assert.equal(combined?.cause, 'VERIFIED_SPOT_EXECUTION');
+  assert.deepEqual(combined?.evidenceIds, ['fill-a', 'fill-b']);
+  const incomplete = deriveRiskEvent({
+    id: 'event-incomplete-fill', assignment, before: observation('0.010', '0.010'), after: observation('0.006', '0.010'),
+    evidence: [evidence({ id: 'fill-a', filledQty: '0.0015' })], now,
+  });
+  assert.equal(incomplete?.cause, 'UNKNOWN_CAUSE');
+  assert.deepEqual(incomplete?.evidenceIds, []);
+});
+
 test('v2 drift events classify derivative repair, partial execution and unchanged observations', () => {
   const repaired = deriveRiskEvent({
     id: 'event-repair', assignment, before: observation('0.006', '0.010'), after: observation('0.006', '0.006'),

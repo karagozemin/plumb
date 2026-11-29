@@ -92,6 +92,14 @@ sequenceDiagram
 
 Matching requires the same environment, venue, account, market, symbol and expected side; filled quantity must match the observed delta within the assignment tolerance and execution time must fall inside the correlation window. Incomplete matching evidence is not attached as proof. Event IDs are duplicate-safe, and history exports deterministically to JSON or CSV.
 
+The local portfolio poll persists the last coherent observation per assignment. Only a changed spot or short quantity triggers signed execution-history reads for that pair. Multiple fills are summed before comparison; incomplete fill sets remain `UNKNOWN_CAUSE`. The companion exposes the durable timeline and downloads CSV through the authenticated request boundary, never through a credential-bearing URL.
+
+## Risk Radar experience
+
+The local Demo companion ranks registered pairs by unavailable data, directional drift and absolute exposure. Each card shows the assigned spot and short quantities, match and signed USDT exposure. Registration for BTC, ETH and SOL is available in the companion and changes local assignment ownership only.
+
+On the 576×288 display, the home screen becomes `RISK RADAR n/N`. Swipe cycles risk-ranked pairs; tap opens quantities and a directional shock estimate; double-tap returns. A portfolio-reader failure is isolated from the proven v1 BTC status path, so an unavailable V2 view cannot mislabel that independent flow as offline.
+
 ## Local authenticated API
 
 All V2 routes inherit the existing loopback origin checks and Demo bearer-token boundary.
@@ -102,6 +110,8 @@ All V2 routes inherit the existing loopback origin checks and Demo bearer-token 
 | `POST /api/demo/v2/hedges` | Register owned legs with server-bound account context | No |
 | `POST /api/demo/v2/hedges/remove` | Remove a local assignment | No |
 | `GET /api/demo/v2/portfolio` | Read signed wallet/position data and public instrument/price metadata | No |
+| `GET /api/demo/v2/events` | Read durable evidence-correlated risk events | No |
+| `GET /api/demo/v2/events.csv` | Export the same journal as CSV | No |
 
 No V2 exchange-write route exists in this slice. `BYBIT_DEMO_WRITES_ENABLED` continues to govern only the separately proven v1 flow.
 

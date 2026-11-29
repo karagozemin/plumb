@@ -12,6 +12,8 @@ import { PaperVenue } from '../shared/paper.ts';
 import { RepairService } from '../shared/repair.ts';
 import { PAIR } from '../shared/types.ts';
 import type { HedgeAssignment } from '../shared/registry.ts';
+import { portfolioOverview } from '../shared/portfolio.ts';
+import type { HedgeObservation, PortfolioPayload } from '../shared/portfolio.ts';
 import type { Execution, HedgeStatus, Ticket } from '../shared/types.ts';
 import type { AppClient } from '../src/client.ts';
 import { gestureOf } from '../src/glasses.ts';
@@ -52,6 +54,7 @@ test('T16 HTTP enforces origin, exact payloads and attachment to the correct mod
     const registered = await request<HedgeAssignment[]>('demo/v2/hedges', undefined, demoToken);
     assert.deepEqual(registered.value.map(value => value.id), ['btc-primary']);
     assert.equal((await request('demo/v2/portfolio', undefined, demoToken)).status, 503);
+    assert.deepEqual((await request<unknown[]>('demo/v2/events', undefined, demoToken)).value, []);
     const first = await request<{ id: string }>('paper/session', {});
     assert.equal(first.status, 201);
     const one = first.value.id;
@@ -151,4 +154,42 @@ test('T18 large values remain compact and lose financial classification on offli
   assert.equal(lens.frame().title, 'DATA STALE');
   assert.equal(lens.frame().mode, 'BYBIT DEMO');
   assert.equal(lens.status.risk.netUsdt, null);
+});
+
+test('v2 G2 Risk Radar ranks pairs, cycles with swipe and opens pair inspection', async () => {
+  const demo = new FixtureVenue();
+  const repair = new RepairService(demo, memory(), { ...options, now: () => demo.at });
+  await repair.register();
+  const assignment = (id: string, pairId: HedgeAssignment['pairId']): HedgeAssignment => ({
+    id, pairId, environment: 'AUTHENTICATED_DEMO', venue: 'fixture-demo', accountId: 'fixture',
+    targetRatio: '1', toleranceQty: '0', driftThresholdQty: '0.001', reservedSpotQty: '0',
+  });
+  const observation = (value: HedgeAssignment, spotQty: string, shortQty: string, refPrice: string): HedgeObservation => ({
+    assignmentId: value.id, environment: value.environment, spotQty, shortQty, refPrice,
+    spotObservedAt: demo.at, shortObservedAt: demo.at, priceObservedAt: demo.at, instrumentObservedAt: demo.at,
+    connection: 'FRESH', supported: true,
+  });
+  const btcAssignment = assignment('btc-primary', 'btc-spot-btcusdt-short');
+  const ethAssignment = assignment('eth-primary', 'eth-spot-ethusdt-short');
+  const overview = portfolioOverview([
+    { assignment: btcAssignment, observation: observation(btcAssignment, '0.006', '0.010', '60000') },
+    { assignment: ethAssignment, observation: observation(ethAssignment, '2', '2', '3000') },
+  ], ['-5', '5'], demo.at);
+  const portfolio: PortfolioPayload = { ...overview, instruments: {} };
+  const api: AppClient = {
+    mode: 'demo', status: () => repair.status(), portfolio: async () => portfolio,
+    preview: () => repair.preview(PAIR), confirm: id => repair.confirm(id), cancel: id => repair.cancel(id),
+    scenario: async () => {}, register: async () => repair.status(),
+  };
+  const lens = new LensController(api, () => assert.fail('Unexpected exit'));
+  await lens.refresh();
+  assert.equal(lens.frame().code, 'risk-radar');
+  assert.match(lens.frame().primary, /^BTC/);
+  await lens.input('down');
+  assert.match(lens.frame().primary, /^ETH/);
+  await lens.input('tap');
+  assert.equal(lens.frame().code, 'radar-detail');
+  assert.match(lens.frame().primary, /SPOT \+2/);
+  await lens.input('back');
+  assert.equal(lens.frame().code, 'risk-radar');
 });

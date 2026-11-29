@@ -257,6 +257,31 @@ test('Demo spot incident evidence reads signed BTCUSDT sells and excludes buys',
   }]);
 });
 
+test('v2 evidence reader normalizes authenticated spot and derivative fills for one assignment', async () => {
+  const at = Date.now() - 250;
+  const venue = new BybitDemo('evidence-key', 'evidence-secret', async input => {
+    const url = new URL(String(input));
+    assert.equal(url.pathname, '/v5/execution/list');
+    const category = url.searchParams.get('category')!;
+    const side = category === 'spot' ? 'Sell' : 'Buy';
+    const result = derivative([{
+      symbol: 'BTCUSDT', execType: 'Trade', side, execId: category + '-fill', orderId: category + '-order',
+      execQty: category === 'spot' ? '0.0015' : '0.002', execTime: String(at),
+    }], category);
+    return Response.json({ retCode: 0, result, time: Date.now() });
+  });
+  const assignment: HedgeAssignment = {
+    id: 'btc-primary', pairId: 'btc-spot-btcusdt-short', environment: 'AUTHENTICATED_DEMO',
+    venue: 'bybit-demo', accountId: venue.identity, targetRatio: '1', toleranceQty: '0',
+    driftThresholdQty: '0.001', reservedSpotQty: '0',
+  };
+  const rows = await venue.executionEvidence(assignment, at - 1_000, at + 1_000);
+  assert.deepEqual(rows.map(row => [row.id, row.market, row.side, row.filledQty]), [
+    ['spot-spot-fill', 'SPOT', 'Sell', '0.0015'],
+    ['linear-linear-fill', 'LINEAR_PERPETUAL', 'Buy', '0.002'],
+  ]);
+});
+
 test('Bybit fails closed when a pagination cursor repeats', async () => {
   let requests = 0;
   const venue = new BybitDemo('fixture-key', 'fixture-secret', async () => {

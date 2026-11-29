@@ -1,6 +1,7 @@
 import { D, decimal, positive } from './hedge.ts';
 import { SKEW_MS, STALE_MS, PlumbError } from './types.ts';
 import type { Connection, FinancialState } from './types.ts';
+import type { Instrument } from './types.ts';
 import { definition } from './registry.ts';
 import type { HedgeAssignment, HedgeEnvironment } from './registry.ts';
 
@@ -41,6 +42,9 @@ export interface AssignedHedgeRisk {
   ageMs: number | null;
   stress: DirectionalStress[];
   reason: string | null;
+  spotQty: string | null;
+  shortQty: string | null;
+  refPrice: string | null;
 }
 
 export interface PortfolioOverview {
@@ -51,6 +55,10 @@ export interface PortfolioOverview {
   totalAbsoluteNetUsdt: string;
 }
 
+export interface PortfolioPayload extends PortfolioOverview {
+  instruments: Record<string, Instrument>;
+}
+
 function unknown(assignment: HedgeAssignment, connection: Connection, reason: string): AssignedHedgeRisk {
   const pair = definition(assignment.pairId);
   return {
@@ -58,6 +66,7 @@ function unknown(assignment: HedgeAssignment, connection: Connection, reason: st
     environment: assignment.environment, connection, state: connection === 'FRESH' ? 'UNSUPPORTED' : 'UNKNOWN',
     netQuantity: null, netUsdt: null, targetShortQty: null, targetMismatchQty: null,
     matchedPct: null, mismatchPct: null, drifted: false, observedAt: null, ageMs: null, stress: [], reason,
+    spotQty: null, shortQty: null, refPrice: null,
   };
 }
 
@@ -112,6 +121,7 @@ export function measureAssignedHedge(assignment: HedgeAssignment, observation: H
     mismatchPct: matched ? new D(100).minus(matched).toFixed(6) : null,
     drifted: state === 'SHORT_EXCESS' || state === 'SPOT_EXCESS',
     observedAt: age.observedAt, ageMs: age.ageMs, stress, reason: null,
+    spotQty: spot.toFixed(), shortQty: short.toFixed(), refPrice: price.toFixed(),
   };
 }
 

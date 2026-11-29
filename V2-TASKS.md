@@ -21,14 +21,15 @@ All work in this file is post-submission and belongs on `v2-development`. Do not
 - [x] Persist the registry and expose authenticated registration routes.
 - [x] Generalize read-only Bybit Demo observations and instrument constraints for registered BTC, ETH and SOL pairs.
 - [ ] Connect per-pair repair preparation to the generalized adapter; v1 BTC execution remains isolated and unchanged.
-- [ ] Replace the single-pair companion with Risk Radar and pair detail.
+- [x] Add a read-only companion and 576×288 G2 Risk Radar with swipe navigation and pair inspection.
+- [ ] Move repair preview, confirmation and receipts from the isolated v1 BTC panel into each V2 pair workflow.
 
 ## Phase 2 — drift intelligence
 
 - [x] Add a durable risk-event model and strict account/execution evidence correlation.
 - [x] Classify verified spot sales, derivative changes, partial executions, stale data and unknown causes.
 - [x] Export event history as deterministic JSON and CSV.
-- [ ] Wire authenticated multi-pair observations into the journal and companion timeline.
+- [x] Wire authenticated multi-pair observations and execution fills into the durable companion timeline.
 
 ## Phase 3–4 — repair and execution reliability
 
@@ -42,6 +43,7 @@ All work in this file is post-submission and belongs on `v2-development`. Do not
 ## Phase 5–8
 
 - [ ] Verify a complete OKX Demo adapter contract before enabling it.
-- [ ] Implement the 576×288 Risk Radar and pair workflows.
+- [x] Implement the read-only 576×288 Risk Radar, pair inspection and stress display.
+- [ ] Complete pair-scoped preview, confirmation, pending and receipt screens after generalized execution is proven.
 - [ ] Add fault-injection and property-style invariants without a heavyweight dependency.
 - [ ] Produce a continuous authenticated simulator demonstration after credential rotation and explicit order authorization.

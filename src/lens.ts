@@ -2,11 +2,12 @@ import { blankRisk } from '../shared/hedge.ts';
 import { PlumbError, STALE_MS, unresolved } from '../shared/types.ts';
 import type { HedgeStatus, Mode, Ticket } from '../shared/types.ts';
 import type { AppClient } from './client.ts';
+import type { PortfolioPayload } from '../shared/portfolio.ts';
 import { modeLabel } from './client.ts';
 import { age, btc, compact, percent } from './format.ts';
 
 export type Gesture = 'tap' | 'up' | 'down' | 'back' | 'long';
-type Page = 'home' | 'detail' | 'preview' | 'confirm' | 'receipt' | 'scenario';
+type Page = 'home' | 'detail' | 'radar-detail' | 'preview' | 'confirm' | 'receipt' | 'scenario';
 export interface LensFrame {
   code: string;
   title: string;
@@ -49,6 +50,10 @@ export class LensController {
   private generation = 0;
   private resultSeen: string | null = null;
   private resetSelected = false;
+  private portfolioState: PortfolioPayload | null = null;
+  private portfolioReadAt = 0;
+  private selectedHedge = 0;
+  private portfolioError = '';
 
   constructor(api: AppClient, onExit: () => void) {
     this.api = api;
@@ -90,6 +95,10 @@ export class LensController {
     this.disarm();
     this.feedback = '';
     this.resultSeen = null;
+    this.portfolioState = null;
+    this.portfolioReadAt = 0;
+    this.selectedHedge = 0;
+    this.portfolioError = '';
     this.emit();
     void this.refresh();
   }
@@ -105,6 +114,8 @@ export class LensController {
   get activeTicket(): Ticket | null { return this.ticket; }
   get selectedConfirm(): boolean { return this.armed; }
   get pending(): boolean { return this.busy || unresolved(this.state.execution); }
+  get portfolio(): PortfolioPayload | null { return this.portfolioState; }
+  get portfolioIssue(): string { return this.portfolioError; }
   history() { return this.api.history?.() ?? Promise.resolve([]); }
   get notice(): string { return Date.now() < this.feedbackUntil ? this.feedback : ''; }
   get seconds(): number {
@@ -129,8 +140,21 @@ export class LensController {
     if (this.request) return this.request;
     if (this.busy) return;
     const generation = this.generation;
-    this.request = this.api.status().then(status => {
+    this.request = this.api.status().then(async status => {
       if (generation === this.generation && status.mode === this.api.mode) this.apply(status);
+      if (generation === this.generation && status.mode === 'demo' && this.api.portfolio &&
+          Date.now() - this.portfolioReadAt >= 3_000 && status.configured && status.connection !== 'AUTH_ERROR') {
+        try {
+          this.portfolioState = await this.api.portfolio();
+          this.portfolioError = '';
+          if (this.selectedHedge >= this.portfolioState.items.length) this.selectedHedge = 0;
+        } catch (error) {
+          this.portfolioState = null;
+          this.portfolioError = error instanceof PlumbError ? error.message : 'Multi-hedge portfolio unavailable.';
+        } finally {
+          this.portfolioReadAt = Date.now();
+        }
+      }
     }).catch((error: unknown) => {
       if (generation !== this.generation) return;
       const message = error instanceof PlumbError ? error.message : 'The local service could not be reached.';
@@ -217,6 +241,19 @@ export class LensController {
       }
       return;
     }
+    const radarItems = status.mode === 'demo' ? this.portfolioState?.items ?? [] : [];
+    if (this.page === 'home' && radarItems.length && (gesture === 'up' || gesture === 'down')) {
+      const direction = gesture === 'down' ? 1 : -1;
+      this.selectedHedge = (this.selectedHedge + direction + radarItems.length) % radarItems.length;
+      this.emit();
+      return;
+    }
+    if (this.page === 'home' && radarItems.length && (gesture === 'tap' || gesture === 'long')) {
+      this.page = 'radar-detail';
+      this.emit();
+      return;
+    }
+    if (this.page === 'radar-detail') return;
     if (this.page === 'confirm') {
       if (gesture === 'up' || gesture === 'down') {
         this.armed = !this.armed;
@@ -309,6 +346,26 @@ export class LensController {
         'Residual ' + compact(fill.afterRisk?.netUsdt ?? null) + ' USDT', 'Tap to return');
     }
     if (this.notice) return make('notice', 'ACTION BLOCKED', short(this.notice), 'Review current account state', 'See companion for details');
+    const radarItems = s.mode === 'demo' ? this.portfolioState?.items ?? [] : [];
+    const radar = radarItems[this.selectedHedge];
+    if (radar && this.page === 'radar-detail') {
+      const title = radar.connection !== 'FRESH' ? radar.asset + ' DATA UNAVAILABLE' :
+        radar.asset + ' ' + radar.state.replace('_', ' ');
+      const primary = radar.spotQty === null || radar.shortQty === null ? 'Account quantities unknown' :
+        `SPOT +${btc(radar.spotQty)} / SHORT −${btc(radar.shortQty)}`;
+      const shock = radar.stress[0];
+      return make('radar-detail', title, primary,
+        shock ? `${shock.shockPct}% directional estimate  ${compact(shock.estimatedDirectionalPnlUsdt)} USDT` :
+          short(radar.reason ?? 'No stress estimate'), 'Double-tap back  /  See companion');
+    }
+    if (radar && this.page === 'home') {
+      const total = this.portfolioState?.items.length ?? 0;
+      const primary = radar.netUsdt === null ? radar.asset + ' unavailable' :
+        radar.drifted ? `${radar.asset}  ${compact(radar.netUsdt)} USDT` : `${radar.asset}  ${percent(radar.matchedPct)} MATCHED`;
+      return make('risk-radar', `RISK RADAR  ${this.selectedHedge + 1}/${total}`, primary,
+        radar.connection === 'FRESH' ? radar.state.replace('_', ' ') : radar.connection,
+        'Tap inspect  /  Swipe next');
+    }
     if (this.page === 'detail' && s.snapshot) {
       const direction = risk.state === 'SHORT_EXCESS' ? 'NET SHORT' : risk.state === 'SPOT_EXCESS' ? 'NET LONG' : 'BTC HEDGE';
       return make('detail', direction, 'SPOT +' + btc(s.snapshot.spotQty) + ' / SHORT −' + btc(s.snapshot.shortQty),

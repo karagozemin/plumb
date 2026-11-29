@@ -7,6 +7,7 @@ import type { PaperPrice } from '../shared/paper.ts';
 import { definition } from '../shared/registry.ts';
 import type { HedgeAsset, HedgeAssignment, HedgeDefinition } from '../shared/registry.ts';
 import type { HedgeObservation } from '../shared/portfolio.ts';
+import type { AccountExecutionEvidence } from '../shared/events.ts';
 
 export const DEMO_HOST = 'https://api-demo.bybit.com';
 const PUBLIC_HOST = 'https://api.bybit.com';
@@ -378,6 +379,53 @@ export class BybitDemo implements VenueAdapter {
         },
         instrument: instrument(filters.result, pair),
       };
+    });
+  }
+
+  async executionEvidence(assignment: HedgeAssignment, startedAt: number,
+    endedAt = Date.now()): Promise<AccountExecutionEvidence[]> {
+    const pair = definition(assignment.pairId);
+    if (assignment.environment !== 'AUTHENTICATED_DEMO' || assignment.venue !== 'bybit-demo' ||
+        assignment.accountId !== this.identity) {
+      throw new PlumbError('SOURCE_MISMATCH', 'The evidence request is not bound to this Bybit Demo account.');
+    }
+    if (!Number.isSafeInteger(startedAt) || !Number.isSafeInteger(endedAt) || startedAt > endedAt ||
+        endedAt - startedAt > 86_400_000) {
+      throw new PlumbError('INVALID_REQUEST', 'Execution evidence requires a valid interval within one day.');
+    }
+    const scopes = [
+      { category: 'spot', market: 'SPOT' as const, symbol: pair.spotSymbol },
+      { category: 'linear', market: 'LINEAR_PERPETUAL' as const, symbol: pair.shortSymbol },
+    ];
+    const wires = await Promise.all(scopes.map(scope => this.paged('/v5/execution/list', {
+      category: scope.category, symbol: scope.symbol, execType: 'Trade', limit: '100',
+      startTime: String(startedAt), endTime: String(endedAt),
+    }, scope.category)));
+    const seen = new Set<string>();
+    return wires.flatMap((wire, index) => {
+      const scope = scopes[index]!;
+      return rows(wire.result, scope.category).map(row => {
+        sameSymbol(row, scope.symbol);
+        if (row.execType !== 'Trade' || !['Buy', 'Sell'].includes(text(row.side))) return invalid();
+        const executedAt = time(row.execTime);
+        if (executedAt < startedAt || executedAt > endedAt + 5_000) return invalid();
+        const executionId = `${scope.category}-${id(row.execId)}`;
+        if (seen.has(executionId)) return invalid();
+        seen.add(executionId);
+        return {
+          id: executionId,
+          environment: assignment.environment,
+          venue: assignment.venue,
+          accountId: assignment.accountId,
+          market: scope.market,
+          symbol: scope.symbol,
+          side: text(row.side) as 'Buy' | 'Sell',
+          status: 'FILLED' as const,
+          filledQty: positive(row.execQty),
+          executedAt,
+          orderId: id(row.orderId),
+        };
+      });
     });
   }
 

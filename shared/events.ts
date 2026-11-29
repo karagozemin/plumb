@@ -89,15 +89,17 @@ function evidenceContextMatches(evidence: AccountExecutionEvidence, assignment: 
 
 function matchingEvidence(evidence: readonly AccountExecutionEvidence[], assignment: HedgeAssignment,
   market: AccountExecutionEvidence['market'], symbol: string, side: AccountExecutionEvidence['side'],
-  delta: string, occurredAt: number, windowMs: number): AccountExecutionEvidence | null {
+  delta: string, occurredAt: number, windowMs: number): AccountExecutionEvidence[] | null {
   const tolerance = new D(decimal(assignment.toleranceQty));
   const magnitude = new D(decimal(delta, true)).abs();
-  return evidence.find(item => {
+  const matches = evidence.filter(item => {
     if (!evidenceContextMatches(item, assignment) || item.market !== market || item.symbol !== symbol ||
       item.side !== side || !['FILLED', 'PARTIAL'].includes(item.status)) return false;
     if (!Number.isSafeInteger(item.executedAt) || Math.abs(item.executedAt - occurredAt) > windowMs) return false;
-    return new D(decimal(item.filledQty)).minus(magnitude).abs().lte(tolerance);
-  }) ?? null;
+    return true;
+  });
+  const total = matches.reduce((sum, item) => sum.plus(decimal(item.filledQty)), new D(0));
+  return matches.length && total.minus(magnitude).abs().lte(tolerance) ? matches : null;
 }
 
 function dataQualityEvent(input: DeriveRiskEventInput, afterRisk: AssignedHedgeRisk,
@@ -151,7 +153,7 @@ export function deriveRiskEvent(input: DeriveRiskEventInput): RiskEvent | null {
     spotDelta.isPositive() ? 'Buy' : 'Sell', spot.delta!, occurredAt, windowMs);
   const shortMatch = shortDelta.isZero() ? null : matchingEvidence(evidence, input.assignment, 'LINEAR_PERPETUAL',
     pair.shortSymbol, shortDelta.isPositive() ? 'Sell' : 'Buy', short.delta!, occurredAt, windowMs);
-  const matches = [spotMatch, shortMatch].filter((item): item is AccountExecutionEvidence => item !== null);
+  const matches = [...(spotMatch ?? []), ...(shortMatch ?? [])];
   const partial = matches.some(item => item.status === 'PARTIAL');
   const bothChanged = !spotDelta.isZero() && !shortDelta.isZero();
   const fullyCorroborated = (!spotDelta.isZero() ? spotMatch !== null : true) &&
@@ -166,10 +168,10 @@ export function deriveRiskEvent(input: DeriveRiskEventInput): RiskEvent | null {
   } else if (fullyCorroborated && bothChanged) {
     cause = 'VERIFIED_ACCOUNT_EXECUTIONS';
     explanation = 'Both account-leg changes match authenticated execution evidence.';
-  } else if (fullyCorroborated && spotMatch) {
+  } else if (fullyCorroborated && spotMatch?.length) {
     cause = 'VERIFIED_SPOT_EXECUTION';
     explanation = 'The spot quantity change matches authenticated execution evidence.';
-  } else if (fullyCorroborated && shortMatch) {
+  } else if (fullyCorroborated && shortMatch?.length) {
     cause = 'VERIFIED_DERIVATIVE_EXECUTION';
     explanation = 'The short quantity change matches authenticated execution evidence.';
   }
