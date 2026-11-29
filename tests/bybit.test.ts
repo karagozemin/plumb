@@ -298,6 +298,47 @@ test('v2 evidence reader normalizes authenticated spot and derivative fills for 
   ]);
 });
 
+test('v2 pair-generic submission preserves reduce-only bounded terms and reconciles fills', async () => {
+  const linkId = 'plumb2-' + 'a'.repeat(29);
+  const now = Date.now();
+  let creates = 0;
+  const venue = new BybitDemo('generic-key', 'generic-secret', async (input, init) => {
+    const url = new URL(String(input));
+    let result: object;
+    if (url.pathname === '/v5/order/create') {
+      creates++;
+      assert.deepEqual(JSON.parse(String(init?.body)), {
+        category: 'linear', symbol: 'ETHUSDT', side: 'Buy', orderType: 'Market', qty: '0.25',
+        positionIdx: 0, reduceOnly: true, orderLinkId: linkId,
+        slippageToleranceType: 'Percent', slippageTolerance: '0.10',
+      });
+      result = { orderId: 'eth-order', orderLinkId: linkId };
+    } else if (url.pathname === '/v5/order/realtime') {
+      result = derivative([{
+        orderId: 'eth-order', orderLinkId: linkId, symbol: 'ETHUSDT', side: 'Buy', orderType: 'Market',
+        positionIdx: 0, reduceOnly: true, orderStatus: 'Filled', cumExecQty: '0.25', updatedTime: String(now),
+      }]);
+    } else if (url.pathname === '/v5/execution/list') {
+      result = derivative([{
+        orderId: 'eth-order', orderLinkId: linkId, symbol: 'ETHUSDT', side: 'Buy', orderType: 'Market',
+        execType: 'Trade', execId: 'eth-fill', execQty: '0.25', execPrice: '3000', execTime: String(now),
+      }]);
+    } else throw new Error('Unhandled generic execution fixture');
+    return Response.json({ retCode: 0, result, time: Date.now() });
+  });
+  const assignment: HedgeAssignment = {
+    id: 'eth-primary', pairId: 'eth-spot-ethusdt-short', environment: 'AUTHENTICATED_DEMO',
+    venue: 'bybit-demo', accountId: venue.identity, targetRatio: '1', toleranceQty: '0',
+    driftThresholdQty: '0.01', reservedSpotQty: '0',
+  };
+  const orderId = await venue.submitAssignedReduceShort(assignment, '0.25', linkId, '10');
+  assert.equal(orderId, 'eth-order');
+  const evidence = await venue.assignedOrderEvidence(assignment, linkId, orderId, now - 1_000);
+  assert.equal(evidence.state, 'FILLED');
+  assert.equal(evidence.fills[0]?.qty, '0.25');
+  assert.equal(creates, 1);
+});
+
 test('Bybit fails closed when a pagination cursor repeats', async () => {
   let requests = 0;
   const venue = new BybitDemo('fixture-key', 'fixture-secret', async () => {

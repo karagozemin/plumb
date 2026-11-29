@@ -475,6 +475,65 @@ export class BybitDemo implements VenueAdapter {
     };
   }
 
+  async submitAssignedReduceShort(assignment: HedgeAssignment, qty: string, linkId: string,
+    maxSlippageBps: string): Promise<string> {
+    const pair = definition(assignment.pairId);
+    if (assignment.environment !== 'AUTHENTICATED_DEMO' || assignment.venue !== 'bybit-demo' ||
+        assignment.accountId !== this.identity) {
+      throw new PlumbError('SOURCE_MISMATCH', 'The repair assignment is not bound to this Bybit Demo account.');
+    }
+    positive(qty);
+    if (!/^plumb2-[a-f0-9]{29}$/.test(linkId)) return invalid();
+    const tolerance = new D(decimal(maxSlippageBps)).div(100);
+    if (tolerance.lte(0) || tolerance.gt(10)) {
+      throw new PlumbError('INVALID_BOUND', 'Bybit market slippage must be above zero and at most 10%.');
+    }
+    const { result } = await this.request('/v5/order/create', {}, {
+      category: 'linear', symbol: pair.shortSymbol, side: 'Buy', orderType: 'Market', qty,
+      positionIdx: 0, reduceOnly: true, orderLinkId: linkId,
+      slippageToleranceType: 'Percent', slippageTolerance: tolerance.toFixed(2),
+    });
+    if (result.orderLinkId !== linkId) return invalid();
+    return id(result.orderId);
+  }
+
+  async assignedOrderEvidence(assignment: HedgeAssignment, linkId: string, orderId: string | null,
+    startedAt: number): Promise<OrderEvidence> {
+    const pair = definition(assignment.pairId);
+    if (assignment.environment !== 'AUTHENTICATED_DEMO' || assignment.venue !== 'bybit-demo' ||
+        assignment.accountId !== this.identity || !/^plumb2-[a-f0-9]{29}$/.test(linkId)) {
+      throw new PlumbError('SOURCE_MISMATCH', 'The order evidence is not bound to this repair assignment.');
+    }
+    const params = { category: 'linear', symbol: pair.shortSymbol, orderLinkId: linkId };
+    const orders = await this.request('/v5/order/realtime', params);
+    let list = rows(orders.result, 'linear');
+    if (!list.length) list = rows((await this.request('/v5/order/history', params)).result, 'linear');
+    if (list.length > 1) return invalid();
+    const order = list[0];
+    if (order && (order.symbol !== pair.shortSymbol || order.orderLinkId !== linkId || order.side !== 'Buy' ||
+        order.orderType !== 'Market' || order.positionIdx !== 0 || order.reduceOnly !== true)) return invalid();
+    const identity = order ? id(order.orderId) : orderId;
+    if (orderId && identity !== orderId) return invalid();
+    const trades = await this.paged('/v5/execution/list', {
+      ...params, ...(identity ? { orderId: identity } : {}), execType: 'Trade', limit: '100',
+      startTime: String(Math.max(startedAt - 5_000, Date.now() - 6 * 86_400_000)),
+    }, 'linear');
+    let inferredId = identity;
+    const fills = rows(trades.result, 'linear').map((row): Fill => {
+      const actualId = id(row.orderId);
+      if (row.symbol !== pair.shortSymbol || row.orderLinkId !== linkId || row.side !== 'Buy' ||
+          row.orderType !== 'Market' || row.execType !== 'Trade' || (inferredId && actualId !== inferredId)) return invalid();
+      inferredId = actualId;
+      return { id: id(row.execId), qty: positive(row.execQty), price: positive(row.execPrice), at: time(row.execTime) };
+    });
+    if (!order) return { orderId: inferredId, state: 'UNKNOWN', exchangeStatus: null, cumulativeQty: '0', terminalAt: null, fills };
+    const exchangeStatus = text(order.orderStatus);
+    const state = Object.hasOwn(TERMINALS, exchangeStatus) ? TERMINALS[exchangeStatus]!
+      : ['New', 'PartiallyFilled', 'Created', 'Untriggered', 'Triggered'].includes(exchangeStatus) ? 'OPEN' : 'UNKNOWN';
+    return { orderId: identity, state, exchangeStatus, fills, cumulativeQty: decimal(order.cumExecQty),
+      terminalAt: state === 'OPEN' || state === 'UNKNOWN' ? null : time(order.updatedTime) };
+  }
+
   async submit(qty: string, linkId: string): Promise<string> {
     positive(qty);
     if (!/^plumb-[a-f0-9]{30}$/.test(linkId)) return invalid();

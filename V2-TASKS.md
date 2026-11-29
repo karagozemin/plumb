@@ -37,6 +37,7 @@ All work in this file is post-submission and belongs on `v2-development`. Do not
 - [x] Enforce explicit preview bounds for book age, fee, slippage, notional, depth and precision.
 - [x] Connect quotes to the fresh Bybit order-book reader and persistent 20-second pair-scoped preview tickets.
 - [ ] Re-read account, book and bounds at confirmation and map them to verified bounded venue semantics.
+- [x] Generalize Bybit Demo reduce-only submission and order/fill evidence contracts for BTC, ETH and SOL behind the closed V2 write gate.
 - [ ] Preserve v1 durable intent, idempotency, partial-fill and restart guarantees for every pair.
 - [ ] Add separately authorized, inventory-respecting spot reduction.
 

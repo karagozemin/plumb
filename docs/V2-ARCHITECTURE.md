@@ -123,6 +123,8 @@ No V2 exchange-write route exists in this slice. `BYBIT_DEMO_WRITES_ENABLED` con
 
 The companion sends explicit book-age, slippage, fee and notional limits to a read-only preview route. The server re-reads the signed account, instrument metadata and public Bybit linear book, then persists an immutable 20-second pair-scoped ticket containing the observation, risk, bounds and complete book walk. It is not connected to a V2 submit route yet. Confirmation must re-read the account and book, reproduce safe terms, and map the approved bounds to venue-supported bounded semantics before execution can be enabled.
 
+The Bybit adapter now has pair-generic BTC/ETH/SOL primitives for reduce-only market submission with an approved percentage slippage bound and for independent order/fill reconciliation. They are fixture-verified but intentionally unreachable from HTTP until the V2 durable intent state machine and explicit authorization grant are complete.
+
 ## Delivery status
 
 Implemented and tested now: typed registry, persistent assignment ownership, BTC/ETH/SOL normalization, signed multi-pair Bybit Demo reads, risk-ranked aggregation, configurable directional stress, evidence-correlated event journaling/export, and a pure bounded order-book quote engine.
