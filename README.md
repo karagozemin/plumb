@@ -44,7 +44,7 @@ Copy `.env.example` to `.env` and set:
 
 Restart the server and select **Bybit Demo**. Unlock the local session using the separate code and register only a dedicated Unified demo account with the supported BTC spot and one-way BTCUSDT short. BTC collateral, BTC locks, borrowing, conflicting orders, and ambiguous derivatives block repair. The browser receives the local unlock code and normalized account data. The exchange key and secret stay on the server.
 
-The Demo adapter is implemented and covered by controlled API fixtures. Public Demo instrument metadata and a Bybit ticker were read successfully. Authenticated connectivity, exchange fills, and physical G2/R1 behavior remain unverified. The supplied video and receipts use Paper Demo.
+Authenticated Bybit Demo account reads and order and execution lookups passed. The write and reconciliation logic passed controlled API fixture tests. Demo order submission, live fills, and physical G2/R1 behavior remain unverified. The supplied video and receipts use Paper Demo.
 
 ## Architecture
 

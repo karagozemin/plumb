@@ -33,6 +33,6 @@ With `npm run build` and `npm start` completed, run `node scripts/simulator-smok
 
 ## Scope of evidence
 
-Paper Demo uses simulated fills. The authenticated adapter was exercised using deterministic Bybit response fixtures. Public Demo BTCUSDT metadata was retrieved successfully with a 0.001 BTC step, 0.001 BTC minimum size, a 150 BTC market maximum and a 5 USDT minimum notional during the observed request. Authenticated reads and writes remain unverified.
+Paper Demo uses simulated fills. Public Demo BTCUSDT metadata was retrieved successfully with a 0.001 BTC step, 0.001 BTC minimum size, a 150 BTC market maximum and a 5 USDT minimum notional during the observed request. A separate authenticated session verified Unified account, wallet, position and open-order reads. Order and execution lookup returned valid empty results for an unused client order ID. Authenticated submission and fill verification remain unverified.
 
 The official CLI generated the `.ehpk` artifact. The offline WebView bundle passed the simulator walkthrough via a static local server. Direct simulator loading of the packed file did not initialize the bridge in this environment. Even Hub installation, physical G2 and R1 input remain unverified.

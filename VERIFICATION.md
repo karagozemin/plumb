@@ -16,7 +16,8 @@
 | Recording | An 87.2-second H.264/AAC video captured the official framebuffer and companion in one linked paper session. Both cancellation and verified quantities were checked during recording. |
 | Companion | Installed Chrome completed Paper Demo including cancellation, confirmation, verified receipt, Demo setup diagnostics and a 390 px viewport. |
 | Public exchange reads | Bybit Demo instruments and public Bybit tickers both returned HTTP 200. BTCUSDT metadata parsed from the Demo result. |
-| Authenticated exchange | No Demo credentials were configured. No authenticated request or order was sent. |
+| Authenticated Bybit Demo reads | Passed at 18:44 Türkiye time on 29 November 2026. Signed Unified account, wallet, position and open-order reads succeeded. Order realtime, history and execution lookups returned empty results for an unused client order ID. |
+| Local Demo access | The production app returned 401 without the local unlock code and reported FRESH with the code. Writes were disabled. Live order submission and fill verification are pending. |
 | Direct package load and physical hardware | The static offline build was tested. Direct `.ehpk` URL did not boot in the installed simulator. Even Hub installation and G2/R1 hardware are untested. |
 
 See [the simulator frames and paper receipt](docs/DEMO-PROOF.md) for the captured session and timing method. The demo order identity identifies an isolated Paper Demo order.

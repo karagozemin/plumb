@@ -16,7 +16,7 @@ In the demo, a 0.100 BTC spot balance falls to 0.060 BTC at the same illustrativ
 
 ## Integration and verification
 
-The keyless Paper Demo runs through the official Even Hub simulator. The optional Bybit Demo adapter implements signed account reads, pinned Demo-only reduce-only submission, order/fill reconciliation, and restart-safe execution records. Authenticated Bybit behavior remains unverified. The video uses the isolated paper adapter.
+The keyless Paper Demo runs through the official Even Hub simulator. Authenticated Bybit Demo account, order and execution reads passed. Demo-only reduce-only submission and reconciliation passed API fixture tests. Authenticated order submission and fills remain unverified. The video uses the isolated paper adapter.
 
 Even AI can explain hedging. PLUMB observes the customer's explicitly paired positions, asks before acting, and checks the resulting account.
 

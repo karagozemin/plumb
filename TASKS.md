@@ -9,7 +9,7 @@
 - [x] Generate the Even Hub package, capture proof and prepare submission copy.
 - [x] Publish the public GitHub repository.
 - [x] Record the narrated simulator walkthrough and package the release assets.
-- [ ] Verify authenticated Demo reads when a dedicated key pair is configured.
+- [x] Verify authenticated Demo reads and order history lookups.
 - [ ] Verify a real Demo fill after separate explicit authorization.
 - [ ] Verify packaged installation and physical G2 and R1.
 - [ ] Submit through the organizer account with team disclosures and the final video link.
