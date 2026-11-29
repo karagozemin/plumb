@@ -35,6 +35,10 @@ Approval is the beginning of verification. PLUMB records a durable intent, submi
 
 Built for the **Exchanges & Stocks** track of the Heads Up Even Realities Hackathon.
 
+## Build provenance
+
+PLUMB's application code, product design, Even Hub integration, Bybit Demo adapter, tests and verification evidence were built during the 23–29 November 2026 hackathon build week. The project uses pre-existing open-source dependencies including the Even Hub SDK, TypeScript, Vite, `decimal.js` and Node.js. No exchange SDK or proprietary trading engine was brought into the submission.
+
 ## The experience in 60 seconds
 
 | Moment | What the trader sees | What PLUMB does |
