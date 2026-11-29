@@ -56,7 +56,8 @@ All work in this file is post-submission and belongs on `v2-development`. Do not
 - [x] Verify Risk Radar, pair detail, bounded quote, default Cancel, deliberate confirmation and receipt with official Even Hub Simulator inputs.
 - [x] Keep hosted Vercel output keyless and Paper-only.
 - [x] Preserve durable intent, one client identity, stale-state rejection, terminal partial-fill residuals and unknown-outcome reconciliation across both Demo adapters.
-- [ ] Authenticated-read smoke test the rotated Bybit Demo and OKX Demo credentials.
+- [x] Authenticated-read smoke test rotated OKX Demo credentials through both the adapter and multi-venue HTTP runtime.
+- [ ] Reconfirm rotation and authenticated-read smoke test the previously exposed Bybit Demo credentials.
 - [ ] Execute a newly authorized Demo order only if the user provides an exact action, assignment and quantity authorization.
 
 The integrated product is complete without an exchange write. The two unchecked items are operational evidence gates: credentials must be rotated and the user must separately authorize any Demo order. They are not bypassed by the release build.
