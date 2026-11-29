@@ -1,85 +1,162 @@
 # PLUMB
 
-**Bitcoin risk, in your lens.**
+<p align="center">
+  <strong>Bitcoin risk, in your lens.</strong><br>
+  Hedge-integrity monitoring and explicitly approved recovery for Even Realities G2.
+</p>
 
-PLUMB monitors hedge integrity on Even Realities G2. A trader explicitly pairs BTC spot with a one-way BTCUSDT perpetual short. PLUMB detects a mismatch, shows its signed exposure on the glasses, prepares an exact reduce-only demo repair, and checks the fill records against the refreshed account.
+<p align="center">
+  <a href="https://github.com/karagozemin/plumb/actions/workflows/verify.yml"><img alt="Verification workflow" src="https://github.com/karagozemin/plumb/actions/workflows/verify.yml/badge.svg"></a>
+  <img alt="Node 24" src="https://img.shields.io/badge/Node-24-25332d">
+  <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-25332d">
+  <img alt="Even Hub SDK 0.0.16" src="https://img.shields.io/badge/Even_Hub_SDK-0.0.16-c5fb84">
+  <img alt="Demo and paper execution only" src="https://img.shields.io/badge/execution-Demo_%2F_Paper-c5fb84">
+</p>
+
+<p align="center">
+  <a href="https://plumb-g2.vercel.app/"><strong>Launch the Paper Demo</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/karagozemin/plumb/releases/tag/v1.1.0">Release v1.1.0</a>
+  &nbsp;·&nbsp;
+  <a href="docs/ARCHITECTURE.md"><strong>Architecture</strong></a>
+  &nbsp;·&nbsp;
+  <a href="docs/DEMO-PROOF.md">Verification evidence</a>
+</p>
+
+[![PLUMB showing the live paper hedge and in-lens status](docs/evidence/hosted-cover.jpg)](https://plumb-g2.vercel.app/)
+
+PLUMB keeps one relationship visible. A BTC spot balance should match a one-way BTCUSDT perpetual short. When one leg changes, PLUMB calculates the signed exposure, explains the mismatch on the G2 display, prepares an exact reduce-only repair, and waits for an explicit human approval.
+
+Approval is the beginning of verification. PLUMB records a durable intent, submits once, reads the order and fills independently, refreshes the account, and reports **Hedge restored** only when the exchange evidence and resulting quantities agree.
 
 Built for the **Exchanges & Stocks** track of the Heads Up Even Realities Hackathon.
 
-[Try the hosted Paper Demo](https://plumb-g2.vercel.app/) · [Watch the demo](https://github.com/karagozemin/plumb/releases/download/v1.1.0/plumb-demo.mp4) · [Download the Even Hub package](https://github.com/karagozemin/plumb/releases/download/v1.1.0/PLUMB.ehpk)
+## The experience in 60 seconds
 
-[![PLUMB’s glasses preview with a live paper hedge reading](docs/evidence/hosted-cover.jpg)](https://plumb-g2.vercel.app/)
+| Moment | What the trader sees | What PLUMB does |
+|---|---|---|
+| **Balanced** | `+0.100 BTC spot` and `−0.100 BTC short` | Establishes a coherent 1:1 baseline from two fresh observations. |
+| **Drift** | `−4,000 USDT net short` and `60% matched` | Identifies which leg changed while keeping the reference price fixed in Judge Mode. |
+| **Decision** | An exact `0.040 BTC` reduce-only buy | Starts on **Cancel**, shows the expected exposure, and keeps the approval valid for 20 seconds. |
+| **Verification** | A fill receipt and `100% matched` | Corroborates order state, unique fills, and a fresh `+0.060 / −0.060 BTC` account snapshot. |
 
-## Try Judge Mode
+The hosted demo turns these stages into a guided interaction. Every button names the next action. Submission exposes order acknowledgement and fill verification as separate states, so the user can feel the transaction moving through the system.
 
-Use Node.js 24.10 or later and npm. No API keys or physical glasses are required.
+## Try PLUMB
 
-The [hosted experience](https://plumb-g2.vercel.app/) runs the Paper Demo in your browser session. It includes the G2 preview, a guided approval, the paper receipt, and a Hedge Lab for simulated multi-asset examples. The hosted build has no exchange API routes or credentials.
+### Hosted Paper Demo
+
+Open [plumb-g2.vercel.app](https://plumb-g2.vercel.app/) and select **Try the demo**. It needs no account, API key, installation, or physical glasses.
+
+The hosted build is deliberately paper-only. It runs the domain engine inside the browser session, contains no Bybit credentials, and exposes no exchange API routes. Vercel environment variables therefore remain empty.
+
+### Local Judge Mode
+
+Use Node.js 24.10 or later.
 
 ```sh
+git clone https://github.com/karagozemin/plumb.git
+cd plumb
 npm ci
-npm run build
 npm start
 ```
 
-1. Open **http://127.0.0.1:5173/**. Paper Demo starts with +0.100 BTC spot and −0.100 BTC short.
-2. Click **Break hedge**. The price stays at an illustrative 100,000 USDT and spot falls to 0.060 BTC. The alert shows **−4,000 USDT net short** and **60% quantity match**.
-3. In **G2 display**, tap through the hedge detail and the **0.040 BTC reduce-only buy** preview. The approval screen starts on **Cancel**. Tap to cancel and confirm that the short is unchanged.
-4. Review again, choose **Select confirm**, then **Submit repair**. The independent paper fill and refreshed +0.060 / −0.060 BTC positions produce **Hedge restored**. The companion shows the receipt and the execution record.
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173) and follow the highlighted action.
 
-For the **official Even Hub simulator**, expand **Open in the official simulator** in Judge Mode and copy the command to share that paper session. To start a fresh simulator session from the default local URL, run `npm run simulate`. On the lens, swipe to the Judge Scenario and tap to break the hedge, or use the companion. On the approval screen, swipe to select **Confirm repair** and tap to submit. Double-tap returns or opens the system exit dialog from home.
+1. Sell `0.040 BTC` in the isolated paper account.
+2. Inspect the G2 alert and preview the proposed repair.
+3. Confirm that **Cancel** is selected by default.
+4. Review again, select confirm, and submit the paper repair.
+5. Open the receipt after PLUMB verifies the fill and refreshed hedge.
 
-The self-contained [PLUMB.ehpk](PLUMB.ehpk) build runs Paper Demo offline. It carries no network permission or Demo authentication path.
+For the official Even Hub simulator, expand **Open in the official simulator** and copy the generated command. A fresh default session can also be opened with `npm run simulate` while the local app is running.
 
-## Bybit Demo
+The self-contained [PLUMB.ehpk](PLUMB.ehpk) runs the Paper Demo offline. Its manifest requests no network permission and includes no Demo authentication path.
 
-Copy `.env.example` to `.env` and set:
+## Verified Bybit Demo recovery
 
-| Variable | Value |
+PLUMB has completed the same lifecycle against an authenticated Bybit Demo account.
+
+| Stage | Authenticated result |
 |---|---|
-| `BYBIT_DEMO_API_KEY`, `BYBIT_DEMO_API_SECRET` | A key pair created while switched into **Demo Trading** on Bybit |
-| `PLUMB_DEMO_ACCESS_TOKEN` | A separate local unlock code. Generate one with `openssl rand -hex 32`. |
-| `BYBIT_DEMO_WRITES_ENABLED` | Keep `false` for account-read validation. Set `true` only for an explicitly authorized Demo write. |
-| `BYBIT_DEMO_WS` | Optional private Demo WebSocket notifications. Signed REST state remains authoritative. |
-| `MAX_REPAIR_NOTIONAL_USDT`, `HEDGE_TOLERANCE_BTC` | Default 5,000 USDT cap and exact BTC matching. |
-| `PORT`, `ALLOWED_ORIGIN` | Default port 5173 and loopback-only server. Use an exact additional browser origin only when needed. |
-| `PAPER_PUBLIC_PRICE` | Optional unauthenticated Bybit index quote for local Paper Demo. Default `false` keeps the unchanged-price demo reproducible. |
+| Baseline | `0.010 BTC` spot and `0.010 BTC` short, with zero net exposure. |
+| Controlled break | A separate `0.004 BTC` spot sale left `0.006 BTC` spot against a `0.010 BTC` short. |
+| Human approval | The user approved one `0.004 BTC` reduce-only buy from the official simulator companion. |
+| Venue fill | Bybit Demo reported one fill at `59,904.7 USDT`. |
+| Independent read | A fresh signed read returned `0.006 BTC` on both legs, zero net exposure, and no open orders. |
 
-Restart the server and select **Bybit Demo**. Unlock the local session using the separate code and register only a dedicated Unified demo account with the supported BTC spot and one-way BTCUSDT short. BTC collateral, BTC locks, borrowing, conflicting orders, and ambiguous derivatives block repair. The browser receives the local unlock code and normalized account data. The exchange key and secret stay on the server.
+[Watch the 32-second exchange recap](docs/evidence/plumb-bybit-recap.mp4) · [Inspect the redacted run record](docs/evidence/bybit-run.json) · [Read the complete proof](docs/DEMO-PROOF.md#authenticated-bybit-demo)
 
-On 29 November 2026, a separate 0.004 BTC Bybit Demo spot sale broke a balanced hedge. The user approved a 0.004 BTC reduce-only repair in the official simulator companion. Bybit Demo filled it at 59,904.7 USDT, and a fresh signed read confirmed 0.006 BTC on each leg and zero net exposure. [Bybit Demo evidence](docs/DEMO-PROOF.md#authenticated-bybit-demo) · [32-second recap](docs/evidence/plumb-bybit-recap.mp4)
+## Safety is part of the execution model
 
-The narrated Paper Demo walkthrough remains available for keyless judging. Physical G2 and R1 behavior remain unverified.
+- **Demo Trading and Paper Demo only.** The Bybit adapter is pinned to `api-demo.bybit.com`.
+- **Human approval is scoped and expiring.** The client submits a ticket identity and approval flag. Quantity, side, symbol, and reduce-only terms come from the server-owned ticket.
+- **Cancel is the default.** A deliberate selection and a separate submit gesture are required.
+- **One durable intent, one submission identity.** Duplicate confirmation returns the persisted execution. An uncertain outcome is reconciled by client order ID and is never blindly resubmitted.
+- **Freshness is mandatory.** Stale, incoherent, materially changed, or unsupported account data invalidates a repair.
+- **Evidence precedes success.** An acknowledgement or a balanced-looking account cannot prove a fill by itself.
+- **Spot excess stays read-only.** PLUMB only prepares a reduce-only buy when the perpetual short is larger than the assigned spot leg.
 
-The local authenticated interface retains the latest 12 repair receipts for the configured account. Hedge Lab uses manually entered paper quantities and prices. Its cross-venue labels and shareable scenario links model separate legs without provisioning exchange accounts or team roles.
+The full threat model and operational boundaries live in [Safety](docs/SAFETY.md). The component boundaries, state machine, persistence model, and verification protocol live in [Architecture](docs/ARCHITECTURE.md).
 
-## Architecture
+> [Read the architecture deep dive →](docs/ARCHITECTURE.md)
 
-```mermaid
-flowchart LR
-  G2["Even G2 / official simulator"] --- SDK["Even Hub SDK"]
-  SDK --- UI["Companion + lens controller"]
-  UI --> HTTP["Loopback TypeScript API"]
-  HTTP --> Core["Hedge engine + repair state machine"]
-  Core --> Demo["Bybit Demo adapter"]
-  Core --> Paper["Paper adapter"]
-  Demo --> DL[("Demo SQLite")]
-  Paper --> PL[("Paper SQLite")]
-```
+## Local Bybit Demo setup
 
-The lens and companion use the same risk calculations and confirmation transitions. The independent paper build runs the same domain logic within its WebView. [Architecture](docs/ARCHITECTURE.md) · [Safety](docs/SAFETY.md)
-
-## Build and evidence
+Copy the template and keep the values on your machine.
 
 ```sh
-npm run dev
-npm test
-npm run typecheck
-npm run build
-npm run build:site
-npm run pack
+cp .env.example .env
+openssl rand -hex 32
 ```
 
-[Verification log](VERIFICATION.md) · [Simulator frames and paper receipt](docs/DEMO-PROOF.md) · [Recording guide](docs/DEMO-RECORDING.md) · [DoraHacks submission copy](docs/DORAHACKS.md)
+| Variable | Purpose |
+|---|---|
+| `BYBIT_DEMO_API_KEY` | API key created while switched into Bybit Demo Trading. |
+| `BYBIT_DEMO_API_SECRET` | Matching Demo secret. It stays in the local server process. |
+| `PLUMB_DEMO_ACCESS_TOKEN` | Independent local unlock code generated by you. |
+| `BYBIT_DEMO_WRITES_ENABLED` | Defaults to `false`. Enable only for an explicitly authorized Demo operation. |
+| `BYBIT_DEMO_WS` | Optional private notification hint. Signed REST remains authoritative. |
+| `MAX_REPAIR_NOTIONAL_USDT` | Conservative repair cap. The default is `5000`. |
+| `HEDGE_TOLERANCE_BTC` | Quantity tolerance. The default is exact matching. |
+| `PAPER_PUBLIC_PRICE` | Optional public index quote for local Paper Demo. The reproducible default is `false`. |
+| `ALLOWED_ORIGIN` | Optional additional exact origin for a local integration. |
 
-PLUMB monitors an active app session. The signed common-price stress estimate excludes basis, funding, fees, slippage, margin and liquidation. Spot excess is read-only. Every repair requires explicit approval and is limited to Demo Trading or Paper Demo.
+Restart the server, select **Bybit Demo**, unlock the local session, and register the dedicated hedge pair. PLUMB supports an assigned BTC wallet balance and a normal one-way BTCUSDT short in a Unified Demo account. Borrowing, BTC collateral use, locked BTC, conflicting orders, unsupported position modes, and ambiguous observations block repair.
+
+The browser receives normalized account state and the independent unlock code. The exchange key and secret stay on the server.
+
+## Build targets
+
+| Command | Output |
+|---|---|
+| `npm test` | Domain, adapter, HTTP, recovery, stream, and input-gate regression suite. |
+| `npm run typecheck` | Strict TypeScript validation. |
+| `npm run build` | Local companion and G2 application in `dist/`. |
+| `npm run build:site` | Credential-free hosted Paper Demo in `dist-site/`. |
+| `npm run pack` | Official Even Hub package at `PLUMB.ehpk`. |
+| `npm run dev` | Local server with Vite development middleware. |
+
+## Repository map
+
+| Path | Responsibility |
+|---|---|
+| [`shared/`](shared) | Decimal risk math, repair protocol, paper venue, shared contracts, and Hedge Lab model. |
+| [`server/`](server) | Loopback HTTP boundary, Bybit Demo adapter, SQLite journal, and optional private stream. |
+| [`src/`](src) | Companion UI, guided hosted experience, lens state, and official Even Hub bridge. |
+| [`tests/`](tests) | Regression fixtures for stale data, concurrency, restart recovery, partial fills, and API isolation. |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System topology, trust boundaries, state machine, and design decisions. |
+| [`docs/DEMO-PROOF.md`](docs/DEMO-PROOF.md) | Simulator frames, authenticated Demo evidence, and reproduction instructions. |
+
+## Evidence and scope
+
+- [Verification log](VERIFICATION.md)
+- [Architecture deep dive](docs/ARCHITECTURE.md)
+- [Safety model](docs/SAFETY.md)
+- [Demo proof](docs/DEMO-PROOF.md)
+- [Recording guide](docs/DEMO-RECORDING.md)
+- [DoraHacks submission copy](docs/DORAHACKS.md)
+
+The current automated suite contains 36 passing tests. The production and hosted builds, official simulator workflow, packaging flow, and authenticated Bybit Demo read and recovery path have been exercised. Physical G2 and R1 hardware remain outside the verified evidence set.
+
+PLUMB measures quantity alignment and a signed common-price stress estimate. Basis, funding, fees, slippage, margin health, and liquidation require additional models.
