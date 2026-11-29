@@ -6,6 +6,7 @@ import type { KeyValueStore } from '../shared/adapter.ts';
 import type { PortfolioPayload } from '../shared/portfolio.ts';
 import type { HedgeAssignment } from '../shared/registry.ts';
 import type { RiskEvent } from '../shared/events.ts';
+import type { V2RepairPreview } from '../shared/v2-repair.ts';
 
 export interface AppClient {
   readonly mode: Mode;
@@ -24,6 +25,8 @@ export interface AppClient {
   }): Promise<HedgeAssignment>;
   events?(): Promise<RiskEvent[]>;
   eventsCsv?(): Promise<string>;
+  previewV2?(input: { assignmentId: string; maxBookAgeMs: number; maxSlippageBps: string;
+    maxFeeBps: string; maxNotionalUsdt: string }): Promise<V2RepairPreview>;
 }
 
 export const modeLabel = (mode: Mode) => mode === 'paper' ? 'PAPER DEMO' : 'BYBIT DEMO';
@@ -152,6 +155,8 @@ export class RemoteClient implements AppClient {
     if (this.current !== 'demo' || !this.demoToken) return Promise.reject(new PlumbError('UNAUTHORIZED', 'Unlock the Demo session.', 401));
     return requestText('demo/v2/events.csv', this.demoToken);
   }
+  previewV2(input: { assignmentId: string; maxBookAgeMs: number; maxSlippageBps: string;
+    maxFeeBps: string; maxNotionalUsdt: string }) { return this.send<V2RepairPreview>('v2/repair/preview', input); }
 }
 
 export function embeddedPaper(hosted = false): AppClient {

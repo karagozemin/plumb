@@ -145,6 +145,11 @@ export class HedgeRegistryStore {
     return this.registry().list();
   }
 
+  get(id: string): HedgeAssignment | null {
+    safeId(id, 'Assignment ID');
+    return this.registry().get(id);
+  }
+
   register(value: HedgeAssignment): HedgeAssignment {
     const registry = this.registry();
     const assignment = registry.register(value);

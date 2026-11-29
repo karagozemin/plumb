@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
-import { BybitDemo, DEMO_HOST, instrument, shortPosition, wallet } from '../server/bybit.ts';
+import { BybitDemo, DEMO_HOST, instrument, orderBook, shortPosition, wallet } from '../server/bybit.ts';
 import { isFresh } from '../shared/hedge.ts';
 import { HEDGE_DEFINITIONS } from '../shared/registry.ts';
 import type { HedgeAssignment } from '../shared/registry.ts';
@@ -59,6 +59,22 @@ test('v2 normalization validates ETH and SOL against explicit pair definitions',
     step: '0.1', minQty: '0.1', maxMarketQty: '1000', minNotional: '5', trading: true,
   });
   assert.throws(() => instrument(solFilters, eth), { code: 'MALFORMED_DATA' });
+});
+
+test('v2 Bybit order book parser binds symbol, depth and exchange timestamp', () => {
+  const receivedAt = Date.now();
+  assert.deepEqual(orderBook({
+    s: 'BTCUSDT', ts: receivedAt - 100,
+    b: [['59990', '1'], ['59980', '2']], a: [['60010', '0.5'], ['60020', '1']],
+  }, HEDGE_DEFINITIONS['btc-spot-btcusdt-short'], receivedAt), {
+    symbol: 'BTCUSDT', observedAt: receivedAt - 100,
+    bids: [{ price: '59990', qty: '1' }, { price: '59980', qty: '2' }],
+    asks: [{ price: '60010', qty: '0.5' }, { price: '60020', qty: '1' }],
+  });
+  assert.throws(() => orderBook({ s: 'ETHUSDT', ts: receivedAt, b: [], a: [] },
+    HEDGE_DEFINITIONS['btc-spot-btcusdt-short'], receivedAt), { code: 'MALFORMED_DATA' });
+  assert.throws(() => orderBook({ s: 'BTCUSDT', ts: receivedAt - 2_001, b: [], a: [] },
+    HEDGE_DEFINITIONS['btc-spot-btcusdt-short'], receivedAt), { code: 'STALE_BOOK' });
 });
 
 test('v2 Bybit reader returns coherent authenticated observations and constraints for registered pairs', async () => {

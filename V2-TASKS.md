@@ -35,8 +35,8 @@ All work in this file is post-submission and belongs on `v2-development`. Do not
 
 - [x] Add a pure fresh-order-book walk with fee, spread, slippage and expected-residual estimates.
 - [x] Enforce explicit preview bounds for book age, fee, slippage, notional, depth and precision.
-- [ ] Connect quotes to a venue order-book reader and immutable pair-scoped repair tickets.
-- [ ] Map approved user bounds to verified bounded venue semantics.
+- [x] Connect quotes to the fresh Bybit order-book reader and persistent 20-second pair-scoped preview tickets.
+- [ ] Re-read account, book and bounds at confirmation and map them to verified bounded venue semantics.
 - [ ] Preserve v1 durable intent, idempotency, partial-fill and restart guarantees for every pair.
 - [ ] Add separately authorized, inventory-respecting spot reduction.
 

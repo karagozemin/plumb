@@ -7,6 +7,7 @@ import type { Execution, HedgeStatus } from '../shared/types.ts';
 import type { AssignedHedgeRisk } from '../shared/portfolio.ts';
 import type { HedgeAssignment, HedgePairId } from '../shared/registry.ts';
 import type { RiskEvent } from '../shared/events.ts';
+import type { V2RepairPreview } from '../shared/v2-repair.ts';
 
 const labels = {
   FLAT: 'Flat', BALANCED: 'Balanced', SHORT_EXCESS: 'Short excess', SPOT_EXCESS: 'Spot excess',
@@ -56,6 +57,26 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
           <details id="risk-events"><summary>Evidence-based risk timeline</summary>
             <div class="timeline-actions"><button class="outline" id="events-refresh" type="button">Refresh events</button><button class="outline" id="events-export" type="button">Export CSV</button></div>
             <ol class="risk-event-list" id="risk-event-list"></ol><p class="muted" id="events-message"></p>
+          </details>
+          <details id="v2-quote"><summary>Book-aware repair preview</summary>
+            <p>A read-only quote. Creating it cannot submit an exchange order.</p>
+            <div class="quote-form">
+              <label>Assignment<select id="quote-assignment"></select></label>
+              <label>Max book age (ms)<input id="quote-age" value="2000" inputmode="numeric"></label>
+              <label>Max slippage (bps)<input id="quote-slippage" value="10" inputmode="decimal"></label>
+              <label>Max fee (bps)<input id="quote-fee" value="10" inputmode="decimal"></label>
+              <label>Max notional (USDT)<input id="quote-notional" value="5000" inputmode="decimal"></label>
+            </div>
+            <button class="accent" id="quote-create" type="button">Prepare read-only quote</button>
+            <p class="muted" id="quote-message">Select a registered short-excess hedge.</p>
+            <dl class="quote-result" id="quote-result" hidden>
+              <div><dt>Reduce-only order</dt><dd id="quote-order"></dd></div>
+              <div><dt>Book walk</dt><dd id="quote-fill"></dd></div>
+              <div><dt>Spread / slippage</dt><dd id="quote-cost"></dd></div>
+              <div><dt>Estimated fee</dt><dd id="quote-estimated-fee"></dd></div>
+              <div><dt>Expected net</dt><dd id="quote-net"></dd></div>
+              <div><dt>Approval window</dt><dd id="quote-expiry"></dd></div>
+            </dl>
           </details>
         </section>
         <section class="instrument" aria-labelledby="instrument-title">
@@ -208,6 +229,19 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
   let assignments: HedgeAssignment[] = [];
   let registryBusy = false;
   let riskEvents: RiskEvent[] = [];
+  let activeV2Preview: V2RepairPreview | null = null;
+
+  function renderV2Preview() {
+    const preview = activeV2Preview;
+    hide('quote-result', !preview);
+    if (!preview) return;
+    text('quote-order', `${preview.quote.side} ${preview.quote.qty} ${preview.risk.asset} · reduce-only`);
+    text('quote-fill', `${number(preview.quote.averageFillPrice)} avg · ${number(preview.quote.worstFillPrice)} worst · ${preview.quote.levelsConsumed} levels`);
+    text('quote-cost', `${preview.quote.spreadBps} / ${preview.quote.slippageBps} bps`);
+    text('quote-estimated-fee', `${preview.quote.estimatedFeeUsdt} USDT`);
+    text('quote-net', `${preview.quote.expectedNetQty} ${preview.risk.asset}`);
+    text('quote-expiry', `${Math.max(0, Math.ceil((preview.expiresAt - Date.now()) / 1000))} seconds · no order submitted`);
+  }
 
   function renderEvents() {
     const rows = [...riskEvents].reverse().slice(0, 24).map(event => {
@@ -253,7 +287,15 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
       return item;
     });
     el('registry-list').replaceChildren(...list);
+    const options = assignments.map(assignment => {
+      const option = document.createElement('option');
+      option.value = assignment.id;
+      option.textContent = assignment.pairId.split('-')[0]!.toUpperCase() + ' · ' + assignment.id;
+      return option;
+    });
+    el<HTMLSelectElement>('quote-assignment').replaceChildren(...options);
     disable('registry-add', registryBusy || !el<HTMLInputElement>('registry-owns').checked);
+    disable('quote-create', !assignments.length);
   }
 
   async function refreshRegistry() {
@@ -472,6 +514,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
       text('history-message', '');
       remote.switch(mode);
       lens.resetView();
+      if (mode === 'demo') void refreshRegistry();
     }
     el('paper-tab').addEventListener('click', () => switchMode('paper'));
     el('demo-tab').addEventListener('click', () => switchMode('demo'));
@@ -530,6 +573,28 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
         URL.revokeObjectURL(url);
       } catch (error) {
         text('events-message', error instanceof Error ? error.message : 'Event export unavailable.');
+      }
+    });
+    el('quote-create').addEventListener('click', async () => {
+      if (!remote.previewV2) return;
+      disable('quote-create', true);
+      activeV2Preview = null;
+      renderV2Preview();
+      text('quote-message', 'Reading account, instrument and fresh order-book depth…');
+      try {
+        activeV2Preview = await remote.previewV2({
+          assignmentId: el<HTMLSelectElement>('quote-assignment').value,
+          maxBookAgeMs: Number(el<HTMLInputElement>('quote-age').value),
+          maxSlippageBps: el<HTMLInputElement>('quote-slippage').value,
+          maxFeeBps: el<HTMLInputElement>('quote-fee').value,
+          maxNotionalUsdt: el<HTMLInputElement>('quote-notional').value,
+        });
+        text('quote-message', 'Immutable quote prepared. No exchange order was submitted.');
+        renderV2Preview();
+      } catch (error) {
+        text('quote-message', error instanceof Error ? error.message : 'Repair quote unavailable.');
+      } finally {
+        disable('quote-create', !assignments.length);
       }
     });
     el('registry-add').addEventListener('click', async () => {

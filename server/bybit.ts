@@ -8,6 +8,9 @@ import { definition } from '../shared/registry.ts';
 import type { HedgeAsset, HedgeAssignment, HedgeDefinition } from '../shared/registry.ts';
 import type { HedgeObservation } from '../shared/portfolio.ts';
 import type { AccountExecutionEvidence } from '../shared/events.ts';
+import { quoteReduceShort } from '../shared/liquidity.ts';
+import type { ExecutionBounds, OrderBook, ReduceShortQuote } from '../shared/liquidity.ts';
+import { measureAssignedHedge } from '../shared/portfolio.ts';
 
 export const DEMO_HOST = 'https://api-demo.bybit.com';
 const PUBLIC_HOST = 'https://api.bybit.com';
@@ -169,6 +172,21 @@ function marketPrice(wire: Wire, symbol = SYMBOL): PaperPrice {
   const row = list[0]!;
   sameSymbol(row, symbol);
   return { price: positive(row.indexPrice), ask: positive(row.ask1Price), at: wire.at };
+}
+
+export function orderBook(result: ObjectValue, pair: HedgeDefinition, receivedAt: number): OrderBook {
+  if (result.s !== pair.shortSymbol || !Number.isSafeInteger(result.ts) || !Array.isArray(result.b) || !Array.isArray(result.a)) {
+    return invalid();
+  }
+  const observedAt = result.ts as number;
+  if (observedAt <= 0 || receivedAt < observedAt || receivedAt - observedAt > 2_000) {
+    throw new PlumbError('STALE_BOOK', 'Bybit returned a stale order book.');
+  }
+  const levels = (value: unknown[]): { price: string; qty: string }[] => value.map(entry => {
+    if (!Array.isArray(entry) || entry.length !== 2) return invalid();
+    return { price: positive(entry[0]), qty: positive(entry[1]) };
+  });
+  return { symbol: pair.shortSymbol, observedAt, bids: levels(result.b), asks: levels(result.a) };
 }
 
 async function call(host: string, path: string, query: Params, transport: Fetch,
@@ -427,6 +445,34 @@ export class BybitDemo implements VenueAdapter {
         };
       });
     });
+  }
+
+  async repairQuote(assignment: HedgeAssignment, bounds: ExecutionBounds, feeBps: string): Promise<{
+    read: AuthenticatedHedgeRead; quote: ReduceShortQuote;
+  }> {
+    const pair = definition(assignment.pairId);
+    const [reads, bookWire] = await Promise.all([
+      this.readAssignedHedges([assignment]),
+      this.request('/v5/market/orderbook', { category: 'linear', symbol: pair.shortSymbol, limit: '50' }, undefined, false),
+    ]);
+    const read = reads[0];
+    if (!read) return invalid();
+    const now = Date.now();
+    const risk = measureAssignedHedge(assignment, read.observation, [], now);
+    if (risk.state !== 'SHORT_EXCESS' || !risk.targetMismatchQty || !risk.netQuantity) {
+      throw new PlumbError('NO_REPAIR', 'This assignment does not have executable excess short exposure.');
+    }
+    const step = new D(positive(read.instrument.step));
+    const qty = new D(positive(risk.targetMismatchQty)).div(step).floor().times(step);
+    if (qty.isZero()) throw new PlumbError('BELOW_MINIMUM', 'The mismatch is below the current quantity step.');
+    return {
+      read,
+      quote: quoteReduceShort({
+        symbol: pair.shortSymbol, qty: qty.toFixed(step.decimalPlaces()), beforeNetQty: risk.netQuantity,
+        referencePrice: read.observation.refPrice, feeBps, instrument: read.instrument,
+        book: orderBook(bookWire.result, pair, bookWire.at), bounds, now,
+      }),
+    };
   }
 
   async submit(qty: string, linkId: string): Promise<string> {

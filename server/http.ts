@@ -6,7 +6,7 @@ import { PaperVenue } from '../shared/paper.ts';
 import { RepairService } from '../shared/repair.ts';
 import { HedgeRegistryStore } from '../shared/registry.ts';
 import type { HedgePairId } from '../shared/registry.ts';
-import { portfolioOverview } from '../shared/portfolio.ts';
+import { measureAssignedHedge, portfolioOverview } from '../shared/portfolio.ts';
 import type { PortfolioPayload } from '../shared/portfolio.ts';
 import { PAIR, PlumbError, unresolved } from '../shared/types.ts';
 import type { Execution, HedgeStatus } from '../shared/types.ts';
@@ -18,6 +18,8 @@ import { Storage } from './ledger.ts';
 import { RiskEventJournal, deriveRiskEvent } from '../shared/events.ts';
 import type { AccountExecutionEvidence } from '../shared/events.ts';
 import type { HedgeObservation } from '../shared/portfolio.ts';
+import { V2PreviewStore } from '../shared/v2-repair.ts';
+import type { ExecutionBounds } from '../shared/liquidity.ts';
 
 interface ApiOptions {
   dataDir: string;
@@ -105,6 +107,7 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
   let demoRegistry: HedgeRegistryStore | null = null;
   let demoEvents: RiskEventJournal | null = null;
   let demoPortfolioStore: KeyValueStore | null = null;
+  let demoPreviews: V2PreviewStore | null = null;
   let demoReason = 'Configure a Demo Trading key, secret and separate local unlock code.';
   if (venue) {
     const identity = venue instanceof BybitDemo ? venue.identity : 'fixture';
@@ -124,6 +127,7 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
       demoRegistry = new HedgeRegistryStore(demoStore);
       demoEvents = new RiskEventJournal(demoStore);
       demoPortfolioStore = demoStore;
+      demoPreviews = new V2PreviewStore(demoStore);
     }
   }
   const stopDemoStream = demo && venue instanceof BybitDemo && key && secret && env.BYBIT_DEMO_WS === 'true'
@@ -215,6 +219,11 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
         if (route === '/v2/hedges' && !paperVenue) return json(res, demoRegistry?.list() ?? []);
         if (route === '/v2/events' && !paperVenue) return json(res, demoEvents?.list() ?? []);
         if (route === '/v2/events.csv' && !paperVenue) return csv(res, demoEvents?.exportCsv() ?? '');
+        if (route?.startsWith('/v2/repair/preview/') && !paperVenue) {
+          const preview = demoPreviews?.get(requiredId(route.slice('/v2/repair/preview/'.length)));
+          if (!preview) throw new PlumbError('NOT_FOUND', 'V2 repair preview not found.', 404);
+          return json(res, preview);
+        }
         if (route === '/v2/portfolio' && !paperVenue) {
           if (!(venue instanceof BybitDemo) || !demoRegistry || !demoEvents || !demoPortfolioStore) {
             throw new PlumbError('PORTFOLIO_UNAVAILABLE', 'Authenticated multi-hedge reads are unavailable for this adapter.', 503);
@@ -260,6 +269,36 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
         }
       }
       if (req.method === 'POST') {
+        if (route === '/v2/repair/preview' && !paperVenue) {
+          const request = await body(req, ['assignmentId', 'maxBookAgeMs', 'maxSlippageBps', 'maxFeeBps', 'maxNotionalUsdt']);
+          if (typeof request.assignmentId !== 'string' || !Number.isSafeInteger(request.maxBookAgeMs) ||
+              (request.maxBookAgeMs as number) < 100 || (request.maxBookAgeMs as number) > 5_000 ||
+              typeof request.maxSlippageBps !== 'string' || typeof request.maxFeeBps !== 'string' ||
+              typeof request.maxNotionalUsdt !== 'string') {
+            throw new PlumbError('INVALID_BOUND', 'Provide an assignment and exact execution bounds.', 400);
+          }
+          if (!(venue instanceof BybitDemo) || !demoRegistry || !demoPreviews) {
+            throw new PlumbError('PORTFOLIO_UNAVAILABLE', 'Authenticated V2 repair previews are unavailable.', 503);
+          }
+          const assignment = demoRegistry.get(request.assignmentId);
+          if (!assignment) throw new PlumbError('NOT_FOUND', 'Hedge assignment not found.', 404);
+          const bounds: ExecutionBounds = {
+            maxBookAgeMs: request.maxBookAgeMs as number,
+            maxSlippageBps: request.maxSlippageBps,
+            maxFeeBps: request.maxFeeBps,
+            maxNotionalUsdt: request.maxNotionalUsdt,
+          };
+          const { read, quote } = await venue.repairQuote(assignment, bounds, env.BYBIT_TAKER_FEE_BPS || '5.5');
+          const createdAt = Date.now();
+          const preview = demoPreviews.save({
+            id: randomUUID(), assignmentId: assignment.id, pairId: assignment.pairId,
+            environment: assignment.environment, createdAt, expiresAt: createdAt + 20_000,
+            observation: read.observation,
+            risk: measureAssignedHedge(assignment, read.observation, [], createdAt),
+            instrument: read.instrument, bounds, quote,
+          });
+          return json(res, preview, 201);
+        }
         if (route === '/v2/hedges' && !paperVenue) {
           const request = await body(req, ['id', 'pairId', 'targetRatio', 'toleranceQty', 'driftThresholdQty', 'reservedSpotQty', 'ownsBothLegs']);
           if (request.ownsBothLegs !== true || typeof request.id !== 'string' || typeof request.pairId !== 'string' ||

@@ -112,6 +112,8 @@ All V2 routes inherit the existing loopback origin checks and Demo bearer-token 
 | `GET /api/demo/v2/portfolio` | Read signed wallet/position data and public instrument/price metadata | No |
 | `GET /api/demo/v2/events` | Read durable evidence-correlated risk events | No |
 | `GET /api/demo/v2/events.csv` | Export the same journal as CSV | No |
+| `POST /api/demo/v2/repair/preview` | Create an immutable, bounded, book-aware pair quote | No |
+| `GET /api/demo/v2/repair/preview/{id}` | Read the persisted preview | No |
 
 No V2 exchange-write route exists in this slice. `BYBIT_DEMO_WRITES_ENABLED` continues to govern only the separately proven v1 flow.
 
@@ -119,7 +121,7 @@ No V2 exchange-write route exists in this slice. `BYBIT_DEMO_WRITES_ENABLED` con
 
 `shared/liquidity.ts` walks a fresh, correctly sorted ask book for a reduce-short buy. It validates the current instrument step and minimums, rejects crossed or shallow books, and reports average/worst fill price, spread, depth slippage, estimated fee and expected remaining directional quantity. Explicit bounds cover book age, reference divergence, fee rate, visible-depth slippage and total notional. The quote refuses a quantity that could cross through zero.
 
-This is intentionally a pure preview primitive. It is not connected to a V2 submit route yet. A future pair-scoped ticket must freeze the book identity and bounds, re-read them at confirmation, and map them to venue-supported bounded semantics before this component can authorize execution.
+The companion sends explicit book-age, slippage, fee and notional limits to a read-only preview route. The server re-reads the signed account, instrument metadata and public Bybit linear book, then persists an immutable 20-second pair-scoped ticket containing the observation, risk, bounds and complete book walk. It is not connected to a V2 submit route yet. Confirmation must re-read the account and book, reproduce safe terms, and map the approved bounds to venue-supported bounded semantics before execution can be enabled.
 
 ## Delivery status
 

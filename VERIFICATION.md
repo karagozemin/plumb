@@ -7,7 +7,7 @@
 | Check | Result |
 |---|---|
 | Branch and version | `v2-development`, package `2.0.0-dev.0`; `v1.1.0` tag preserved. |
-| `npm test` | 55 passing behavioral tests after the registry, portfolio reader, live risk-event, Risk Radar and bounded-quote slices. |
+| `npm test` | 57 passing behavioral tests after the registry, portfolio reader, live risk-event, Risk Radar and immutable book-aware preview slices. |
 | `npm run typecheck` | Passed with strict TypeScript checks. |
 | `npm run build` | Passed. |
 | `npm run build:site` | Passed; hosted profile remains Paper-only. |
