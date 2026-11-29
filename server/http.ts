@@ -8,6 +8,7 @@ import { PAIR, PlumbError, unresolved } from '../shared/types.ts';
 import type { Execution, HedgeStatus } from '../shared/types.ts';
 import type { VenueAdapter } from '../shared/adapter.ts';
 import { BybitDemo, publicTicker } from './bybit.ts';
+import { watchDemoAccount } from './bybit-stream.ts';
 import { Storage } from './ledger.ts';
 
 interface ApiOptions {
@@ -56,6 +57,14 @@ function requiredId(value: unknown): string {
 export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
   const cap = positive(env.MAX_REPAIR_NOTIONAL_USDT || '5000');
   const tolerance = decimal(env.HEDGE_TOLERANCE_BTC || '0');
+  let demoGrant: { id: string; spot: string; short: string } | undefined;
+  if (env.PLUMB_DEMO_REPAIR_GRANT) {
+    const [id, spot, short, ...rest] = env.PLUMB_DEMO_REPAIR_GRANT.split(':');
+    if (!id || !/^[a-zA-Z0-9-]{1,64}$/.test(id) || !spot || !short || rest.length) {
+      throw new Error('PLUMB_DEMO_REPAIR_GRANT requires id:spot-btc:short-btc.');
+    }
+    demoGrant = { id, spot: decimal(spot), short: positive(short) };
+  }
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
   const origins = new Set([...hosts].map(host => 'http://' + host));
   if (env.ALLOWED_ORIGIN) {
@@ -90,9 +99,12 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
         demoStore.set('registered', false);
         demoConfig.set('binding', identity);
       }
-      demo = new RepairService(venue, demoStore, { tolerance, cap, writable: env.BYBIT_DEMO_WRITES_ENABLED === 'true' });
+      demo = new RepairService(venue, demoStore, { tolerance, cap, writable: env.BYBIT_DEMO_WRITES_ENABLED === 'true', demoGrant });
     }
   }
+  const stopDemoStream = demo && venue instanceof BybitDemo && key && secret && env.BYBIT_DEMO_WS === 'true'
+    ? watchDemoAccount(key, secret, () => demo?.venueChanged())
+    : undefined;
   const paperOptions = { tolerance: '0', cap: '5000', writable: true };
   const paper = new Map<string, PaperSession>();
   let lastIssuedAt = 0;
@@ -177,6 +189,7 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
       const route = match[2];
       if (req.method === 'GET') {
         if (route === '/status' || route === '/hedge') return json(res, await selected.status());
+        if (route === '/history') return json(res, selected.recentExecutions());
         if (route?.startsWith('/execution/')) {
           await selected.status();
           const record = selected.execution(requiredId(route.slice('/execution/'.length)));
@@ -224,5 +237,5 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
     }
   }
 
-  return { acceptedHost, handle, close() { clearInterval(timer); paperStorage.close(); demoStorage.close(); } };
+  return { acceptedHost, handle, close() { clearInterval(timer); stopDemoStream?.(); paperStorage.close(); demoStorage.close(); } };
 }

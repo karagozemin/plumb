@@ -107,6 +107,33 @@ test('T10 failed durable intent write prevents a submission', async () => {
   assert.equal(venue.submitted.length, 0);
 });
 
+test('A single Demo authorization requires exact hedge quantities and survives restart', async () => {
+  const venue = new FixtureVenue();
+  const store = memory();
+  const demoGrant = { id: 'limited-demo', spot: '0.006', short: '0.010' };
+  const config = { ...options, now: () => venue.at, demoGrant };
+  const service = new RepairService(venue, store, config);
+  venue.patch = { spotQty: '0.007', shortQty: '0.01' };
+  await service.register();
+  await assert.rejects(service.preview(PAIR), { code: 'DEMO_GRANT_MISMATCH' });
+  venue.patch = { spotQty: '0.006', shortQty: '0.01' };
+  const ticket = await service.preview(PAIR);
+  assert.equal(ticket.qty, '0.004');
+  venue.onEvidence = async () => evidence(venue, '0.004');
+  venue.onSubmit = async () => {
+    venue.patch = { spotQty: '0.006', shortQty: '0.006' };
+    return 'demo-order';
+  };
+  await service.confirm(ticket.id);
+  await settle(service, ticket.id, record => record.state === 'VERIFIED');
+  const restarted = new RepairService(venue, store, config);
+  assert.equal(restarted.peek().canWrite, false);
+  venue.patch = { spotQty: '0.006', shortQty: '0.01' };
+  await assert.rejects(restarted.preview(PAIR), { code: 'WRITES_DISABLED' });
+  assert.equal((await restarted.confirm(ticket.id)).state, 'VERIFIED');
+  assert.equal(venue.submitted.length, 1);
+});
+
 test('T11 an acknowledgement and even a balanced account cannot prove a fill', async () => {
   const { venue, service } = await setup();
   const ticket = await service.preview(PAIR);

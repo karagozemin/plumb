@@ -105,6 +105,7 @@ export class LensController {
   get activeTicket(): Ticket | null { return this.ticket; }
   get selectedConfirm(): boolean { return this.armed; }
   get pending(): boolean { return this.busy || unresolved(this.state.execution); }
+  history() { return this.api.history?.() ?? Promise.resolve([]); }
   get notice(): string { return Date.now() < this.feedbackUntil ? this.feedback : ''; }
   get seconds(): number {
     return this.ticket ? Math.max(0, Math.ceil((this.ticket.expiresAt - (Date.now() + this.clockSkew)) / 1_000)) : 0;

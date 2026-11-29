@@ -19,4 +19,8 @@ The API listens on loopback. It checks the host, rejects unexpected origins, req
 
 Paper sessions, paper orders and Demo account storage use independent namespaces. The offline Even Hub build contains the paper adapter and does not request network permissions. Screens and receipts include the environment. Use the published package or keyless local mode for judging.
 
+The Vercel build runs entirely in a browser session. It contains no account routes or Bybit credentials. Hedge Lab changes apply to isolated scenario inputs. A shared scenario link contains the selected paper quantities and price.
+
+The optional private Bybit Demo stream only schedules fresh reads. Signed REST data, current approval, and durable execution records remain necessary for trading and verification.
+
 The demo covers quantity alignment and an approximate directional sensitivity. Basis, funding, margin health and liquidation require different checks.

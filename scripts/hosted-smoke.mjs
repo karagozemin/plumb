@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
+import { openBrowser } from './browser.mjs';
+
+const app = process.env.PLUMB_URL ?? 'http://127.0.0.1:5181/';
+const output = process.argv[2];
+const browser = await openBrowser();
+const { send, evaluate, resize, problems } = browser;
+
+async function until(expression, label) {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    if (await evaluate(expression).catch(() => false)) return;
+    await wait(120);
+  }
+  assert.fail(label + ' timed out.');
+}
+
+const screen = code => until(`document.querySelector('#lens')?.dataset.screen === '${code}'`, code);
+const click = id => evaluate(`document.querySelector('#${id}').click()`);
+async function screenshot(name) {
+  if (!output) return;
+  await mkdir(output, { recursive: true });
+  const { data } = await send('Page.captureScreenshot', { format: 'png', fromSurface: true });
+  await writeFile(join(output, name + '.png'), Buffer.from(data, 'base64'));
+}
+
+try {
+  await resize(1440, 1050);
+  await send('Page.navigate', { url: app });
+  await screen('monitor');
+  assert.equal(await evaluate("document.querySelector('#demo-tab').offsetParent === null"), true);
+  assert.equal(await evaluate("document.querySelector('#lens-mode').textContent"), 'PAPER DEMO');
+  await screenshot('hosted-monitor');
+  await click('break');
+  await screen('alert');
+  assert.equal(await evaluate("document.getElementById('net-usdt').textContent"), '−4,000');
+  assert.equal(await evaluate("document.getElementById('match').textContent"), '60%');
+  await screenshot('hosted-alert');
+  await click('tap');
+  await screen('detail');
+  await evaluate(`document.querySelector('.lens-shell').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))`);
+  await screen('preview');
+  await click('tap');
+  await screen('confirm');
+  await click('tap');
+  await screen('detail');
+  assert.equal(await evaluate("document.querySelector('#receipt-body').hidden"), true);
+  await click('tap');
+  await screen('preview');
+  await click('tap');
+  await screen('confirm');
+  await click('swipe');
+  await screen('armed');
+  await screenshot('hosted-confirm');
+  await click('tap');
+  await screen('verified');
+  assert.equal(await evaluate("document.querySelector('#receipt-tag').textContent"), 'PAPER DEMO · VERIFIED');
+  assert.match(await evaluate("document.querySelector('#receipt-after').textContent"), /0\.060.*0\.060.*0\.00 USDT/);
+  assert.equal(await evaluate("document.querySelectorAll('.session-progress [aria-current=step]')[0].textContent"), 'Verified');
+  await evaluate("document.querySelector('#execution-history').open = true");
+  await until("document.querySelector('#history-list').textContent.includes('VERIFIED')", 'Execution history');
+  assert.equal(await evaluate("document.querySelectorAll('#recovery-timeline time').length"), 3);
+  await screenshot('hosted-restored');
+  await resize(390, 844);
+  await wait(150);
+  assert.equal(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), true);
+  await screenshot('hosted-mobile');
+  await click('reset');
+  await screen('monitor');
+  assert.equal(await evaluate("document.querySelector('#receipt-body').hidden"), true);
+  await evaluate(`document.querySelector('#lab details').open = true;
+    document.querySelector('#lab-form').requestSubmit();`);
+  await until("document.querySelectorAll('#lab-portfolio li').length === 1", 'Saved paper hedge');
+  await click('lab-preview');
+  assert.match(await evaluate("document.querySelector('#lab-preview-terms').textContent"), /0\.040 BTC/);
+  await click('lab-confirm');
+  assert.equal(await evaluate("document.querySelector('#lab-form [name=spot]').value"), '0.06');
+  assert.equal(await evaluate("document.querySelector('#lab-match').textContent"), '100.00%');
+  await evaluate(`const node = document.querySelector('.paper-queries'); node.open = true;
+    node.querySelector('input').value = 'Net exposure'; node.querySelector('form').requestSubmit();`);
+  await until("document.querySelector('.paper-queries output').textContent.includes('0.00 USDT')", 'Read-only hedge response');
+  assert.equal(await evaluate("performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname.startsWith('/api/'))"), false);
+  assert.deepEqual(problems, []);
+  const recap = await fetch(new URL('media/bybit-recap.mp4', app), { method: 'HEAD' });
+  assert.equal(recap.status, 200);
+  assert.match(recap.headers.get('content-type') || '', /video\/mp4/);
+  const api = await fetch(new URL('api/demo/status', app));
+  assert.equal(api.status, 404);
+  console.log('Hosted Paper Demo verified through reset, drift, cancel, confirmation, receipt and mobile layout.');
+} finally {
+  await browser.close();
+}

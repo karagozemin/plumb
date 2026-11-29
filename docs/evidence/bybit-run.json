@@ -1,0 +1,53 @@
+{
+  "environment": "BYBIT DEMO",
+  "simulator": "Even Hub 0.9.5",
+  "baseline": {
+    "spotBtc": "0.010",
+    "shortBtc": "0.010",
+    "matchPct": "100",
+    "frame": "g2-bybit-balanced.png"
+  },
+  "spotSale": {
+    "filledBtc": "0.004",
+    "fillPriceUsdt": "59908.1",
+    "filledAt": "2026-11-29T17:33:54.751Z"
+  },
+  "drift": {
+    "observedAt": "2026-11-29T17:40:03.887Z",
+    "spotBtc": "0.006",
+    "shortBtc": "0.01",
+    "netBtc": "-0.004",
+    "netUsdt": "-239.73664",
+    "matchPct": "60.000000"
+  },
+  "repair": {
+    "side": "Buy",
+    "reduceOnly": true,
+    "requestedBtc": "0.004",
+    "filledBtc": "0.004",
+    "fillCount": 1,
+    "fillPriceUsdt": "59904.7",
+    "submittedAt": "2026-11-29T17:40:07.157Z",
+    "filledAt": "2026-11-29T17:40:07.298Z",
+    "venueStatus": "Filled",
+    "plumbState": "VERIFIED"
+  },
+  "after": {
+    "observedAt": "2026-11-29T17:40:12.044Z",
+    "spotBtc": "0.006",
+    "shortBtc": "0.006",
+    "netBtc": "0",
+    "netUsdt": "0",
+    "matchPct": "100.000000"
+  },
+  "independentRead": {
+    "observedAt": "2026-11-29T17:41:33.627Z",
+    "spotBtc": "0.006",
+    "shortBtc": "0.006",
+    "netBtc": "0",
+    "netUsdt": "0",
+    "matchPct": "100.000000",
+    "openOrders": 0
+  },
+  "writesEnabledAfterRepair": false
+}

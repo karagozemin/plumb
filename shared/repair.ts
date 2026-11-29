@@ -10,12 +10,14 @@ const UNKNOWN_POLL_MS = 10_000;
 interface Journal {
   latest: string | null;
   records: Record<string, Execution>;
+  consumedDemoGrants?: string[];
 }
 
 export interface RepairOptions {
   tolerance: string;
   cap: string;
   writable: boolean;
+  demoGrant?: { id: string; spot: string; short: string };
   now?: () => number;
   uuid?: () => string;
 }
@@ -57,16 +59,44 @@ export class RepairService {
     return this.store.get<Journal>('journal') ?? { latest: null, records: {} };
   }
 
-  private save(record: Execution): void {
+  private save(record: Execution, consumeGrant = false): void {
     const journal = this.journal();
     journal.latest = record.id;
     journal.records[record.id] = record;
+    if (consumeGrant && this.options.demoGrant) {
+      (journal.consumedDemoGrants ??= []).push(this.options.demoGrant.id);
+    }
     this.store.set('journal', journal);
+  }
+
+  private get canWrite(): boolean {
+    const grant = this.options.demoGrant;
+    return this.options.writable &&
+      (!grant || !this.journal().consumedDemoGrants?.includes(grant.id));
+  }
+
+  private plan(snapshot: Snapshot) {
+    const grant = this.options.demoGrant;
+    const plan = planRepair(snapshot, this.options.tolerance, this.options.cap);
+    if (grant && (snapshot.mode !== 'demo' || !new D(snapshot.spotQty).eq(grant.spot) ||
+        !new D(snapshot.shortQty).eq(grant.short) || !new D(plan.qty).eq(new D(grant.short).minus(grant.spot)))) {
+      throw new PlumbError('DEMO_GRANT_MISMATCH', 'This Demo authorization covers a different hedge snapshot.', 403);
+    }
+    return plan;
   }
 
   execution(id: string): Execution | null {
     const journal = this.journal();
     return Object.hasOwn(journal.records, id) ? journal.records[id]! : null;
+  }
+
+  recentExecutions(): Execution[] {
+    return Object.values(this.journal().records).sort((a, b) => b.startedAt - a.startedAt).slice(0, 12);
+  }
+
+  venueChanged(): void {
+    this.lastRead = -Infinity;
+    this.nextCheck = 0;
   }
 
   private latest(): Execution | null {
@@ -161,18 +191,19 @@ export class RepairService {
     const risk = isUnsupported ? blankRisk('UNSUPPORTED') : fresh && this.registered && current
       ? measure(current, this.options.tolerance) : blankRisk();
     const execution = this.latest();
+    const canWrite = this.canWrite;
     let repairBlock: string | null = null;
     if (this.workerFailure) repairBlock = 'Execution storage needs attention. Restart and reconcile.';
     else if (unresolved(execution)) repairBlock = 'An unresolved order locks new repairs.';
     else if (!this.registered) repairBlock = 'Register both hedge legs to start monitoring.';
-    else if (!this.options.writable) repairBlock = 'Demo writes are disabled on this server.';
+    else if (!canWrite) repairBlock = 'Demo writes are disabled on this server.';
     else if (risk.state === 'SPOT_EXCESS') repairBlock = 'Spot excess is monitored only.';
     else if (fresh && current && risk.state === 'SHORT_EXCESS') {
-      try { planRepair(current, this.options.tolerance, this.options.cap); }
+      try { this.plan(current); }
       catch (error) { repairBlock = error instanceof PlumbError ? error.message : 'Repair is unavailable.'; }
     }
     return {
-      mode: this.venue.mode, configured: true, canWrite: this.options.writable, registered: this.registered,
+      mode: this.venue.mode, configured: true, canWrite, registered: this.registered,
       connection, risk, snapshot: isUnsupported || !this.registered ? null : current,
       snapshotAgeMs: current ? Math.max(0, now - current.observedAt) : null,
       reason: this.failure?.message ?? (connection === 'STALE' ? 'The most recent observation expired.' : null),
@@ -197,7 +228,7 @@ export class RepairService {
       if (pairId !== PAIR || !this.registered) throw new PlumbError('INVALID_PAIR', 'Register the supported BTC hedge first.');
       this.assertWritable();
       const before = await this.capture(true);
-      const plan = planRepair(before, this.options.tolerance, this.options.cap);
+      const plan = this.plan(before);
       const createdAt = this.now();
       this.active = {
         id: this.uuid(), mode: this.venue.mode, pairId: PAIR, symbol: SYMBOL, side: 'Buy', reduceOnly: true,
@@ -229,7 +260,7 @@ export class RepairService {
   }
 
   private assertWritable(): void {
-    if (!this.options.writable) throw new PlumbError('WRITES_DISABLED', 'Demo writes are disabled on this server.', 403);
+    if (!this.canWrite) throw new PlumbError('WRITES_DISABLED', 'Demo writes are disabled on this server.', 403);
     if (this.workerFailure || this.worker || unresolved(this.latest())) {
       throw new PlumbError('UNKNOWN_OUTCOME', 'An unresolved order locks new repairs.');
     }
@@ -252,7 +283,7 @@ export class RepairService {
       if (current.fingerprint !== ticket.before.fingerprint || current.priceSource !== ticket.before.priceSource ||
           !acceptableDrift(ticket.before.refPrice, current.refPrice) || !acceptableDrift(ticket.before.askPrice, current.askPrice) ||
           JSON.stringify(ticket.before.instrument) !== JSON.stringify(current.instrument) ||
-          planRepair(current, this.options.tolerance, this.options.cap).qty !== ticket.qty) {
+          this.plan(current).qty !== ticket.qty) {
         throw new PlumbError('CHANGED_SNAPSHOT', 'Account or market conditions changed. Open a new preview.');
       }
       const startedAt = this.now();
@@ -262,7 +293,7 @@ export class RepairService {
         orderId: null, state: 'SUBMITTING', exchangeStatus: null, fills: [], filledQty: '0',
         startedAt, updatedAt: startedAt, after: null, afterRisk: null, note: 'Approval recorded. Submitting once.',
       };
-      this.save(execution);
+      this.save(execution, true);
       this.run(async () => {
         let result = execution;
         try {

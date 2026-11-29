@@ -12,6 +12,7 @@ export interface AppClient {
   cancel(id: string): Promise<void>;
   scenario(action: 'break' | 'reset'): Promise<void>;
   register(): Promise<HedgeStatus>;
+  history?(): Promise<Execution[]>;
 }
 
 export const modeLabel = (mode: Mode) => mode === 'paper' ? 'PAPER DEMO' : 'BYBIT DEMO';
@@ -117,14 +118,15 @@ export class RemoteClient implements AppClient {
     await this.send('scenario', { action });
   }
   register() { return this.send<HedgeStatus>('pair', { pairId: PAIR, ownsBothLegs: true }); }
+  history() { return this.send<Execution[]>('history'); }
 }
 
-export function embeddedPaper(): AppClient {
+export function embeddedPaper(hosted = false): AppClient {
   const values = new Map<string, string>();
   const prefix = 'plumb-offline-v1:';
   let storage: Storage | null = null;
   try {
-    storage = window.localStorage;
+    storage = hosted ? window.sessionStorage : window.localStorage;
     storage.setItem(prefix + 'available', 'yes');
     storage.removeItem(prefix + 'available');
   } catch { storage = null; }
@@ -149,5 +151,6 @@ export function embeddedPaper(): AppClient {
     cancel: id => service.cancel(id),
     scenario: action => service.changePaper(() => venue.scenario(action)),
     register: () => service.status(),
+    history: async () => service.recentExecutions(),
   };
 }

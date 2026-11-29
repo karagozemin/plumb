@@ -59,6 +59,13 @@ function complete(result: ObjectValue): void {
   }
 }
 
+function isPositionPlaceholder(row: ObjectValue, symbol: string, earlier: ObjectValue[]): boolean {
+  // The symbol-scoped endpoint emitted this empty row on the live cursor's final page.
+  return row.symbol === symbol && row.positionIdx === 0 && row.size === '0' &&
+    row.side === '' && row.positionStatus === '' && row.updatedTime === '' && row.seq === -1 &&
+    earlier.some(position => position.symbol === symbol && position.positionIdx === 0);
+}
+
 function sameSymbol(row: ObjectValue): void {
   if (row.symbol !== SYMBOL) invalid();
 }
@@ -229,6 +236,29 @@ export class BybitDemo implements VenueAdapter {
     }
   }
 
+  private async paged(path: string, params: Params, category: string): Promise<Wire> {
+    let page = await this.request(path, params);
+    const at = page.at;
+    const list = rows(page.result, category);
+    const cursors = new Set<string>();
+    while (page.result.nextPageCursor !== undefined && text(page.result.nextPageCursor)) {
+      let cursor: string;
+      // Bybit returns an escaped query value. URLSearchParams will encode it again.
+      try { cursor = decodeURIComponent(text(page.result.nextPageCursor)); }
+      catch { return invalid(); }
+      if (cursors.has(cursor) || cursors.size >= 4) {
+        throw new PlumbError('INCOMPLETE_DATA', 'Bybit pagination did not return a complete observation.', 502);
+      }
+      cursors.add(cursor);
+      page = await this.request(path, { ...params, cursor });
+      if (page.at - at > 3_000) throw new PlumbError('STALE_DATA', 'Bybit pages arrived too far apart.');
+      const next = rows(page.result, category);
+      const positionSymbol = path === '/v5/position/list' ? params.symbol : undefined;
+      list.push(...(positionSymbol ? next.filter(row => !isPositionPlaceholder(row, positionSymbol, list)) : next));
+    }
+    return { at, result: { category, list, nextPageCursor: '' } };
+  }
+
   async read(): Promise<Snapshot> {
     const linear = { category: 'linear', symbol: SYMBOL };
     const scopes: Params[] = [
@@ -238,13 +268,13 @@ export class BybitDemo implements VenueAdapter {
     const responses = await Promise.allSettled([
       this.request('/v5/account/info', {}),
       this.request('/v5/account/wallet-balance', { accountType: 'UNIFIED' }),
-      this.request('/v5/position/list', linear),
+      this.paged('/v5/position/list', linear, 'linear'),
       this.request('/v5/market/tickers', linear, undefined, false),
       this.request('/v5/market/instruments-info', linear, undefined, false),
-      this.request('/v5/position/list', { category: 'linear', settleCoin: 'USDT', limit: '200' }),
-      this.request('/v5/position/list', { category: 'linear', settleCoin: 'USDC', limit: '200' }),
-      this.request('/v5/position/list', { category: 'inverse', settleCoin: 'BTC', limit: '200' }),
-      this.request('/v5/position/list', { category: 'option', baseCoin: 'BTC', limit: '200' }),
+      this.paged('/v5/position/list', { category: 'linear', settleCoin: 'USDT', limit: '200' }, 'linear'),
+      this.paged('/v5/position/list', { category: 'linear', settleCoin: 'USDC', limit: '200' }, 'linear'),
+      this.paged('/v5/position/list', { category: 'inverse', settleCoin: 'BTC', limit: '200' }, 'inverse'),
+      this.paged('/v5/position/list', { category: 'option', baseCoin: 'BTC', limit: '200' }, 'option'),
       ...scopes.map(scope => this.request('/v5/order/realtime', { ...scope, openOnly: '0', limit: '50' })),
     ]);
     const [account, balance, position, ticker, filters, usdt, usdc, inverse, options, ...orders] = responses.map(response => {
@@ -295,6 +325,29 @@ export class BybitDemo implements VenueAdapter {
     return id(result.orderId);
   }
 
+  async btcSpotSalesSince(startedAt: number): Promise<(Fill & { orderId: string })[]> {
+    const endTime = Date.now();
+    if (!Number.isSafeInteger(startedAt) || startedAt > endTime || endTime - startedAt > 86_400_000) {
+      throw new PlumbError('INVALID_REQUEST', 'Spot sale evidence requires a time within the past day.');
+    }
+    const { result } = await this.paged('/v5/execution/list', {
+      category: 'spot', symbol: SYMBOL, execType: 'Trade', limit: '100',
+      startTime: String(startedAt), endTime: String(endTime),
+    }, 'spot');
+    return rows(result, 'spot').filter(row => row.side === 'Sell').map(row => {
+      sameSymbol(row);
+      if (row.execType !== 'Trade') return invalid();
+      const at = time(row.execTime);
+      if (at < startedAt || at > endTime + 5_000) return invalid();
+      const fill: Fill & { orderId: string } = {
+        id: id(row.execId), orderId: id(row.orderId), qty: positive(row.execQty), price: positive(row.execPrice), at,
+      };
+      if (row.execFee !== undefined && row.execFee !== '') fill.fee = decimal(row.execFee, true);
+      if (row.feeCurrency !== undefined && row.feeCurrency !== '') fill.feeCurrency = id(row.feeCurrency);
+      return fill;
+    });
+  }
+
   async evidence(linkId: string, orderId: string | null, startedAt: number): Promise<OrderEvidence> {
     const params = { category: 'linear', symbol: SYMBOL, orderLinkId: linkId };
     const orders = await this.request('/v5/order/realtime', params);
@@ -309,11 +362,10 @@ export class BybitDemo implements VenueAdapter {
         order.orderType !== 'Market' || order.positionIdx !== 0 || order.reduceOnly !== true)) return invalid();
     const identity = order ? id(order.orderId) : orderId;
     if (orderId && identity !== orderId) return invalid();
-    const trades = await this.request('/v5/execution/list', {
+    const trades = await this.paged('/v5/execution/list', {
       ...params, ...(identity ? { orderId: identity } : {}), execType: 'Trade', limit: '100',
       startTime: String(Math.max(startedAt - 5_000, Date.now() - 6 * 86_400_000)),
-    });
-    complete(trades.result);
+    }, 'linear');
     let inferredId = identity;
     const fills = rows(trades.result, 'linear').map((row): Fill => {
       const actualId = id(row.orderId);

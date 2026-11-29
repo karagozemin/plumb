@@ -10,6 +10,12 @@
 - [x] Publish the public GitHub repository.
 - [x] Record the narrated simulator walkthrough and package the release assets.
 - [x] Verify authenticated Demo reads and order history lookups.
-- [ ] Verify a real Demo fill after separate explicit authorization.
+- [x] Verify a Bybit Demo fill after explicit approval and independently corroborate both hedge legs.
+- [x] Deploy the isolated Paper Demo and companion to Vercel.
+- [x] Add CI, authenticated Demo WebSocket notifications, and recent repair history.
+- [x] Add paper multi-asset and ratio modeling, shareable scenarios, and explicitly confirmed paper spot repairs.
+- [ ] Verify the on-device microphone path on a supported browser and real input hardware.
+- [ ] Integrate additional authenticated venues and shared team roles.
+- [ ] Record a new continuous Bybit Demo film after local credential rotation and a fresh repair authorization.
 - [ ] Verify packaged installation and physical G2 and R1.
 - [ ] Submit through the organizer account with team disclosures and the final video link.

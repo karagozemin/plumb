@@ -6,6 +6,7 @@ import { openBrowser } from './browser.mjs';
 
 const app = process.env.PLUMB_URL ?? 'http://127.0.0.1:5173/';
 const output = resolve(process.argv[2] ?? 'docs/evidence');
+const modes = await (await fetch(new URL('/api/modes', app))).json();
 const browser = await openBrowser();
 const { send, evaluate, resize, problems } = browser;
 try {
@@ -57,7 +58,12 @@ try {
   await picture('companion-receipt');
   await click('demo-tab');
   await until("!document.querySelector('#setup').hidden", 'Demo diagnostics');
-  await until("document.querySelector('#setup-status').textContent.includes('Configure a Demo Trading key')", 'Missing Demo credentials message');
+  if (modes.demoConfigured) {
+    await until("!document.querySelector('#unlock').hidden && document.querySelector('#lens-title').textContent === 'ACCOUNT LOCKED'",
+      'Configured Demo account requires its own unlock');
+  } else {
+    await until("document.querySelector('#setup-status').textContent.includes('Configure a Demo Trading key')", 'Missing Demo credentials message');
+  }
   await click('paper-tab');
   await screen('verified');
   await resize(390, 844);

@@ -77,9 +77,21 @@ test('Bybit fixture proves pinned Demo origin, exact signed parameters, order id
       case '/v5/account/wallet-balance':
         response = unified([coin]);
         break;
-      case '/v5/position/list':
-        response = derivative(url.searchParams.get('symbol') || url.searchParams.get('settleCoin') === 'USDT' ? [position] : [], category);
+      case '/v5/position/list': {
+        const symbol = url.searchParams.get('symbol');
+        const hedge = symbol || url.searchParams.get('settleCoin') === 'USDT';
+        const cursor = url.searchParams.get('cursor');
+        if (cursor) {
+          assert.equal(cursor, 'position:1');
+          assert.match(url.search, /cursor=position%3A1$/);
+          response = derivative(symbol ? [{
+            ...position, size: '0', side: '', positionStatus: '', updatedTime: '', seq: -1,
+          }] : [], category);
+        } else {
+          response = { ...derivative(hedge ? [position] : [], category), nextPageCursor: hedge ? 'position%3A1' : '' };
+        }
         break;
+      }
       case '/v5/market/tickers':
         response = derivative([{ symbol: 'BTCUSDT', indexPrice: '100000', ask1Price: '100000.10' }]);
         break;
@@ -93,13 +105,18 @@ test('Bybit fixture proves pinned Demo origin, exact signed parameters, order id
         assert.equal(url.searchParams.get('orderLinkId'), clientId);
         response = derivative([filled]);
         break;
-      case '/v5/execution/list':
+      case '/v5/execution/list': {
         assert.equal(url.searchParams.get('orderId'), 'fixture-order');
-        response = derivative([{
-          ...filled, execType: 'Trade', execId: 'fixture-fill', execQty: '0.04', execPrice: '100000',
+        const cursor = url.searchParams.get('cursor');
+        if (cursor) assert.equal(cursor, 'fills:2');
+        const fill = {
+          ...filled, execType: 'Trade', execId: cursor ? 'second-fill' : 'fixture-fill',
+          execQty: cursor ? '0.015' : '0.025', execPrice: '100000',
           execTime: String(Date.now()), execFee: '0.01', feeCurrency: 'USDT',
-        }]);
+        };
+        response = { ...derivative([fill]), nextPageCursor: cursor ? '' : 'fills%3A2' };
         break;
+      }
       case '/v5/order/create':
         assert.deepEqual(JSON.parse(String(init?.body)), {
           category: 'linear', symbol: 'BTCUSDT', side: 'Buy', orderType: 'Market', qty: '0.040',
@@ -120,7 +137,7 @@ test('Bybit fixture proves pinned Demo origin, exact signed parameters, order id
   assert.equal(orderId, 'fixture-order');
   const evidence = await venue.evidence(clientId, orderId, Date.now());
   assert.equal(evidence.state, 'FILLED');
-  assert.equal(evidence.fills[0]?.id, 'fixture-fill');
+  assert.deepEqual(evidence.fills.map(fill => [fill.id, fill.qty]), [['fixture-fill', '0.025'], ['second-fill', '0.015']]);
   assert.equal(seen.filter(path => path === '/v5/order/create').length, 1);
 });
 
@@ -143,4 +160,44 @@ test('Bybit transport rejects malformed envelopes, expired data, ambiguous outco
   await assert.rejects(limited.submit('0.040', link), { code: 'RATE_LIMIT' });
   await assert.rejects(limited.submit('0.040', link), { code: 'RATE_LIMIT' });
   assert.equal(requests, 1);
+});
+
+test('Demo spot incident evidence reads signed BTCUSDT sells and excludes buys', async () => {
+  const now = Date.now();
+  const base = {
+    symbol: 'BTCUSDT', execType: 'Trade', execQty: '0.004', execPrice: '60000',
+    execTime: String(now - 500), execFee: '0.24', feeCurrency: 'USDT',
+  };
+  const venue = new BybitDemo('fixture-key', 'fixture-secret', async (input, init) => {
+    const url = new URL(String(input));
+    assert.equal(url.origin, DEMO_HOST);
+    assert.equal(url.pathname, '/v5/execution/list');
+    assert.equal(url.searchParams.get('category'), 'spot');
+    assert.equal(url.searchParams.get('symbol'), 'BTCUSDT');
+    assert.equal(init?.method, 'GET');
+    assert.equal(new Headers(init?.headers).get('X-BAPI-API-KEY'), 'fixture-key');
+    const cursor = url.searchParams.get('cursor');
+    if (cursor) {
+      assert.equal(cursor, 'spot:cursor');
+      return Response.json({ retCode: 0, result: derivative([], 'spot') });
+    }
+    return Response.json({ retCode: 0, result: { ...derivative([
+      { ...base, side: 'Buy', orderId: 'buy-order', execId: 'buy-fill' },
+      { ...base, side: 'Sell', orderId: 'sell-order', execId: 'sell-fill' },
+    ], 'spot'), nextPageCursor: 'spot%3Acursor' } });
+  });
+  assert.deepEqual(await venue.btcSpotSalesSince(now - 1_000), [{
+    id: 'sell-fill', orderId: 'sell-order', qty: '0.004', price: '60000', at: now - 500,
+    fee: '0.24', feeCurrency: 'USDT',
+  }]);
+});
+
+test('Bybit fails closed when a pagination cursor repeats', async () => {
+  let requests = 0;
+  const venue = new BybitDemo('fixture-key', 'fixture-secret', async () => {
+    requests++;
+    return Response.json({ retCode: 0, result: { ...derivative([], 'spot'), nextPageCursor: 'stuck%3A1' } });
+  });
+  await assert.rejects(venue.btcSpotSalesSince(Date.now() - 1_000), { code: 'INCOMPLETE_DATA' });
+  assert.equal(requests, 2);
 });

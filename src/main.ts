@@ -3,12 +3,21 @@ import { embeddedPaper, RemoteClient } from './client.ts';
 import { mountCompanion } from './companion.ts';
 import { connectGlasses } from './glasses.ts';
 import { LensController } from './lens.ts';
+import { installHostedControls } from './hosted.ts';
+import { installLab } from './lab.ts';
+import { installPaperQueries } from './paper-queries.ts';
 
-const remote = import.meta.env.MODE === 'package' ? null : new RemoteClient();
-const api = remote ?? embeddedPaper();
+const hosted = import.meta.env.MODE === 'hosted';
+const remote = import.meta.env.MODE === 'package' || hosted ? null : new RemoteClient();
+const api = remote ?? embeddedPaper(hosted);
 const lens = new LensController(api, () => window.dispatchEvent(new Event('plumb:exit')));
 const app = document.querySelector<HTMLElement>('#app')!;
-const companion = mountCompanion(app, lens, remote);
+const companion = mountCompanion(app, lens, remote, hosted);
+if (hosted) {
+  installHostedControls(app, lens);
+  installLab(app);
+  installPaperQueries(app, lens);
+}
 lens.start();
 
 let dispose: (() => void) | null = null;

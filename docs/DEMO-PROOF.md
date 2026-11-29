@@ -33,6 +33,20 @@ With `npm run build` and `npm start` completed, run `node scripts/simulator-smok
 
 ## Scope of evidence
 
-Paper Demo uses simulated fills. Public Demo BTCUSDT metadata was retrieved successfully with a 0.001 BTC step, 0.001 BTC minimum size, a 150 BTC market maximum and a 5 USDT minimum notional during the observed request. A separate authenticated session verified Unified account, wallet, position and open-order reads. Order and execution lookup returned valid empty results for an unused client order ID. Authenticated submission and fill verification remain unverified.
+Paper Demo uses simulated fills. Public Demo BTCUSDT metadata was retrieved successfully with a 0.001 BTC step, 0.001 BTC minimum size, a 150 BTC market maximum and a 5 USDT minimum notional during the observed request.
 
 The official CLI generated the `.ehpk` artifact. The offline WebView bundle passed the simulator walkthrough via a static local server. Direct simulator loading of the packed file did not initialize the bridge in this environment. Even Hub installation, physical G2 and R1 input remain unverified.
+
+## Authenticated Bybit Demo
+
+| Step | Verified result |
+|---|---|
+| Baseline | 0.010 BTC spot and 0.010 BTC short, 100% matched. |
+| Controlled break | A separate 0.004 BTC spot sell filled at 59,908.1 USDT at 20:33:54 Türkiye time. The lens showed roughly −240 USDT net short and 60% quantity match. |
+| Approval | The user submitted a 0.004 BTC reduce-only buy from the official simulator companion. An earlier approval expired during preflight and produced no order. |
+| Venue fill | One authenticated Bybit Demo fill for 0.004 BTC at 59,904.7 USDT at 20:40:07 Türkiye time. |
+| Independent verification | 0.006 BTC spot and 0.006 BTC short. Zero net exposure and no open orders. The simulator showed **HEDGE RESTORED** and the submission grant was consumed. |
+
+[Baseline framebuffer](evidence/g2-bybit-balanced.png) · [Drift framebuffer](evidence/g2-bybit-hedge-broken.png) · [Restored framebuffer](evidence/g2-bybit-restored.png) · [Redacted exchange evidence](evidence/bybit-run.json) · [32-second recap](evidence/plumb-bybit-recap.mp4)
+
+The continuous recording failed during MP4 export. The recap combines the captured official simulator frames with the independently verified exchange evidence.

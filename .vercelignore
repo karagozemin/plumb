@@ -1,0 +1,12 @@
+.env
+.env.*
+.plumb
+.git
+node_modules
+dist
+dist-even
+dist-site
+docs/evidence/*
+!docs/evidence/plumb-bybit-recap.mp4
+PLUMB_Master_PRD.*
+PLUMB.ehpk

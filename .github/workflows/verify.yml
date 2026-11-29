@@ -1,0 +1,30 @@
+name: Verify PLUMB
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:site
+      - name: Check paper-only artifact
+        run: |
+          test -s dist-site/media/bybit-recap.mp4
+          test -s dist-site/index.html
+          if grep -R -a -l -E 'api-demo\.bybit\.com|BYBIT_DEMO_API_SECRET|/api/demo/' dist-site; then
+            exit 1
+          fi

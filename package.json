@@ -1,15 +1,18 @@
 {
   "name": "plumb",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24.10.0" },
+  "engines": {
+    "node": ">=24.10.0"
+  },
   "scripts": {
     "dev": "node --env-file-if-exists=.env server/main.ts --dev",
     "start": "node --env-file-if-exists=.env server/main.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "build": "npm run typecheck && vite build",
+    "build:site": "npm run typecheck && vite build --mode hosted --outDir dist-site && node scripts/site-assets.mjs",
     "simulate": "evenhub-simulator http://127.0.0.1:5173/",
     "pack": "npm run typecheck && vite build --mode package --outDir dist-even && evenhub pack app.json dist-even -o PLUMB.ehpk"
   },
