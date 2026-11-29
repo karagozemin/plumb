@@ -6,15 +6,17 @@
 
 | Check | Result |
 |---|---|
-| Branch and version | `v2-development`, package `2.0.0-dev.0`; `v1.1.0` tag preserved. |
-| `npm test` | 65 passing behavioral tests, including bidirectional V2 execution, action-specific grants and G2 default-Cancel confirmation. |
+| Branch and version | `v2-development`, package and Even Hub manifest `2.0.0`; `main` and `v1.1.0` preserved. |
+| `npm test` | 78 passing behavioral tests, including two-venue routing, bidirectional V2 execution, Paper restart evidence, action-specific grants, property invariants, fault injection and G2 default-Cancel confirmation. |
 | `npm run typecheck` | Passed with strict TypeScript checks. |
 | `npm run build` | Passed. |
 | `npm run build:site` | Passed; hosted profile remains Paper-only. |
-| Authenticated writes | None performed during V2 development. |
-| Browser and simulator | Not rerun for V2 because the V2 Risk Radar UI is not implemented yet; prior v1 evidence remains applicable only to v1. |
+| Authenticated writes | None performed during V2 development. The new adapters remain closed without per-venue switches and exact one-use grants. |
+| Real browser | Hosted Paper V2 ranked BTC/SOL/ETH, quoted and repaired `0.004 BTC`, verified the persisted fill, and refreshed BTC to 100% match with no broken resources. |
+| Official Even Hub Simulator | Official input events opened Risk Radar detail, created the bounded quote, showed default Cancel, armed confirmation, submitted once and displayed `VERIFIED 0.004 / 0.004 filled`. The simulator console contained normal bridge events and no application error. |
+| OKX Demo contract | Official REST host/simulation header, HMAC signing, contract conversion, account constraints, IOC order terms and reconciliation passed deterministic fixtures. No authenticated OKX account claim is made. |
 
-The new tests cover BTC/ETH/SOL definitions and normalization, shared-resource rejection, persisted assignments, signed multi-pair Bybit response normalization, per-pair freshness, portfolio ranking, G2 Risk Radar navigation, configurable shock math, multi-fill execution correlation, unknown causes, partial execution, stale data, duplicate-safe journaling, JSON/CSV export, order-book walking and execution-bound rejection.
+The V2 tests cover BTC/ETH/SOL definitions, shared-resource rejection, persisted assignments, Bybit and OKX normalization/signing, contract conversion, multi-venue routing, per-pair freshness, portfolio ranking, Risk Radar navigation, configurable shock math, multi-fill correlation, partial/unknown outcomes, duplicate-safe journaling, JSON/CSV export, bounded order-book walking, inventory reserves, price-tick direction, concurrency, restart recovery and stale-state rejection. Generated cases exercise 500 bounded quotes and 1,000 financial-identity scenarios.
 
 ## Environment
 

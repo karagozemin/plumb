@@ -126,6 +126,13 @@ export class LensController {
   get portfolio(): PortfolioPayload | null { return this.portfolioState; }
   get portfolioIssue(): string { return this.portfolioError; }
   get latestV2Execution(): V2ExecutionRecord | null { return this.v2Execution; }
+  async prepareV2(input: { assignmentId: string; action: 'REDUCE_SHORT' | 'REDUCE_SPOT'; maxBookAgeMs: number;
+    maxSlippageBps: string; maxFeeBps: string; maxNotionalUsdt: string }): Promise<V2RepairPreview> {
+    if (!this.api.previewV2) throw new PlumbError('UNAVAILABLE', 'V2 repair previews are unavailable.');
+    const preview = await this.api.previewV2(input);
+    this.reviewV2(preview);
+    return preview;
+  }
   reviewV2(preview: V2RepairPreview): void {
     this.v2Preview = preview;
     this.v2Armed = false;
@@ -158,7 +165,7 @@ export class LensController {
     const generation = this.generation;
     this.request = this.api.status().then(async status => {
       if (generation === this.generation && status.mode === this.api.mode) this.apply(status);
-      if (generation === this.generation && status.mode === 'demo' && this.api.portfolio &&
+      if (generation === this.generation && (status.mode === 'demo' || this.api.portfolioMode === true) && this.api.portfolio &&
           Date.now() - this.portfolioReadAt >= 3_000 && status.configured && status.connection !== 'AUTH_ERROR') {
         try {
           this.portfolioState = await this.api.portfolio();
@@ -301,7 +308,7 @@ export class LensController {
       if (gesture === 'tap') { this.v2Preview = null; this.page = 'home'; this.emit(); }
       return;
     }
-    const radarItems = status.mode === 'demo' ? this.portfolioState?.items ?? [] : [];
+    const radarItems = status.mode === 'demo' || this.api.portfolioMode === true ? this.portfolioState?.items ?? [] : [];
     if (this.page === 'home' && radarItems.length && (gesture === 'up' || gesture === 'down')) {
       const direction = gesture === 'down' ? 1 : -1;
       this.selectedHedge = (this.selectedHedge + direction + radarItems.length) % radarItems.length;
@@ -313,7 +320,20 @@ export class LensController {
       this.emit();
       return;
     }
-    if (this.page === 'radar-detail') return;
+    if (this.page === 'radar-detail') {
+      const radar = radarItems[this.selectedHedge];
+      if (gesture === 'tap' && radar?.drifted && this.api.previewV2 &&
+          (radar.state === 'SHORT_EXCESS' || radar.state === 'SPOT_EXCESS')) {
+        await this.action('PREPARING BOUNDED QUOTE', async () => {
+          this.v2Preview = await this.api.previewV2!({ assignmentId: radar.assignmentId,
+            action: radar.state === 'SHORT_EXCESS' ? 'REDUCE_SHORT' : 'REDUCE_SPOT',
+            maxBookAgeMs: 2_000, maxSlippageBps: '10', maxFeeBps: '10', maxNotionalUsdt: '5000' });
+          this.v2Armed = false;
+          this.page = 'v2-preview';
+        });
+      }
+      return;
+    }
     if (this.page === 'confirm') {
       if (gesture === 'up' || gesture === 'down') {
         this.armed = !this.armed;
@@ -417,7 +437,8 @@ export class LensController {
         'Tap approval  /  Double-tap back');
     }
     if (this.v2Preview && this.page === 'v2-confirm') {
-      return make(this.v2Armed ? 'v2-armed' : 'v2-confirm', this.v2Armed ? '> CONFIRM DEMO REPAIR' : '> CANCEL',
+      const environment = this.v2Preview.environment === 'PAPER' ? 'PAPER' : 'DEMO';
+      return make(this.v2Armed ? 'v2-armed' : 'v2-confirm', this.v2Armed ? `> CONFIRM ${environment} REPAIR` : '> CANCEL',
         `${this.v2Preview.quote.side} ${btc(this.v2Preview.quote.qty)} ${this.v2Preview.risk.asset}`,
         'One-use approval · expires soon', this.v2Armed ? 'Tap submit  /  Swipe cancel' : 'Swipe confirm  /  Tap cancel');
     }
@@ -426,7 +447,7 @@ export class LensController {
         `${btc(this.v2Execution.filledQty)} / ${btc(this.v2Execution.preview.quote.qty)} filled`,
         this.v2Execution.note, 'Tap return  /  See companion');
     }
-    const radarItems = s.mode === 'demo' ? this.portfolioState?.items ?? [] : [];
+    const radarItems = s.mode === 'demo' || this.api.portfolioMode === true ? this.portfolioState?.items ?? [] : [];
     const radar = radarItems[this.selectedHedge];
     if (radar && this.page === 'radar-detail') {
       const title = radar.connection !== 'FRESH' ? radar.asset + ' DATA UNAVAILABLE' :
@@ -436,7 +457,8 @@ export class LensController {
       const shock = radar.stress[0];
       return make('radar-detail', title, primary,
         shock ? `${shock.shockPct}% directional estimate  ${compact(shock.estimatedDirectionalPnlUsdt)} USDT` :
-          short(radar.reason ?? 'No stress estimate'), 'Double-tap back  /  See companion');
+          short(radar.reason ?? 'No stress estimate'),
+        radar.drifted && this.api.previewV2 ? 'Tap bounded quote  /  Double-tap back' : 'Double-tap back  /  See companion');
     }
     if (radar && this.page === 'home') {
       const total = this.portfolioState?.items.length ?? 0;

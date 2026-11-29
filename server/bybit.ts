@@ -127,15 +127,17 @@ export function instrument(result: ObjectValue, pair: HedgeDefinition = definiti
   const row = list[0]!;
   sameSymbol(row, pair.shortSymbol);
   const lot = object(row.lotSizeFilter);
+  const price = object(row.priceFilter);
   if (row.contractType !== 'LinearPerpetual' || row.baseCoin !== pair.asset ||
       row.quoteCoin !== pair.quote || row.settleCoin !== pair.quote || row.status !== 'Trading') {
     unsupported(`${pair.shortSymbol} is outside the supported trading instrument configuration.`);
   }
   const step = positive(lot.qtyStep);
   const minQty = positive(lot.minOrderQty);
-  const maxMarketQty = positive(lot.maxMktOrderQty);
+  const maxMarketQty = positive(lot.maxOrderQty);
   if (new D(minQty).gt(maxMarketQty) || new D(step).gt(maxMarketQty)) return invalid();
-  return { step, minQty, maxMarketQty, minNotional: positive(lot.minNotionalValue), trading: true };
+  return { step, priceStep: positive(price.tickSize), minQty, maxMarketQty,
+    minNotional: positive(lot.minNotionalValue), trading: true };
 }
 
 export function spotInstrument(result: ObjectValue, pair: HedgeDefinition): Instrument {
@@ -144,14 +146,15 @@ export function spotInstrument(result: ObjectValue, pair: HedgeDefinition): Inst
   const row = list[0]!;
   sameSymbol(row, pair.spotSymbol);
   const lot = object(row.lotSizeFilter);
+  const price = object(row.priceFilter);
   if (row.baseCoin !== pair.asset || row.quoteCoin !== pair.quote || row.status !== 'Trading') {
     unsupported(`${pair.spotSymbol} spot is outside the supported inventory configuration.`);
   }
   const step = positive(lot.basePrecision);
-  const maxMarketQty = positive(lot.maxMarketOrderQty);
+  const maxMarketQty = positive(lot.maxOrderQty);
   const minNotional = positive(lot.minOrderAmt);
   if (new D(step).gt(maxMarketQty)) return invalid();
-  return { step, minQty: step, maxMarketQty, minNotional, trading: true };
+  return { step, priceStep: positive(price.tickSize), minQty: step, maxMarketQty, minNotional, trading: true };
 }
 
 function accountMode(result: ObjectValue): string {
@@ -491,7 +494,7 @@ export class BybitDemo implements VenueAdapter {
   }
 
   async submitAssignedReduceShort(assignment: HedgeAssignment, qty: string, linkId: string,
-    maxSlippageBps: string): Promise<string> {
+    maxSlippageBps: string, priceBound: string): Promise<string> {
     const pair = definition(assignment.pairId);
     if (assignment.environment !== 'AUTHENTICATED_DEMO' || assignment.venue !== 'bybit-demo' ||
         assignment.accountId !== this.identity) {
@@ -504,9 +507,8 @@ export class BybitDemo implements VenueAdapter {
       throw new PlumbError('INVALID_BOUND', 'Bybit market slippage must be above zero and at most 10%.');
     }
     const { result } = await this.request('/v5/order/create', {}, {
-      category: 'linear', symbol: pair.shortSymbol, side: 'Buy', orderType: 'Market', qty,
-      positionIdx: 0, reduceOnly: true, orderLinkId: linkId,
-      slippageToleranceType: 'Percent', slippageTolerance: tolerance.toFixed(2),
+      category: 'linear', symbol: pair.shortSymbol, side: 'Buy', orderType: 'Limit', qty,
+      price: positive(priceBound), timeInForce: 'IOC', positionIdx: 0, reduceOnly: true, orderLinkId: linkId,
     });
     if (result.orderLinkId !== linkId) return invalid();
     return id(result.orderId);
@@ -546,7 +548,7 @@ export class BybitDemo implements VenueAdapter {
   }
 
   async submitAssignedSpotReduction(assignment: HedgeAssignment, qty: string, linkId: string,
-    maxSlippageBps: string): Promise<string> {
+    maxSlippageBps: string, priceFloor: string): Promise<string> {
     const pair = definition(assignment.pairId);
     if (assignment.environment !== 'AUTHENTICATED_DEMO' || assignment.venue !== 'bybit-demo' ||
         assignment.accountId !== this.identity || !/^plumb2-[a-f0-9]{29}$/.test(linkId)) {
@@ -555,9 +557,9 @@ export class BybitDemo implements VenueAdapter {
     const tolerance = new D(decimal(maxSlippageBps)).div(100);
     if (tolerance.lte(0) || tolerance.gt(10)) throw new PlumbError('INVALID_BOUND', 'Spot slippage bound is invalid.');
     const { result } = await this.request('/v5/order/create', {}, {
-      category: 'spot', symbol: pair.spotSymbol, side: 'Sell', orderType: 'Market', qty: positive(qty),
-      marketUnit: 'baseCoin', isLeverage: 0, orderFilter: 'Order', orderLinkId: linkId,
-      slippageToleranceType: 'Percent', slippageTolerance: tolerance.toFixed(2),
+      category: 'spot', symbol: pair.spotSymbol, side: 'Sell', orderType: 'Limit', qty: positive(qty),
+      price: positive(priceFloor), timeInForce: 'IOC', marketUnit: 'baseCoin', isLeverage: 0,
+      orderFilter: 'Order', orderLinkId: linkId,
     });
     if (result.orderLinkId !== linkId) return invalid();
     return id(result.orderId);
@@ -577,7 +579,7 @@ export class BybitDemo implements VenueAdapter {
     if (list.length > 1) return invalid();
     const order = list[0];
     if (order && (order.symbol !== pair.shortSymbol || order.orderLinkId !== linkId || order.side !== 'Buy' ||
-        order.orderType !== 'Market' || order.positionIdx !== 0 || order.reduceOnly !== true)) return invalid();
+        order.orderType !== 'Limit' || order.timeInForce !== 'IOC' || order.positionIdx !== 0 || order.reduceOnly !== true)) return invalid();
     const identity = order ? id(order.orderId) : orderId;
     if (orderId && identity !== orderId) return invalid();
     const trades = await this.paged('/v5/execution/list', {
@@ -588,7 +590,7 @@ export class BybitDemo implements VenueAdapter {
     const fills = rows(trades.result, 'linear').map((row): Fill => {
       const actualId = id(row.orderId);
       if (row.symbol !== pair.shortSymbol || row.orderLinkId !== linkId || row.side !== 'Buy' ||
-          row.orderType !== 'Market' || row.execType !== 'Trade' || (inferredId && actualId !== inferredId)) return invalid();
+          row.orderType !== 'Limit' || row.execType !== 'Trade' || (inferredId && actualId !== inferredId)) return invalid();
       inferredId = actualId;
       return { id: id(row.execId), qty: positive(row.execQty), price: positive(row.execPrice), at: time(row.execTime) };
     });
@@ -613,7 +615,7 @@ export class BybitDemo implements VenueAdapter {
     if (list.length > 1) return invalid();
     const order = list[0];
     if (order && (order.symbol !== pair.spotSymbol || order.orderLinkId !== linkId || order.side !== 'Sell' ||
-        order.orderType !== 'Market')) return invalid();
+        order.orderType !== 'Limit' || order.timeInForce !== 'IOC')) return invalid();
     const identity = order ? id(order.orderId) : orderId;
     if (orderId && identity !== orderId) return invalid();
     const trades = await this.paged('/v5/execution/list', {

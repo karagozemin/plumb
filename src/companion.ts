@@ -40,7 +40,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
         ${hosted ? '<nav class="site-nav" aria-label="Main navigation"><a href="#overview" data-view="overview">Overview</a><a href="#paper-console" data-view="simulator">Simulator</a><a href="#lab" data-view="lab">Hedge Lab</a><a href="#proof" data-view="evidence">Evidence</a></nav>' : ''}
         <nav class="mode-control" aria-label="Trading environment"${hosted ? ' hidden' : ''}>
           <button id="paper-tab" type="button">Paper demo</button>
-          <button id="demo-tab" type="button">Bybit Demo</button>
+          <button id="demo-tab" type="button">Demo portfolio</button>
         </nav>
         ${hosted ? '<a class="source-link" href="https://github.com/karagozemin/plumb">Source code</a>' : ''}
       </div>
@@ -177,11 +177,11 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
           </details>
         </section>
         <section id="setup" class="control-panel" aria-labelledby="setup-heading" hidden>
-          <div class="section-head"><h2 id="setup-heading">Account setup</h2><span class="eyebrow">BYBIT DEMO</span></div>
+          <div class="section-head"><h2 id="setup-heading">Account setup</h2><span class="eyebrow">BYBIT + OKX DEMO</span></div>
           <p id="setup-status">Checking local configuration.</p>
           <details id="setup-help">
             <summary>Local connection instructions</summary>
-            <p>Copy <code>.env.example</code> to <code>.env</code>. Add a key and secret created in Bybit Demo Trading and a separate local unlock code. Restart the server.</p>
+            <p>Copy <code>.env.example</code> to <code>.env</code>. Add Bybit Demo and/or OKX Demo credentials plus a separate local unlock code. Keep both write switches disabled until one exact repair is authorized.</p>
           </details>
           <form id="unlock">
             <label for="unlock-code">Local unlock code</label>
@@ -200,6 +200,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
             <p>Assign only hedge legs owned by this Demo account. Registration is local and read-only.</p>
             <ul class="registry-list" id="registry-list"></ul>
             <div class="registry-form">
+              <label>Venue<select id="registry-venue"></select></label>
               <label>Asset<select id="registry-asset"><option value="BTC">BTC</option><option value="ETH">ETH</option><option value="SOL">SOL</option></select></label>
               <label>Target ratio<input id="registry-ratio" value="1" inputmode="decimal"></label>
               <label>Drift threshold<input id="registry-threshold" value="0.001" inputmode="decimal"></label>
@@ -224,6 +225,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
   let connected = false;
   let demoConfigured = false;
   let demoReason: string | null = null;
+  let demoVenues: string[] = [];
   let receiptKey = '';
   let historyRequest = 0;
   let radarKey = '';
@@ -283,7 +285,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
       const pair = document.createElement('strong');
       pair.textContent = assignment.pairId.split('-')[0]!.toUpperCase() + ' hedge';
       const detail = document.createElement('span');
-      detail.textContent = `${assignment.targetRatio}:1 target · drift ${assignment.driftThresholdQty} · reserved ${assignment.reservedSpotQty}`;
+      detail.textContent = `${assignment.venue} · ${assignment.targetRatio}:1 target · drift ${assignment.driftThresholdQty} · reserved ${assignment.reservedSpotQty}`;
       item.append(pair, detail);
       return item;
     });
@@ -332,12 +334,22 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
 
   function renderRadar(paper: boolean) {
     const portfolio = lens.portfolio;
-    hide('risk-radar', paper);
-    if (paper) return;
+    hide('risk-radar', paper && !hosted);
+    if (paper && !hosted) return;
     const key = JSON.stringify(portfolio?.items.map(item => [item.assignmentId, item.observedAt, item.state, item.netUsdt]) ?? []);
     if (key !== radarKey) {
       radarKey = key;
       el('radar-strip').replaceChildren(...(portfolio?.items.map(radarCard) ?? []));
+      if (hosted) {
+        const options = (portfolio?.items ?? []).map(item => {
+          const option = document.createElement('option');
+          option.value = item.assignmentId;
+          option.textContent = `${item.asset} · Paper · ${item.state.replaceAll('_', ' ')}`;
+          return option;
+        });
+        el<HTMLSelectElement>('quote-assignment').replaceChildren(...options);
+        disable('quote-create', !options.length);
+      }
     }
     text('radar-summary', portfolio ? `${portfolio.drifted} DRIFT · ${portfolio.unavailable} UNAVAILABLE` : 'AWAITING DATA');
     text('radar-note', lens.portfolioIssue || (portfolio?.items.length ?
@@ -505,11 +517,41 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
   el('register').addEventListener('click', () => { void lens.register(); });
   const history = el<HTMLDetailsElement>('execution-history');
   history.addEventListener('toggle', () => { if (history.open) void renderHistory(); });
+  async function prepareV2Quote() {
+    disable('quote-create', true);
+    activeV2Preview = null;
+    renderV2Preview();
+    text('quote-message', 'Reading account, instrument and fresh order-book depth…');
+    try {
+      activeV2Preview = await lens.prepareV2({
+        assignmentId: el<HTMLSelectElement>('quote-assignment').value,
+        action: el<HTMLSelectElement>('quote-action').value as 'REDUCE_SHORT' | 'REDUCE_SPOT',
+        maxBookAgeMs: Number(el<HTMLInputElement>('quote-age').value),
+        maxSlippageBps: el<HTMLInputElement>('quote-slippage').value,
+        maxFeeBps: el<HTMLInputElement>('quote-fee').value,
+        maxNotionalUsdt: el<HTMLInputElement>('quote-notional').value,
+      });
+      text('quote-message', `Immutable ${hosted ? 'Paper' : 'Demo'} quote prepared. No order was submitted.`);
+      renderV2Preview();
+    } catch (error) {
+      text('quote-message', error instanceof Error ? error.message : 'Repair quote unavailable.');
+    } finally {
+      disable('quote-create', hosted ? !(lens.portfolio?.items.length) : !assignments.length);
+    }
+  }
+  if (hosted) el('quote-create').addEventListener('click', () => { void prepareV2Quote(); });
 
   if (remote) {
     void remote.modes().then(info => {
       demoConfigured = info.demoConfigured;
       demoReason = info.demoReason;
+      demoVenues = info.demoVenues;
+      el<HTMLSelectElement>('registry-venue').replaceChildren(...demoVenues.map(venue => {
+        const option = document.createElement('option');
+        option.value = venue;
+        option.textContent = venue === 'bybit-demo' ? 'Bybit Demo' : venue === 'okx-demo' ? 'OKX Demo' : venue;
+        return option;
+      }));
       render();
     }).catch(() => undefined);
     function switchMode(mode: 'paper' | 'demo') {
@@ -581,30 +623,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
         text('events-message', error instanceof Error ? error.message : 'Event export unavailable.');
       }
     });
-    el('quote-create').addEventListener('click', async () => {
-      if (!remote.previewV2) return;
-      disable('quote-create', true);
-      activeV2Preview = null;
-      renderV2Preview();
-      text('quote-message', 'Reading account, instrument and fresh order-book depth…');
-      try {
-        activeV2Preview = await remote.previewV2({
-          assignmentId: el<HTMLSelectElement>('quote-assignment').value,
-          action: el<HTMLSelectElement>('quote-action').value as 'REDUCE_SHORT' | 'REDUCE_SPOT',
-          maxBookAgeMs: Number(el<HTMLInputElement>('quote-age').value),
-          maxSlippageBps: el<HTMLInputElement>('quote-slippage').value,
-          maxFeeBps: el<HTMLInputElement>('quote-fee').value,
-          maxNotionalUsdt: el<HTMLInputElement>('quote-notional').value,
-        });
-        text('quote-message', 'Immutable quote prepared. No exchange order was submitted.');
-        renderV2Preview();
-        lens.reviewV2(activeV2Preview);
-      } catch (error) {
-        text('quote-message', error instanceof Error ? error.message : 'Repair quote unavailable.');
-      } finally {
-        disable('quote-create', !assignments.length);
-      }
-    });
+    el('quote-create').addEventListener('click', () => { void prepareV2Quote(); });
     el('registry-add').addEventListener('click', async () => {
       if (!remote.registerHedge || registryBusy || !el<HTMLInputElement>('registry-owns').checked) return;
       const asset = el<HTMLSelectElement>('registry-asset').value;
@@ -615,7 +634,8 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
       text('registry-message', 'Validating assignment ownership…');
       try {
         await remote.registerHedge({
-          id: asset.toLowerCase() + '-primary', pairId, targetRatio: el<HTMLInputElement>('registry-ratio').value,
+          id: `${el<HTMLSelectElement>('registry-venue').value}-${asset.toLowerCase()}-primary`, pairId,
+          venue: el<HTMLSelectElement>('registry-venue').value, targetRatio: el<HTMLInputElement>('registry-ratio').value,
           toleranceQty: '0', driftThresholdQty: el<HTMLInputElement>('registry-threshold').value,
           reservedSpotQty: el<HTMLInputElement>('registry-reserve').value, ownsBothLegs: true,
         });

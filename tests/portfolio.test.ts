@@ -6,6 +6,7 @@ import { measureAssignedHedge, portfolioOverview } from '../shared/portfolio.ts'
 import type { HedgeObservation } from '../shared/portfolio.ts';
 import { clock } from './fixtures.ts';
 import { memory } from './fixtures.ts';
+import { D } from '../shared/hedge.ts';
 
 function assignment(id: string, pairId: HedgePairId, environment: HedgeEnvironment = 'AUTHENTICATED_DEMO'): HedgeAssignment {
   return {
@@ -94,4 +95,25 @@ test('v2 empty portfolio has stable zero totals', () => {
   assert.deepEqual(portfolioOverview([], ['-5', '5'], clock.epoch), {
     generatedAt: clock.epoch, items: [], drifted: 0, unavailable: 0, totalAbsoluteNetUsdt: '0',
   });
+});
+
+test('generated hedge measurements preserve signed exposure and target-mismatch identities', () => {
+  let seed = 0xc0ffee;
+  const next = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 0x1_0000_0000);
+  for (let index = 0; index < 1_000; index++) {
+    const ratio = new D(0.1 + next() * 4).toDecimalPlaces(4);
+    const spot = new D(next() * 100).toDecimalPlaces(6);
+    const short = new D(next() * 100).toDecimalPlaces(6);
+    const price = new D(1 + next() * 100_000).toDecimalPlaces(2);
+    const hedge = { ...assignment(`generated-${index}`, 'btc-spot-btcusdt-short'),
+      targetRatio: ratio.toFixed(), driftThresholdQty: '0', toleranceQty: '0' };
+    const risk = measureAssignedHedge(hedge, observation(hedge, {
+      spotQty: spot.toFixed(), shortQty: short.toFixed(), refPrice: price.toFixed(),
+    }), [], clock.epoch);
+    assert.equal(new D(risk.netQuantity!).eq(spot.minus(short)), true);
+    assert.equal(new D(risk.netUsdt!).eq(spot.minus(short).times(price)), true);
+    assert.equal(new D(risk.targetMismatchQty!).eq(short.minus(spot.times(ratio))), true);
+    if (risk.state === 'SHORT_EXCESS') assert.equal(short.gt(spot.times(ratio)), true);
+    if (risk.state === 'SPOT_EXCESS') assert.equal(short.lt(spot.times(ratio)), true);
+  }
 });

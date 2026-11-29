@@ -9,6 +9,7 @@ import type { AuthenticatedHedgeRead } from '../shared/portfolio.ts';
 import type { HedgeAssignment } from '../shared/registry.ts';
 import type { OrderEvidence } from '../shared/types.ts';
 import type { ReduceShortQuote, ReduceSpotQuote } from '../shared/liquidity.ts';
+import type { KeyValueStore } from '../shared/adapter.ts';
 
 const now = 4_000_000;
 const preview: V2RepairPreview = {
@@ -47,6 +48,8 @@ test('v2 preview store persists immutable pair-scoped tickets and expires active
   assert.equal(previews.active('btc-primary', now + 19_999)?.id, preview.id);
   assert.equal(previews.active('btc-primary', now + 20_000), null);
   assert.throws(() => previews.get('bad'), { code: 'INVALID_PREVIEW' });
+  assert.throws(() => previews.save({ ...structuredClone(preview), id: '33333333-3333-4333-8333-333333333333',
+    action: 'REDUCE_SPOT' }), { code: 'CORRUPT_PREVIEW' });
 });
 
 const assignment: HedgeAssignment = {
@@ -131,6 +134,107 @@ test('v2 terminal partial fill preserves verified residual without automatic fol
   assert.equal(result.state, 'RESIDUAL_EXPOSURE');
   assert.equal(result.afterRisk?.targetMismatchQty, '0.002');
   assert.equal(venue.submits, 1);
+});
+
+test('v2 changed preflight and mismatched grant fail before durable intent or submission', async () => {
+  class ChangedVenue extends ExecutionVenue {
+    changed = true;
+    override async repairQuote() {
+      const result = await super.repairQuote();
+      if (this.changed) result.read.observation.shortQty = '0.011';
+      return result;
+    }
+  }
+  const changedVenue = new ChangedVenue();
+  const setup = executionSetup(changedVenue);
+  await assert.rejects(setup.service.confirm(preview.id, assignment), { code: 'CHANGED_SNAPSHOT' });
+  assert.equal(changedVenue.submits, 0);
+  assert.equal(setup.service.get(preview.id), null);
+  changedVenue.changed = false;
+  assert.equal((await setup.service.confirm(preview.id, assignment)).state, 'VERIFIED');
+  assert.equal(changedVenue.submits, 1);
+
+  const denied = executionSetup();
+  const wrongGrant = new V2ExecutionService(denied.venue, denied.store, denied.previews, {
+    ...denied.options, grant: { ...denied.options.grant, action: 'REDUCE_SPOT' },
+  });
+  await assert.rejects(wrongGrant.confirm(preview.id, assignment), { code: 'DEMO_GRANT_MISMATCH' });
+  assert.equal(denied.venue.submits, 0);
+});
+
+test('v2 failed intent persistence prevents a write and does not consume recoverability', async () => {
+  const venue = new ExecutionVenue();
+  const base = memory();
+  const previews = new V2PreviewStore(base);
+  previews.save(preview);
+  const failing: KeyValueStore = {
+    get: key => base.get(key),
+    set: (key, value) => {
+      if (key === 'v2-execution-journal') throw new Error('disk unavailable');
+      base.set(key, value);
+    },
+  };
+  const service = new V2ExecutionService(venue, failing, previews, {
+    writable: true, feeBps: '5.5', now: () => now + 100,
+    grant: { id: 'durability-grant', assignmentId: assignment.id, qty: '0.004', action: 'REDUCE_SHORT' },
+  });
+  await assert.rejects(service.confirm(preview.id, assignment), /disk unavailable/);
+  assert.equal(venue.submits, 0);
+  assert.equal(base.get('v2-execution-journal'), null);
+});
+
+test('v2 unavailable evidence and identity conflicts retain the global account lock without resubmission', async () => {
+  class EvidenceVenue extends ExecutionVenue {
+    unavailable = true;
+    conflict = false;
+    override async assignedOrderEvidence(a: HedgeAssignment, link: string, order: string | null, startedAt: number) {
+      if (this.unavailable) throw new Error('venue unavailable');
+      const evidence = await super.assignedOrderEvidence(a, link, order, startedAt);
+      if (this.conflict) evidence.orderId = 'different-order';
+      return evidence;
+    }
+  }
+  const venue = new EvidenceVenue();
+  const setup = executionSetup(venue);
+  const pending = await setup.service.confirm(preview.id, assignment);
+  assert.equal(pending.state, 'VERIFYING');
+  assert.equal(venue.submits, 1);
+  const second = { ...structuredClone(preview), id: '44444444-4444-4444-8444-444444444444' };
+  setup.previews.save(second);
+  await assert.rejects(setup.service.confirm(second.id, assignment), { code: 'UNKNOWN_OUTCOME' });
+  venue.unavailable = false;
+  venue.conflict = true;
+  const conflict = await setup.service.reconcile(preview.id);
+  assert.equal(conflict.state, 'VERIFYING');
+  assert.match(conflict.note, /identity conflict/i);
+  assert.equal(venue.submits, 1);
+  venue.conflict = false;
+  assert.equal((await setup.service.reconcile(preview.id)).state, 'VERIFIED');
+  assert.equal(venue.submits, 1);
+});
+
+test('v2 rejects fill evidence outside the approved absolute price and labels every terminal partial', async () => {
+  class UnsafePriceVenue extends ExecutionVenue {
+    override async assignedOrderEvidence(a: HedgeAssignment, link: string, order: string | null, startedAt: number) {
+      const evidence = await super.assignedOrderEvidence(a, link, order, startedAt);
+      evidence.fills[0]!.price = '70000';
+      return evidence;
+    }
+  }
+  const unsafe = executionSetup(new UnsafePriceVenue());
+  const unresolved = await unsafe.service.confirm(preview.id, assignment);
+  assert.equal(unresolved.state, 'VERIFYING');
+  assert.match(unresolved.note, /conflicting fill/i);
+
+  const partialVenue = new ExecutionVenue();
+  partialVenue.evidenceState = 'CANCELLED';
+  partialVenue.filled = '0.002';
+  const partial = executionSetup(partialVenue);
+  const tolerantAssignment = { ...assignment, toleranceQty: '0.01', driftThresholdQty: '0' };
+  const result = await partial.service.confirm(preview.id, tolerantAssignment);
+  assert.equal(result.afterRisk?.state, 'BALANCED');
+  assert.equal(result.state, 'RESIDUAL_EXPOSURE');
+  assert.equal(partialVenue.submits, 1);
 });
 
 test('v2 spot execution requires a distinct grant and verifies wallet decrease without changing the short', async () => {

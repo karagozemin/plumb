@@ -23,10 +23,14 @@ export interface V2RepairPreview {
 const PREVIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function validate(value: V2RepairPreview): V2RepairPreview {
+  const quoteMatchesAction = value.action === 'REDUCE_SHORT'
+    ? 'reduceOnly' in value.quote && value.quote.reduceOnly === true && value.quote.side === 'Buy'
+    : 'inventoryOnly' in value.quote && value.quote.inventoryOnly === true && value.quote.side === 'Sell';
   if (!PREVIEW_ID.test(value.id) || value.assignmentId !== value.observation.assignmentId ||
       value.assignmentId !== value.risk.assignmentId || value.pairId !== value.risk.pairId ||
       value.environment !== value.observation.environment || value.environment !== value.risk.environment ||
-      !Number.isSafeInteger(value.createdAt) || !Number.isSafeInteger(value.expiresAt) || value.expiresAt <= value.createdAt) {
+      !Number.isSafeInteger(value.createdAt) || !Number.isSafeInteger(value.expiresAt) || value.expiresAt <= value.createdAt ||
+      !quoteMatchesAction) {
     throw new PlumbError('CORRUPT_PREVIEW', 'The persisted V2 repair preview is invalid.', 500);
   }
   return structuredClone(value);

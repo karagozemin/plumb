@@ -2,13 +2,13 @@
   <img src="public/plumb-emblem.png" alt="PLUMB precision balance emblem" width="176">
 </p>
 
-> **Post-submission development:** the preserved hackathon baseline is [`v1.1.0`](https://github.com/karagozemin/plumb/releases/tag/v1.1.0). Multi-hedge PLUMB 2.0 work lives on `v2-development`; see the [V2 architecture](docs/V2-ARCHITECTURE.md), [audit](docs/V2-AUDIT.md), and [implementation tracker](V2-TASKS.md).
+> **PLUMB 2.0 release candidate:** multi-hedge monitoring and inventory-safe recovery live on `v2-development`. The hackathon baseline remains immutably preserved at [`v1.1.0`](https://github.com/karagozemin/plumb/releases/tag/v1.1.0). See the [V2 architecture](docs/V2-ARCHITECTURE.md), [verification log](VERIFICATION.md), and [release tracker](V2-TASKS.md).
 
 <h1 align="center">PLUMB</h1>
 
 <p align="center">
   <strong>Bitcoin risk, in your lens.</strong><br>
-  Hedge-integrity monitoring and explicitly approved recovery for Even Realities G2.
+  Multi-hedge integrity monitoring, bounded human approval, and independently verified Demo recovery for Even Realities G2.
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 <p align="center">
   <a href="https://plumb-g2.vercel.app/"><strong>Launch the Paper Demo</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/karagozemin/plumb/releases/tag/v1.1.0">Release v1.1.0</a>
+  <a href="docs/V2-ARCHITECTURE.md">PLUMB 2.0 architecture</a>
   &nbsp;·&nbsp;
   <a href="docs/ARCHITECTURE.md"><strong>Architecture</strong></a>
   &nbsp;·&nbsp;
@@ -31,9 +31,9 @@
 
 [![PLUMB showing the live paper hedge and in-lens status](docs/evidence/hosted-cover.jpg)](https://plumb-g2.vercel.app/)
 
-PLUMB keeps one relationship visible. A BTC spot balance should match a one-way BTCUSDT perpetual short. When one leg changes, PLUMB calculates the signed exposure, explains the mismatch on the G2 display, prepares an exact reduce-only repair, and waits for an explicit human approval.
+PLUMB keeps assigned spot/perpetual relationships visible across BTC, ETH and SOL. When a leg changes, it ranks the resulting risk, explains the mismatch on the G2 display, walks a fresh venue book, and prepares the smallest inventory-safe repair inside explicit price, fee, age and notional bounds.
 
-Approval is the beginning of verification. PLUMB records a durable intent, submits once, reads the order and fills independently, refreshes the account, and reports **Hedge restored** only when the exchange evidence and resulting quantities agree.
+Approval is the beginning of verification. PLUMB records a durable intent before submission, uses one immutable client identity, independently reads terminal orders and unique fills, refreshes the assigned account quantities, and reports **Verified** only when every piece of evidence agrees. Ambiguous outcomes remain locked for reconciliation; terminal partial fills expose their residual and never trigger an automatic follow-up.
 
 Built for the **Exchanges & Stocks** track of the Heads Up Even Realities Hackathon.
 
@@ -58,7 +58,7 @@ The hosted demo turns these stages into a guided interaction. Every button names
 
 Open [plumb-g2.vercel.app](https://plumb-g2.vercel.app/) and select **Try the demo**. It needs no account, API key, installation, or physical glasses.
 
-The hosted build is deliberately paper-only. It runs the domain engine inside the browser session, contains no Bybit credentials, and exposes no exchange API routes. Vercel environment variables therefore remain empty.
+The hosted build is deliberately Paper-only. It runs the same V2 bounded quote, one-use approval, durable browser-session evidence and fresh-state verification flow without exchange credentials or server routes. Vercel environment variables therefore remain empty.
 
 ### Local Judge Mode
 
@@ -99,19 +99,19 @@ PLUMB has completed the same lifecycle against an authenticated Bybit Demo accou
 
 ## Safety is part of the execution model
 
-- **Demo Trading and Paper Demo only.** The Bybit adapter is pinned to `api-demo.bybit.com`.
+- **Demo Trading and Paper Demo only.** Bybit is pinned to `api-demo.bybit.com`; OKX requires the official `x-simulated-trading: 1` header on every request.
 - **Human approval is scoped and expiring.** The client submits a ticket identity and approval flag. Quantity, side, symbol, and reduce-only terms come from the server-owned ticket.
 - **Cancel is the default.** A deliberate selection and a separate submit gesture are required.
 - **One durable intent, one submission identity.** Duplicate confirmation returns the persisted execution. An uncertain outcome is reconciled by client order ID and is never blindly resubmitted.
 - **Freshness is mandatory.** Stale, incoherent, materially changed, or unsupported account data invalidates a repair.
 - **Evidence precedes success.** An acknowledgement or a balanced-looking account cannot prove a fill by itself.
-- **Spot excess stays read-only.** PLUMB only prepares a reduce-only buy when the perpetual short is larger than the assigned spot leg.
+- **Both directions are inventory-safe.** Short excess uses a reduce-only perpetual buy. Spot excess sells only explicitly assigned, unfrozen spot inventory with borrowing disabled and a reserved-balance floor.
 
 The full threat model and operational boundaries live in [Safety](docs/SAFETY.md). The component boundaries, state machine, persistence model, and verification protocol live in [Architecture](docs/ARCHITECTURE.md).
 
 > [Read the architecture deep dive →](docs/ARCHITECTURE.md)
 
-## Local Bybit Demo setup
+## Local Demo venue setup
 
 Copy the template and keep the values on your machine.
 
@@ -129,12 +129,18 @@ openssl rand -hex 32
 | `PLUMB_V2_DEMO_GRANT` | Optional one-use `id:assignment:action:quantity` grant; leave empty except for one explicitly authorized V2 Demo repair. |
 | `BYBIT_TAKER_FEE_BPS` | Account-specific taker-fee estimate displayed and bounded in V2 previews. |
 | `BYBIT_DEMO_WS` | Optional private notification hint. Signed REST remains authoritative. |
+| `OKX_DEMO_API_KEY` | API key created inside OKX Demo Trading. |
+| `OKX_DEMO_API_SECRET` | Matching OKX Demo secret, kept only in the local server. |
+| `OKX_DEMO_API_PASSPHRASE` | Matching local OKX Demo passphrase. |
+| `OKX_DEMO_WRITES_ENABLED` | Independent OKX write gate; defaults to `false`. |
+| `PLUMB_OKX_V2_DEMO_GRANT` | Independent one-use OKX `id:assignment:action:quantity` authorization. |
+| `OKX_TAKER_FEE_BPS` | Account-specific OKX taker-fee estimate used in bounded previews. |
 | `MAX_REPAIR_NOTIONAL_USDT` | Conservative repair cap. The default is `5000`. |
 | `HEDGE_TOLERANCE_BTC` | Quantity tolerance. The default is exact matching. |
 | `PAPER_PUBLIC_PRICE` | Optional public index quote for local Paper Demo. The reproducible default is `false`. |
 | `ALLOWED_ORIGIN` | Optional additional exact origin for a local integration. |
 
-Restart the server, select **Bybit Demo**, unlock the local session, and register the dedicated hedge pair. PLUMB supports an assigned BTC wallet balance and a normal one-way BTCUSDT short in a Unified Demo account. Borrowing, BTC collateral use, locked BTC, conflicting orders, unsupported position modes, and ambiguous observations block repair.
+Restart the server, select **Demo Portfolio**, unlock the local session, and register each owned pair against Bybit Demo or OKX Demo. PLUMB supports assigned BTC, ETH and SOL spot balances against normal one-way/net linear perpetual shorts. Borrowing, collateral or portfolio use, frozen inventory, conflicting orders, unsupported position modes, stale data and ambiguous observations block repair.
 
 The browser receives normalized account state and the independent unlock code. The exchange key and secret stay on the server.
 
@@ -154,7 +160,7 @@ The browser receives normalized account state and the independent unlock code. T
 | Path | Responsibility |
 |---|---|
 | [`shared/`](shared) | Decimal risk math, repair protocol, paper venue, shared contracts, and Hedge Lab model. |
-| [`server/`](server) | Loopback HTTP boundary, Bybit Demo adapter, SQLite journal, and optional private stream. |
+| [`server/`](server) | Loopback HTTP boundary, Bybit/OKX Demo adapters, SQLite journals, and optional private stream. |
 | [`src/`](src) | Companion UI, guided hosted experience, lens state, and official Even Hub bridge. |
 | [`tests/`](tests) | Regression fixtures for stale data, concurrency, restart recovery, partial fills, and API isolation. |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System topology, trust boundaries, state machine, and design decisions. |
@@ -170,6 +176,6 @@ The browser receives normalized account state and the independent unlock code. T
 - [Recording guide](docs/DEMO-RECORDING.md)
 - [DoraHacks submission copy](docs/DORAHACKS.md)
 
-The preserved v1.1.0 suite contains 36 passing tests. The V2 branch expands that suite as features are implemented; use the current CI result rather than a static count. The production and hosted builds, official simulator workflow, packaging flow, and authenticated Bybit Demo read and recovery path have been exercised. Physical G2 and R1 hardware remain outside the verified evidence set.
+The preserved v1.1.0 suite contains 36 passing tests. PLUMB 2.0 currently has 78 deterministic behavioral tests plus strict type checking, production/hosted packaging, a real-browser Paper V2 regression, and an official Even Hub Simulator input run. The historical Bybit Demo recovery is authentic. The new OKX adapter is contract/fixture verified but is not claimed as authenticated until rotated credentials pass a separate smoke test. Physical G2 and R1 hardware remain outside the verified evidence set.
 
 PLUMB measures quantity alignment and a signed common-price stress estimate. Basis, funding, fees, slippage, margin health, and liquidation require additional models.

@@ -16,7 +16,8 @@ const position = { symbol: 'BTCUSDT', side: 'Sell', size: '0.10', positionIdx: 0
 const derivative = <T>(list: T[], category = 'linear') => ({ category, list, nextPageCursor: '' });
 const filters = derivative([{
   symbol: 'BTCUSDT', baseCoin: 'BTC', quoteCoin: 'USDT', settleCoin: 'USDT', status: 'Trading',
-  contractType: 'LinearPerpetual', lotSizeFilter: { qtyStep: '0.001', minOrderQty: '0.001', maxMktOrderQty: '150', minNotionalValue: '5' },
+  contractType: 'LinearPerpetual', lotSizeFilter: { qtyStep: '0.001', minOrderQty: '0.001', maxOrderQty: '150', minNotionalValue: '5' },
+  priceFilter: { tickSize: '0.1' },
 }]);
 
 test('T05 wallet normalization uses the BTC wallet field and rejects borrowing and collateral', () => {
@@ -41,7 +42,7 @@ test('T05 only validated one-way short or documented empty derivatives normalize
 });
 
 test('T06 instrument validation requires the supported BTCUSDT perpetual and exact filters', () => {
-  assert.deepEqual(instrument(filters), { step: '0.001', minQty: '0.001', maxMarketQty: '150', minNotional: '5', trading: true });
+  assert.deepEqual(instrument(filters), { step: '0.001', priceStep: '0.1', minQty: '0.001', maxMarketQty: '150', minNotional: '5', trading: true });
   assert.throws(() => instrument(derivative([{ ...filters.list[0], contractType: 'InversePerpetual' }])),
     { code: 'UNSUPPORTED_ACCOUNT' });
 });
@@ -53,10 +54,10 @@ test('v2 normalization validates ETH and SOL against explicit pair definitions',
   assert.equal(shortPosition(derivative([{ ...position, symbol: 'ETHUSDT', size: '2' }]), eth.shortSymbol), '2');
   const solFilters = derivative([{
     ...filters.list[0], symbol: sol.shortSymbol, baseCoin: sol.asset,
-    lotSizeFilter: { qtyStep: '0.1', minOrderQty: '0.1', maxMktOrderQty: '1000', minNotionalValue: '5' },
+    lotSizeFilter: { qtyStep: '0.1', minOrderQty: '0.1', maxOrderQty: '1000', minNotionalValue: '5' },
   }]);
   assert.deepEqual(instrument(solFilters, sol), {
-    step: '0.1', minQty: '0.1', maxMarketQty: '1000', minNotional: '5', trading: true,
+    step: '0.1', priceStep: '0.1', minQty: '0.1', maxMarketQty: '1000', minNotional: '5', trading: true,
   });
   assert.throws(() => instrument(solFilters, eth), { code: 'MALFORMED_DATA' });
 });
@@ -81,8 +82,9 @@ test('v2 spot instrument uses current base precision, amount minimum and market 
   const pair = HEDGE_DEFINITIONS['btc-spot-btcusdt-short'];
   assert.deepEqual(spotInstrument({ category: 'spot', list: [{
     symbol: 'BTCUSDT', baseCoin: 'BTC', quoteCoin: 'USDT', status: 'Trading',
-    lotSizeFilter: { basePrecision: '0.000001', minOrderAmt: '5', maxMarketOrderQty: '10' },
-  }] }, pair), { step: '0.000001', minQty: '0.000001', maxMarketQty: '10', minNotional: '5', trading: true });
+    lotSizeFilter: { basePrecision: '0.000001', minOrderAmt: '5', maxOrderQty: '10' },
+    priceFilter: { tickSize: '0.1' },
+  }] }, pair), { step: '0.000001', priceStep: '0.1', minQty: '0.000001', maxMarketQty: '10', minNotional: '5', trading: true });
 });
 
 test('v2 Bybit reader returns coherent authenticated observations and constraints for registered pairs', async () => {
@@ -109,7 +111,7 @@ test('v2 Bybit reader returns coherent authenticated observations and constraint
       } else if (url.pathname === '/v5/market/instruments-info') {
         result = derivative([{
           ...filters.list[0], symbol, baseCoin: asset,
-          lotSizeFilter: { qtyStep: values.step, minOrderQty: values.step, maxMktOrderQty: '1000', minNotionalValue: '5' },
+          lotSizeFilter: { qtyStep: values.step, minOrderQty: values.step, maxOrderQty: '1000', minNotionalValue: '5' },
         }]);
       } else throw new Error('Unhandled portfolio fixture route');
     }
@@ -316,19 +318,18 @@ test('v2 pair-generic submission preserves reduce-only bounded terms and reconci
     if (url.pathname === '/v5/order/create') {
       creates++;
       assert.deepEqual(JSON.parse(String(init?.body)), {
-        category: 'linear', symbol: 'ETHUSDT', side: 'Buy', orderType: 'Market', qty: '0.25',
-        positionIdx: 0, reduceOnly: true, orderLinkId: linkId,
-        slippageToleranceType: 'Percent', slippageTolerance: '0.10',
+        category: 'linear', symbol: 'ETHUSDT', side: 'Buy', orderType: 'Limit', qty: '0.25',
+        price: '3010', timeInForce: 'IOC', positionIdx: 0, reduceOnly: true, orderLinkId: linkId,
       });
       result = { orderId: 'eth-order', orderLinkId: linkId };
     } else if (url.pathname === '/v5/order/realtime') {
       result = derivative([{
-        orderId: 'eth-order', orderLinkId: linkId, symbol: 'ETHUSDT', side: 'Buy', orderType: 'Market',
-        positionIdx: 0, reduceOnly: true, orderStatus: 'Filled', cumExecQty: '0.25', updatedTime: String(now),
+      orderId: 'eth-order', orderLinkId: linkId, symbol: 'ETHUSDT', side: 'Buy', orderType: 'Limit',
+        timeInForce: 'IOC', positionIdx: 0, reduceOnly: true, orderStatus: 'Filled', cumExecQty: '0.25', updatedTime: String(now),
       }]);
     } else if (url.pathname === '/v5/execution/list') {
       result = derivative([{
-        orderId: 'eth-order', orderLinkId: linkId, symbol: 'ETHUSDT', side: 'Buy', orderType: 'Market',
+        orderId: 'eth-order', orderLinkId: linkId, symbol: 'ETHUSDT', side: 'Buy', orderType: 'Limit',
         execType: 'Trade', execId: 'eth-fill', execQty: '0.25', execPrice: '3000', execTime: String(now),
       }]);
     } else throw new Error('Unhandled generic execution fixture');
@@ -339,7 +340,7 @@ test('v2 pair-generic submission preserves reduce-only bounded terms and reconci
     venue: 'bybit-demo', accountId: venue.identity, targetRatio: '1', toleranceQty: '0',
     driftThresholdQty: '0.01', reservedSpotQty: '0',
   };
-  const orderId = await venue.submitAssignedReduceShort(assignment, '0.25', linkId, '10');
+  const orderId = await venue.submitAssignedReduceShort(assignment, '0.25', linkId, '10', '3010');
   assert.equal(orderId, 'eth-order');
   const evidence = await venue.assignedOrderEvidence(assignment, linkId, orderId, now - 1_000);
   assert.equal(evidence.state, 'FILLED');
@@ -351,9 +352,9 @@ test('v2 spot reduction explicitly disables borrowing and sells base inventory w
   const linkId = 'plumb2-' + 'b'.repeat(29);
   const venue = new BybitDemo('spot-key', 'spot-secret', async (_input, init) => {
     assert.deepEqual(JSON.parse(String(init?.body)), {
-      category: 'spot', symbol: 'SOLUSDT', side: 'Sell', orderType: 'Market', qty: '1.5',
-      marketUnit: 'baseCoin', isLeverage: 0, orderFilter: 'Order', orderLinkId: linkId,
-      slippageToleranceType: 'Percent', slippageTolerance: '0.20',
+      category: 'spot', symbol: 'SOLUSDT', side: 'Sell', orderType: 'Limit', qty: '1.5',
+      price: '99', timeInForce: 'IOC', marketUnit: 'baseCoin', isLeverage: 0,
+      orderFilter: 'Order', orderLinkId: linkId,
     });
     return Response.json({ retCode: 0, result: { orderId: 'spot-order', orderLinkId: linkId }, time: Date.now() });
   });
@@ -362,7 +363,7 @@ test('v2 spot reduction explicitly disables borrowing and sells base inventory w
     venue: 'bybit-demo', accountId: venue.identity, targetRatio: '1', toleranceQty: '0',
     driftThresholdQty: '0.1', reservedSpotQty: '2',
   };
-  assert.equal(await venue.submitAssignedSpotReduction(assignment, '1.5', linkId, '20'), 'spot-order');
+  assert.equal(await venue.submitAssignedSpotReduction(assignment, '1.5', linkId, '20', '99'), 'spot-order');
 });
 
 test('Bybit fails closed when a pagination cursor repeats', async () => {

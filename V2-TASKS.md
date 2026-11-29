@@ -20,9 +20,9 @@ All work in this file is post-submission and belongs on `v2-development`. Do not
 - [x] Add risk-ranked portfolio aggregation and per-pair freshness.
 - [x] Persist the registry and expose authenticated registration routes.
 - [x] Generalize read-only Bybit Demo observations and instrument constraints for registered BTC, ETH and SOL pairs.
-- [ ] Connect per-pair repair preparation to the generalized adapter; v1 BTC execution remains isolated and unchanged.
-- [x] Add a read-only companion and 576×288 G2 Risk Radar with swipe navigation and pair inspection.
-- [ ] Move repair preview, confirmation and receipts from the isolated v1 BTC panel into each V2 pair workflow.
+- [x] Connect per-pair repair preparation to generalized Bybit Demo and OKX Demo adapters; preserve the v1 BTC execution path.
+- [x] Add the companion and 576×288 G2 Risk Radar with swipe navigation and pair inspection.
+- [x] Move bounded repair preview, default-Cancel confirmation and receipts into each V2 pair workflow.
 
 ## Phase 2 — drift intelligence
 
@@ -44,8 +44,19 @@ All work in this file is post-submission and belongs on `v2-development`. Do not
 
 ## Phase 5–8
 
-- [ ] Verify a complete OKX Demo adapter contract before enabling it.
+- [x] Implement and fixture-verify the complete OKX Demo read, quote, bounded-order and reconciliation contract behind an independent closed write gate.
 - [x] Implement the read-only 576×288 Risk Radar, pair inspection and stress display.
 - [x] Complete pair-scoped preview, default-Cancel confirmation, pending and receipt screens.
-- [ ] Add fault-injection and property-style invariants without a heavyweight dependency.
+- [x] Add fault-injection and property-style invariants without a heavyweight dependency.
 - [ ] Produce a continuous authenticated simulator demonstration after credential rotation and explicit order authorization.
+
+## Release verification
+
+- [x] Verify hosted Paper V2 end to end in a real browser.
+- [x] Verify Risk Radar, pair detail, bounded quote, default Cancel, deliberate confirmation and receipt with official Even Hub Simulator inputs.
+- [x] Keep hosted Vercel output keyless and Paper-only.
+- [x] Preserve durable intent, one client identity, stale-state rejection, terminal partial-fill residuals and unknown-outcome reconciliation across both Demo adapters.
+- [ ] Authenticated-read smoke test the rotated Bybit Demo and OKX Demo credentials.
+- [ ] Execute a newly authorized Demo order only if the user provides an exact action, assignment and quantity authorization.
+
+The integrated product is complete without an exchange write. The two unchecked items are operational evidence gates: credentials must be rotated and the user must separately authorize any Demo order. They are not bypassed by the release build.

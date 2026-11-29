@@ -40,11 +40,11 @@ export interface V2ExecutionVenue {
     read: AuthenticatedHedgeRead; instrument: import('./types.ts').Instrument; quote: ReduceSpotQuote;
   }>;
   submitAssignedReduceShort(assignment: HedgeAssignment, qty: string, linkId: string,
-    maxSlippageBps: string): Promise<string>;
+    maxSlippageBps: string, priceBound: string): Promise<string>;
   assignedOrderEvidence(assignment: HedgeAssignment, linkId: string, orderId: string | null,
     startedAt: number): Promise<OrderEvidence>;
   submitAssignedSpotReduction(assignment: HedgeAssignment, qty: string, linkId: string,
-    maxSlippageBps: string): Promise<string>;
+    maxSlippageBps: string, priceFloor: string): Promise<string>;
   assignedSpotOrderEvidence(assignment: HedgeAssignment, linkId: string, orderId: string | null,
     startedAt: number): Promise<OrderEvidence>;
   readAssignedHedges(assignments: readonly HedgeAssignment[]): Promise<AuthenticatedHedgeRead[]>;
@@ -164,9 +164,15 @@ export class V2ExecutionService {
       this.save(execution, true);
       let orderId: string;
       try {
-        orderId = preview.action === 'REDUCE_SHORT'
-          ? await this.venue.submitAssignedReduceShort(assignment, preview.quote.qty, execution.linkId, preview.bounds.maxSlippageBps)
-          : await this.venue.submitAssignedSpotReduction(assignment, preview.quote.qty, execution.linkId, preview.bounds.maxSlippageBps);
+        if (preview.action === 'REDUCE_SHORT' && 'priceBound' in preview.quote) {
+          orderId = await this.venue.submitAssignedReduceShort(assignment, preview.quote.qty, execution.linkId,
+            preview.bounds.maxSlippageBps, preview.quote.priceBound);
+        } else if (preview.action === 'REDUCE_SPOT' && 'priceFloor' in preview.quote) {
+          orderId = await this.venue.submitAssignedSpotReduction(assignment, preview.quote.qty, execution.linkId,
+            preview.bounds.maxSlippageBps, preview.quote.priceFloor);
+        } else {
+          throw new PlumbError('MALFORMED_PREVIEW', 'The persisted repair action and quote do not agree.', 500);
+        }
       } catch (error) {
         const rejected = error instanceof PlumbError && error.code === 'EXCHANGE_REJECTED';
         const next = { ...execution, state: rejected ? 'REJECTED' as const : 'UNKNOWN_OUTCOME' as const,
@@ -215,8 +221,21 @@ export class V2ExecutionService {
     const byId = new Map(record.fills.map(fill => [fill.id, fill]));
     for (const fill of evidence.fills) {
       const prior = byId.get(fill.id);
+      let fillQty: string;
+      let fillPrice: string;
+      try { fillQty = positive(fill.qty); fillPrice = positive(fill.price); }
+      catch {
+        const next = this.waiting(record, 'Conflicting fill evidence.');
+        this.save(next);
+        return next;
+      }
+      const priceWithinApproval = record.preview.action === 'REDUCE_SHORT' && 'priceBound' in record.preview.quote
+        ? new D(fillPrice).lte(record.preview.quote.priceBound)
+        : record.preview.action === 'REDUCE_SPOT' && 'priceFloor' in record.preview.quote
+          ? new D(fillPrice).gte(record.preview.quote.priceFloor) : false;
       if (!fill.id || !Number.isSafeInteger(fill.at) || fill.at < record.startedAt - 5_000 || fill.at > this.now() + 5_000 ||
-          !positive(fill.qty) || !positive(fill.price) || (prior && JSON.stringify(prior) !== JSON.stringify(fill))) {
+          !fillQty || !fillPrice || !priceWithinApproval ||
+          (prior && JSON.stringify(prior) !== JSON.stringify(fill))) {
         const next = this.waiting(record, 'Conflicting fill evidence.');
         this.save(next);
         return next;
@@ -253,11 +272,12 @@ export class V2ExecutionService {
       this.save(waiting);
       return waiting;
     }
+    const partial = !filled.eq(record.preview.quote.qty);
     const result: V2ExecutionRecord = { ...next, after, afterRisk,
       state: filled.isZero() ? (evidence.state === 'REJECTED' ? 'REJECTED' : 'CANCELLED')
-        : afterRisk.drifted ? 'RESIDUAL_EXPOSURE' : 'VERIFIED',
+        : partial || afterRisk.drifted ? 'RESIDUAL_EXPOSURE' : 'VERIFIED',
       note: filled.isZero() ? 'Order ended without a fill; account refreshed.'
-        : afterRisk.drifted ? 'Terminal fill verified with residual exposure; no follow-up order sent.'
+        : partial || afterRisk.drifted ? 'Terminal fill verified with residual exposure; no follow-up order sent.'
         : 'Terminal fills and fresh assigned account quantities agree.' };
     this.save(result);
     return result;

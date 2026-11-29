@@ -22,20 +22,27 @@ PLUMB rejects two registrations that claim the same wallet asset or derivative p
 
 ```mermaid
 flowchart LR
-  Registry["Typed hedge registry<br/>BTC · ETH · SOL"] --> Reader["Bybit Demo<br/>signed read adapter"]
-  Reader --> Normalize["Schema + instrument<br/>normalization"]
+  Registry["Typed hedge registry<br/>BTC · ETH · SOL"] --> Router["Venue router<br/>account-bound"]
+  Router --> Bybit["Bybit Demo<br/>signed adapter"]
+  Router --> OKX["OKX Demo<br/>signed adapter"]
+  Bybit --> Normalize
+  OKX --> Normalize
+  Normalize["Schema + instrument<br/>normalization"]
   Normalize --> Risk["Per-pair freshness<br/>exposure + stress"]
   Risk --> Portfolio["Risk-ranked portfolio"]
   Normalize --> Correlator["Execution evidence<br/>correlator"]
   Risk --> Correlator
   Correlator --> Journal[("Risk-event journal")]
-  Portfolio --> Radar["G2 Risk Radar<br/>planned"]
+  Portfolio --> Radar["G2 Risk Radar<br/>576 × 288"]
   Journal --> Radar
-  Portfolio --> Repair["Pair-scoped repair<br/>planned"]
-  Repair --> V1["v1 durable execution<br/>proven, isolated"]
+  Portfolio --> Repair["Bounded pair quote<br/>short or spot excess"]
+  Repair --> Approval["Default Cancel<br/>one-use grant"]
+  Approval --> Journal2[("Durable intent")]
+  Journal2 --> Submit["IOC limit<br/>submit once"]
+  Submit --> Verify["Order + fills<br/>fresh account"]
 ```
 
-The generalized reader is read-only. The proven v1 BTC repair state machine remains isolated until pair-scoped preview, bounds, persistence and reconciliation meet the same guarantees.
+Each venue has its own credential identity, write switch, one-use grant and durable execution journal. Portfolio reads may combine venues, but an assignment, preview and execution never cross a venue boundary. The preserved v1 BTC path remains isolated from V2.
 
 ## Typed ownership model
 
@@ -114,25 +121,41 @@ All V2 routes inherit the existing loopback origin checks and Demo bearer-token 
 | `GET /api/demo/v2/events.csv` | Export the same journal as CSV | No |
 | `POST /api/demo/v2/repair/preview` | Create an immutable, bounded, book-aware pair quote | No |
 | `GET /api/demo/v2/repair/preview/{id}` | Read the persisted preview | No |
+| `POST /api/demo/v2/repair/confirm` | Consume the exact venue grant and start/reconcile one durable execution | Conditional |
+| `GET /api/demo/v2/execution/{id}` | Read the durable receipt and current reconciliation state | No |
 
-No V2 exchange-write route exists in this slice. `BYBIT_DEMO_WRITES_ENABLED` continues to govern only the separately proven v1 flow.
+The confirm route reaches a venue only when that venue's write switch is true and its exact `id:assignment:action:quantity` grant matches. Bybit and OKX gates are independent. A missing, expired, consumed or mismatched grant fails before submission.
 
 ## Book-aware repair quotes
 
 `shared/liquidity.ts` walks a fresh, correctly sorted ask book for a reduce-short buy. It validates the current instrument step and minimums, rejects crossed or shallow books, and reports average/worst fill price, spread, depth slippage, estimated fee and expected remaining directional quantity. Explicit bounds cover book age, reference divergence, fee rate, visible-depth slippage and total notional. The quote refuses a quantity that could cross through zero.
 
-The companion sends explicit book-age, slippage, fee and notional limits to a read-only preview route. The server re-reads the signed account, instrument metadata and public Bybit linear book, then persists an immutable 20-second pair-scoped ticket containing the observation, risk, bounds and complete book walk. It is not connected to a V2 submit route yet. Confirmation must re-read the account and book, reproduce safe terms, and map the approved bounds to venue-supported bounded semantics before execution can be enabled.
+The companion sends explicit book-age, slippage, fee and notional limits. The server re-reads the signed account, instrument metadata and venue book, then persists an immutable 20-second pair-scoped ticket containing the observation, risk, bounds and complete book walk. Confirmation repeats account, instrument, pending-order and book reads. It refuses changed quantities, filters, action, price boundary, shallow depth, stale data or a different account identity.
 
-The Bybit adapter now has pair-generic BTC/ETH/SOL primitives for reduce-only market submission with an approved percentage slippage bound and for independent order/fill reconciliation. They are fixture-verified but intentionally unreachable from HTTP until the V2 durable intent state machine and explicit authorization grant are complete.
+Bybit and OKX submit IOC limit orders at the immutable absolute boundary. Short repair is reduce-only. Spot repair is cash/inventory-only and disables borrowing. Price ticks are rounded toward a stricter boundary: buy ceilings down, sell floors up. Terminal fill prices outside the approved boundary invalidate verification.
 
-The V2 execution service serializes confirmations, persists `SUBMITTING` and consumes an exact one-use assignment/quantity grant before calling the venue. Duplicate confirmation returns the same journal record. Lost responses become `UNKNOWN_OUTCOME`; restart reconciliation searches by the original client ID and never resubmits. Terminal fills must equal venue cumulative quantity and the resulting signed wallet/position observation before `VERIFIED`; partial terminal fills become `RESIDUAL_EXPOSURE` without a follow-up order. The HTTP gate defaults closed and requires both Demo writes enabled and `PLUMB_V2_DEMO_GRANT=id:assignment:REDUCE_SHORT:qty`.
+The V2 execution service serializes confirmations, persists `SUBMITTING` and consumes an exact one-use assignment/action/quantity grant before calling the venue. Duplicate confirmation returns the same journal record. Lost responses become `UNKNOWN_OUTCOME`; restart reconciliation searches by the original client ID and never resubmits. Terminal fills must equal venue cumulative quantity and the resulting signed wallet/position observation before `VERIFIED`; partial terminal fills become `RESIDUAL_EXPOSURE` without a follow-up order. The HTTP gate defaults closed and requires the selected venue's write switch plus its `id:assignment:action:quantity` grant.
 
-Spot-excess reduction has a separate model that walks bids and enforces owned inventory, current spot `basePrecision`, `minOrderAmt`, `maxMarketOrderQty` and `reservedSpotQty`. It is labeled `inventoryOnly`, never `reduceOnly`. Bybit orders explicitly set `isLeverage=0`, `marketUnit=baseCoin` and `orderFilter=Order`. Execution requires a distinct `REDUCE_SPOT` grant; verification requires the wallet to decrease by the unique filled quantity while the assigned short remains unchanged.
+Spot-excess reduction has a separate model that walks bids and enforces owned inventory, current quantity step, minimum, limit-order maximum and `reservedSpotQty`. It is labeled `inventoryOnly`, never `reduceOnly`. Bybit orders explicitly set `isLeverage=0`, `marketUnit=baseCoin` and `orderFilter=Order`; OKX uses cash trade mode. Execution requires a distinct `REDUCE_SPOT` grant; verification requires the wallet to decrease by the unique filled quantity while the assigned short remains unchanged.
 
 Both actions use the same G2 discipline: pair preview, default Cancel, deliberate swipe to arm, tap to submit once, pending verification, and a terminal verified/residual/unresolved receipt. A server without the exact action/assignment/quantity grant rejects confirmation before durable intent or venue submission.
 
 ## Delivery status
 
-Implemented and tested now: typed registry, persistent assignment ownership, BTC/ETH/SOL normalization, signed multi-pair Bybit Demo reads, risk-ranked aggregation, configurable directional stress, evidence-correlated event journaling/export, and a pure bounded order-book quote engine.
+Implemented and independently testable now: typed multi-venue ownership, BTC/ETH/SOL normalization, risk-ranked aggregation, evidence-correlated event export, bounded bidirectional quotes, pair-scoped durable execution, restart reconciliation, terminal partial-fill residuals, hosted Paper V2, and the complete G2 Risk Radar approval/receipt flow.
 
-Still required before calling V2 complete: companion and 576×288 Risk Radar, live journal wiring, book-aware bounded repair previews, pair-scoped durable execution, browser/simulator regression, and a newly authorized authenticated Demo recording. See the [implementation tracker](../V2-TASKS.md) for the honest status.
+Bybit Demo has historical authenticated recovery evidence. The new OKX adapter is verified against deterministic signed REST fixtures and the official API contract, including `x-simulated-trading: 1`; no authenticated OKX claim is made yet. A new authenticated run remains intentionally gated on rotated credentials and a separate explicit Demo-order authorization. See the [release tracker](../V2-TASKS.md) and [verification log](../VERIFICATION.md).
+
+## Venue contract matrix
+
+| Property | Bybit Demo | OKX Demo | Hosted Paper |
+|---|---|---|---|
+| Credential location | Local server only | Local server only | None |
+| Demo isolation | `api-demo.bybit.com` | `openapi.okx.com` + simulation header | Browser session |
+| Derivative quantity | Base-asset linear quantity | Contracts converted with `ctVal` | Base-asset fixture |
+| Short repair | Reduce-only IOC limit buy | Reduce-only IOC limit buy | Same V2 contract |
+| Spot repair | Owned cash spot IOC limit sell | Futures-mode cash spot IOC limit sell | Same V2 contract |
+| Write gate | Bybit switch + exact grant | OKX switch + exact grant | Explicit Paper approval |
+| Evidence | Order, unique fills, fresh account | Order, fills, fresh account | Persisted Paper order, fill, fresh state |
+
+Official venue references: [Bybit Demo Trading](https://bybit-exchange.github.io/docs/v5/demo), [Bybit create order](https://bybit-exchange.github.io/docs/v5/order/create-order), and [OKX API v5](https://www.okx.com/docs-v5/en/).

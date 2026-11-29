@@ -21,15 +21,25 @@ import type { HedgeObservation } from '../shared/portfolio.ts';
 import { V2PreviewStore } from '../shared/v2-repair.ts';
 import type { ExecutionBounds } from '../shared/liquidity.ts';
 import { V2ExecutionService } from '../shared/v2-execution.ts';
+import type { V2ExecutionVenue, V2ExecutionRecord } from '../shared/v2-execution.ts';
+import { OkxDemo } from './okx.ts';
 
 interface ApiOptions {
   dataDir: string;
   port: number;
   env: NodeJS.ProcessEnv;
   testVenue?: VenueAdapter;
+  testV2Venues?: Record<string, PortfolioVenue>;
 }
 type PaperSession = { service: RepairService; venue: PaperVenue };
 type Body = Record<string, unknown>;
+type Grant = { id: string; assignmentId: string; qty: string; action: 'REDUCE_SHORT' | 'REDUCE_SPOT' };
+type PortfolioVenue = V2ExecutionVenue & {
+  identity: string;
+  executionEvidence?(assignment: import('../shared/registry.ts').HedgeAssignment, startedAt: number,
+    endedAt?: number): Promise<AccountExecutionEvidence[]>;
+};
+type V2Runtime = { venue: PortfolioVenue; execution: V2ExecutionService; feeBps: string };
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const hash = (value: string) => createHash('sha256').update(value).digest();
@@ -75,7 +85,21 @@ function requiredId(value: unknown): string {
   return value;
 }
 
-export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
+function v2Grant(value: string | undefined, name: string): Grant | undefined {
+  if (!value) return undefined;
+  const [id, assignmentId, action, qty, ...extra] = value.split(':');
+  if (!id || !/^[a-zA-Z0-9-]{1,64}$/.test(id) || !assignmentId ||
+      (action !== 'REDUCE_SHORT' && action !== 'REDUCE_SPOT') || !qty || extra.length) {
+    throw new Error(`${name} requires id:assignment:REDUCE_SHORT|REDUCE_SPOT:qty.`);
+  }
+  return { id, assignmentId, action, qty: positive(qty) };
+}
+
+function isUnresolvedV2(record: V2ExecutionRecord | null | undefined): boolean {
+  return !!record && ['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(record.state);
+}
+
+export function createApi({ dataDir, port, env, testVenue, testV2Venues }: ApiOptions) {
   const cap = positive(env.MAX_REPAIR_NOTIONAL_USDT || '5000');
   const tolerance = decimal(env.HEDGE_TOLERANCE_BTC || '0');
   let demoGrant: { id: string; spot: string; short: string } | undefined;
@@ -105,11 +129,13 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
   const secret = env.BYBIT_DEMO_API_SECRET;
   const venue = testVenue ?? (key && secret && token ? new BybitDemo(key, secret) : null);
   let demo: RepairService | null = null;
-  let demoRegistry: HedgeRegistryStore | null = null;
-  let demoEvents: RiskEventJournal | null = null;
-  let demoPortfolioStore: KeyValueStore | null = null;
-  let demoPreviews: V2PreviewStore | null = null;
-  let demoV2Execution: V2ExecutionService | null = null;
+  const v2Store = demoStorage.scope('v2-platform');
+  const demoRegistry = new HedgeRegistryStore(v2Store);
+  const demoEvents = new RiskEventJournal(v2Store);
+  const demoPortfolioStore: KeyValueStore = v2Store;
+  const demoPreviews = new V2PreviewStore(v2Store);
+  const v2Runtimes = new Map<string, V2Runtime>();
+  const registrableVenues = new Map<string, string>();
   let demoReason = 'Configure a Demo Trading key, secret and separate local unlock code.';
   if (venue) {
     const identity = venue instanceof BybitDemo ? venue.identity : 'fixture';
@@ -126,24 +152,46 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
         demoConfig.set('binding', identity);
       }
       demo = new RepairService(venue, demoStore, { tolerance, cap, writable: env.BYBIT_DEMO_WRITES_ENABLED === 'true', demoGrant });
-      demoRegistry = new HedgeRegistryStore(demoStore);
-      demoEvents = new RiskEventJournal(demoStore);
-      demoPortfolioStore = demoStore;
-      demoPreviews = new V2PreviewStore(demoStore);
-      let v2Grant: { id: string; assignmentId: string; qty: string; action: 'REDUCE_SHORT' | 'REDUCE_SPOT' } | undefined;
-      if (env.PLUMB_V2_DEMO_GRANT) {
-        const [grantId, assignmentId, action, qty, ...extra] = env.PLUMB_V2_DEMO_GRANT.split(':');
-        if (!grantId || !/^[a-zA-Z0-9-]{1,64}$/.test(grantId) || !assignmentId ||
-            (action !== 'REDUCE_SHORT' && action !== 'REDUCE_SPOT') ||
-            !qty || extra.length) throw new Error('PLUMB_V2_DEMO_GRANT requires id:assignment:REDUCE_SHORT|REDUCE_SPOT:qty.');
-        v2Grant = { id: grantId, assignmentId, action, qty: positive(qty) };
-      }
-      if (venue instanceof BybitDemo) {
-        demoV2Execution = new V2ExecutionService(venue, demoStore, demoPreviews, {
-          writable: env.BYBIT_DEMO_WRITES_ENABLED === 'true', feeBps: env.BYBIT_TAKER_FEE_BPS || '5.5', grant: v2Grant,
-        });
-      }
     }
+  }
+  if (testVenue && !(venue instanceof BybitDemo)) registrableVenues.set('fixture-demo', 'fixture');
+
+  // One-time compatibility migration from the pre-2.0 account-scoped registry.
+  if (venue instanceof BybitDemo && demoRegistry.list().length === 0) {
+    for (const assignment of new HedgeRegistryStore(demoStorage.scope(venue.identity)).list()) {
+      demoRegistry.register(assignment);
+    }
+  }
+
+  const okxKey = env.OKX_DEMO_API_KEY;
+  const okxSecret = env.OKX_DEMO_API_SECRET;
+  const okxPassphrase = env.OKX_DEMO_API_PASSPHRASE;
+  const okx = okxKey && okxSecret && okxPassphrase && token ? new OkxDemo(okxKey, okxSecret, okxPassphrase) : null;
+  function activateV2(venueId: string, adapter: PortfolioVenue, writable: boolean, feeBps: string,
+    grant: Grant | undefined): void {
+    const bindingKey = `v2-binding:${venueId}`;
+    const previousIdentity = demoConfig.get<string>(bindingKey);
+    if (previousIdentity && previousIdentity !== adapter.identity) {
+      const priorStore = demoStorage.scope(`v2-exec:${venueId}:${previousIdentity}`);
+      const journal = priorStore.get<{ latest: string | null; records: Record<string, V2ExecutionRecord> }>('v2-execution-journal');
+      const pending = journal?.latest ? journal.records[journal.latest] : null;
+      if (isUnresolvedV2(pending)) return;
+    }
+    demoConfig.set(bindingKey, adapter.identity);
+    const executionStore = demoStorage.scope(`v2-exec:${venueId}:${adapter.identity}`);
+    v2Runtimes.set(venueId, { venue: adapter, feeBps,
+      execution: new V2ExecutionService(adapter, executionStore, demoPreviews, { writable, feeBps, grant }) });
+    registrableVenues.set(venueId, adapter.identity);
+  }
+
+  if (venue instanceof BybitDemo) activateV2('bybit-demo', venue,
+    env.BYBIT_DEMO_WRITES_ENABLED === 'true', env.BYBIT_TAKER_FEE_BPS || '5.5',
+    v2Grant(env.PLUMB_V2_DEMO_GRANT, 'PLUMB_V2_DEMO_GRANT'));
+  if (okx) activateV2('okx-demo', okx,
+    env.OKX_DEMO_WRITES_ENABLED === 'true', env.OKX_TAKER_FEE_BPS || '5',
+    v2Grant(env.PLUMB_OKX_V2_DEMO_GRANT, 'PLUMB_OKX_V2_DEMO_GRANT'));
+  for (const [venueId, adapter] of Object.entries(testV2Venues ?? {})) {
+    activateV2(venueId, adapter, false, '5', undefined);
   }
   const stopDemoStream = demo && venue instanceof BybitDemo && key && secret && env.BYBIT_DEMO_WS === 'true'
     ? watchDemoAccount(key, secret, () => demo?.venueChanged())
@@ -171,12 +219,21 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
     };
   }
 
+  function portfolioOnlyStatus(): HedgeStatus {
+    return {
+      mode: 'demo', configured: true, canWrite: false, registered: false, connection: 'CONNECTING',
+      risk: blankRisk(), snapshot: null, snapshotAgeMs: null,
+      reason: 'V2 Demo portfolio connected. Select a registered assignment in Risk Radar.', repairBlock: null,
+      incident: null, stable: false, execution: null, preview: null, tolerance, cap, serverTime: Date.now(),
+    };
+  }
+
   // The service will only read in the background when a durable execution requires reconciliation.
   const timer = setInterval(() => {
     if (demo && unresolved(demo.peek().execution)) void demo.status().catch(() => undefined);
-    const latestV2 = demoV2Execution?.latest();
-    if (latestV2 && ['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(latestV2.state)) {
-      void demoV2Execution?.reconcile(latestV2.id).catch(() => undefined);
+    for (const runtime of v2Runtimes.values()) {
+      const latestV2 = runtime.execution.latest();
+      if (isUnresolvedV2(latestV2)) void runtime.execution.reconcile(latestV2!.id).catch(() => undefined);
     }
   }, 1_250).unref();
 
@@ -204,7 +261,9 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
       }
       if (req.method === 'POST' && !origin) throw new PlumbError('FORBIDDEN_ORIGIN', 'An authorized origin is required.', 403);
       if (path === '/api/modes' && req.method === 'GET') {
-        return json(res, { demoConfigured: demo !== null, demoReason: demo ? null : demoReason });
+        return json(res, { demoConfigured: demo !== null || v2Runtimes.size > 0,
+          demoReason: demo || v2Runtimes.size ? null : demoReason,
+          demoVenues: [...v2Runtimes.keys()] });
       }
       if (path === '/api/paper/session' && req.method === 'POST') {
         await body(req, []);
@@ -218,7 +277,7 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
       const match = /^\/api\/(paper|demo)(\/.*)$/.exec(path);
       if (!match) throw new PlumbError('NOT_FOUND', 'Route not found.', 404);
       const bearer = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : '';
-      let selected: RepairService;
+      let selected: RepairService | null = null;
       let paperVenue: PaperVenue | null = null;
       if (match[1] === 'paper') {
         if (!ID.test(bearer)) throw new PlumbError('UNAUTHORIZED', 'Open a Judge Mode session.', 401);
@@ -226,38 +285,54 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
         selected = session.service;
         paperVenue = session.venue;
       } else {
-        if (!demo && match[2] === '/status' && req.method === 'GET') return json(res, unavailable());
+        if (!demo && v2Runtimes.size === 0 && match[2] === '/status' && req.method === 'GET') return json(res, unavailable());
         if (!token || !bearer || !timingSafeEqual(hash(bearer), token)) {
-          throw new PlumbError('UNAUTHORIZED', 'Unlock the local Bybit Demo session.', 401);
+          throw new PlumbError('UNAUTHORIZED', 'Unlock the local Demo session.', 401);
         }
-        if (!demo) throw new PlumbError('DEMO_UNAVAILABLE', demoReason, 503);
+        if (!demo && match[2] !== '/status' && !match[2]!.startsWith('/v2/')) {
+          throw new PlumbError('DEMO_UNAVAILABLE', demoReason, 503);
+        }
         selected = demo;
       }
       const route = match[2];
       if (req.method === 'GET') {
-        if (route === '/v2/hedges' && !paperVenue) return json(res, demoRegistry?.list() ?? []);
-        if (route === '/v2/events' && !paperVenue) return json(res, demoEvents?.list() ?? []);
-        if (route === '/v2/events.csv' && !paperVenue) return csv(res, demoEvents?.exportCsv() ?? '');
-        if (route === '/v2/executions' && !paperVenue) return json(res, demoV2Execution?.list() ?? []);
+        if (route === '/v2/hedges' && !paperVenue) return json(res, demoRegistry.list());
+        if (route === '/v2/events' && !paperVenue) return json(res, demoEvents.list());
+        if (route === '/v2/events.csv' && !paperVenue) return csv(res, demoEvents.exportCsv());
+        if (route === '/v2/executions' && !paperVenue) {
+          return json(res, [...v2Runtimes.values()].flatMap(runtime => runtime.execution.list())
+            .sort((a, b) => b.startedAt - a.startedAt));
+        }
         if (route?.startsWith('/v2/execution/') && !paperVenue) {
           const id = requiredId(route.slice('/v2/execution/'.length));
-          const record = demoV2Execution?.get(id);
+          const runtime = [...v2Runtimes.values()].find(candidate => candidate.execution.get(id));
+          const record = runtime?.execution.get(id);
           if (!record) throw new PlumbError('NOT_FOUND', 'V2 execution not found.', 404);
-          const current = ['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(record.state)
-            ? await demoV2Execution!.reconcile(id) : record;
+          const current = isUnresolvedV2(record) ? await runtime!.execution.reconcile(id) : record;
           return json(res, current);
         }
         if (route?.startsWith('/v2/repair/preview/') && !paperVenue) {
-          const preview = demoPreviews?.get(requiredId(route.slice('/v2/repair/preview/'.length)));
+          const preview = demoPreviews.get(requiredId(route.slice('/v2/repair/preview/'.length)));
           if (!preview) throw new PlumbError('NOT_FOUND', 'V2 repair preview not found.', 404);
           return json(res, preview);
         }
         if (route === '/v2/portfolio' && !paperVenue) {
-          if (!(venue instanceof BybitDemo) || !demoRegistry || !demoEvents || !demoPortfolioStore) {
-            throw new PlumbError('PORTFOLIO_UNAVAILABLE', 'Authenticated multi-hedge reads are unavailable for this adapter.', 503);
-          }
           const assignments = demoRegistry.list();
-          const reads = await venue.readAssignedHedges(assignments);
+          const readsById = new Map<string, Awaited<ReturnType<PortfolioVenue['readAssignedHedges']>>[number]>();
+          const groupedAssignments = new Map<string, typeof assignments>();
+          for (const assignment of assignments) {
+            const grouped = groupedAssignments.get(assignment.venue) ?? [];
+            grouped.push(assignment);
+            groupedAssignments.set(assignment.venue, grouped);
+          }
+          for (const [venueId, grouped] of groupedAssignments) {
+            const runtime = v2Runtimes.get(venueId);
+            if (!runtime) throw new PlumbError('PORTFOLIO_UNAVAILABLE', `${venueId} is not configured for this local session.`, 503);
+            const venueReads = await runtime.venue.readAssignedHedges(grouped);
+            if (venueReads.length !== grouped.length) throw new PlumbError('INCOMPLETE_DATA', 'A venue returned an incomplete portfolio.', 502);
+            grouped.forEach((assignment, index) => readsById.set(assignment.id, venueReads[index]!));
+          }
+          const reads = assignments.map(assignment => readsById.get(assignment.id)!);
           const previous = demoPortfolioStore.get<Record<string, HedgeObservation>>('portfolio-observations-v2') ?? {};
           const recorded = new Set(demoEvents.list().map(event => event.id));
           const next: Record<string, HedgeObservation> = {};
@@ -267,8 +342,9 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
             const before = previous[assignment.id] ?? null;
             let evidence: AccountExecutionEvidence[] = [];
             if (before && (before.spotQty !== observation.spotQty || before.shortQty !== observation.shortQty)) {
-              evidence = await venue.executionEvidence(assignment, Math.max(0, observationTime(before) - 5_000))
-                .catch(() => []);
+              const evidenceReader = v2Runtimes.get(assignment.venue)?.venue.executionEvidence;
+              if (evidenceReader) evidence = await evidenceReader.call(v2Runtimes.get(assignment.venue)!.venue,
+                assignment, Math.max(0, observationTime(before) - 5_000)).catch(() => []);
             }
             const event = deriveRiskEvent({
               id: `${assignment.id}:${observationTime(observation)}`,
@@ -288,11 +364,13 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
             [assignments[index]!.id, read.instrument])) };
           return json(res, payload);
         }
-        if (route === '/status' || route === '/hedge') return json(res, await selected.status());
-        if (route === '/history') return json(res, selected.recentExecutions());
+        if (route === '/status' || route === '/hedge') {
+          return json(res, selected ? await selected.status() : portfolioOnlyStatus());
+        }
+        if (route === '/history') return json(res, selected!.recentExecutions());
         if (route?.startsWith('/execution/')) {
-          await selected.status();
-          const record = selected.execution(requiredId(route.slice('/execution/'.length)));
+          await selected!.status();
+          const record = selected!.execution(requiredId(route.slice('/execution/'.length)));
           if (record) return json(res, record);
         }
       }
@@ -302,14 +380,13 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
           if (request.approve !== true || typeof request.previewId !== 'string') {
             throw new PlumbError('APPROVAL_REQUIRED', 'Explicit approval of one V2 preview is required.', 400);
           }
-          if (!demoV2Execution || !demoRegistry) {
-            throw new PlumbError('EXECUTION_UNAVAILABLE', 'V2 Demo execution is unavailable.', 503);
-          }
-          const preview = demoPreviews?.get(requiredId(request.previewId));
+          const preview = demoPreviews.get(requiredId(request.previewId));
           if (!preview) throw new PlumbError('NOT_FOUND', 'V2 repair preview not found.', 404);
           const assignment = demoRegistry.get(preview.assignmentId);
           if (!assignment) throw new PlumbError('NOT_FOUND', 'Hedge assignment not found.', 404);
-          return json(res, await demoV2Execution.confirm(preview.id, assignment), 202);
+          const runtime = v2Runtimes.get(assignment.venue);
+          if (!runtime) throw new PlumbError('EXECUTION_UNAVAILABLE', `${assignment.venue} execution is unavailable.`, 503);
+          return json(res, await runtime.execution.confirm(preview.id, assignment), 202);
         }
         if (route === '/v2/repair/preview' && !paperVenue) {
           const request = await body(req, ['assignmentId', 'action', 'maxBookAgeMs', 'maxSlippageBps', 'maxFeeBps', 'maxNotionalUsdt']);
@@ -320,11 +397,10 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
               typeof request.maxNotionalUsdt !== 'string') {
             throw new PlumbError('INVALID_BOUND', 'Provide an assignment and exact execution bounds.', 400);
           }
-          if (!(venue instanceof BybitDemo) || !demoRegistry || !demoPreviews) {
-            throw new PlumbError('PORTFOLIO_UNAVAILABLE', 'Authenticated V2 repair previews are unavailable.', 503);
-          }
           const assignment = demoRegistry.get(request.assignmentId);
           if (!assignment) throw new PlumbError('NOT_FOUND', 'Hedge assignment not found.', 404);
+          const runtime = v2Runtimes.get(assignment.venue);
+          if (!runtime) throw new PlumbError('PORTFOLIO_UNAVAILABLE', `${assignment.venue} is not configured.`, 503);
           const bounds: ExecutionBounds = {
             maxBookAgeMs: request.maxBookAgeMs as number,
             maxSlippageBps: request.maxSlippageBps,
@@ -333,8 +409,8 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
           };
           const action = request.action as 'REDUCE_SHORT' | 'REDUCE_SPOT';
           const result = action === 'REDUCE_SHORT'
-            ? await venue.repairQuote(assignment, bounds, env.BYBIT_TAKER_FEE_BPS || '5.5')
-            : await venue.spotRepairQuote(assignment, bounds, env.BYBIT_TAKER_FEE_BPS || '5.5');
+            ? await runtime.venue.repairQuote(assignment, bounds, runtime.feeBps)
+            : await runtime.venue.spotRepairQuote(assignment, bounds, runtime.feeBps);
           const { read, quote } = result;
           const createdAt = Date.now();
           const preview = demoPreviews.save({
@@ -347,17 +423,18 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
           return json(res, preview, 201);
         }
         if (route === '/v2/hedges' && !paperVenue) {
-          const request = await body(req, ['id', 'pairId', 'targetRatio', 'toleranceQty', 'driftThresholdQty', 'reservedSpotQty', 'ownsBothLegs']);
+          const request = await body(req, ['id', 'pairId', 'venue', 'targetRatio', 'toleranceQty', 'driftThresholdQty', 'reservedSpotQty', 'ownsBothLegs']);
           if (request.ownsBothLegs !== true || typeof request.id !== 'string' || typeof request.pairId !== 'string' ||
+              typeof request.venue !== 'string' ||
               typeof request.targetRatio !== 'string' || typeof request.toleranceQty !== 'string' ||
               typeof request.driftThresholdQty !== 'string' || typeof request.reservedSpotQty !== 'string') {
             throw new PlumbError('INVALID_ASSIGNMENT', 'Confirm ownership and provide exact string quantities.', 400);
           }
-          if (!demoRegistry) throw new PlumbError('DEMO_UNAVAILABLE', demoReason, 503);
-          const identity = venue instanceof BybitDemo ? venue.identity : 'fixture';
+          const identity = registrableVenues.get(request.venue);
+          if (!identity) throw new PlumbError('DEMO_UNAVAILABLE', 'The selected Demo venue is not configured.', 503);
           const registered = demoRegistry.register({
             id: request.id, pairId: request.pairId as HedgePairId, environment: 'AUTHENTICATED_DEMO',
-            venue: venue instanceof BybitDemo ? 'bybit-demo' : 'fixture-demo', accountId: identity,
+            venue: request.venue, accountId: identity,
             targetRatio: request.targetRatio, toleranceQty: request.toleranceQty,
             driftThresholdQty: request.driftThresholdQty, reservedSpotQty: request.reservedSpotQty,
           });
@@ -366,7 +443,10 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
         if (route === '/v2/hedges/remove' && !paperVenue) {
           const request = await body(req, ['id']);
           if (typeof request.id !== 'string') throw new PlumbError('INVALID_ASSIGNMENT', 'Assignment ID is required.', 400);
-          if (!demoRegistry?.remove(request.id)) throw new PlumbError('NOT_FOUND', 'Hedge assignment not found.', 404);
+          const active = [...v2Runtimes.values()].flatMap(runtime => runtime.execution.list())
+            .find(record => record.assignment.id === request.id && isUnresolvedV2(record));
+          if (active) throw new PlumbError('EXECUTION_LOCKED', 'Resolve the assignment execution before removing it.');
+          if (!demoRegistry.remove(request.id)) throw new PlumbError('NOT_FOUND', 'Hedge assignment not found.', 404);
           return json(res, { removed: true });
         }
         if (route === '/pair' && !paperVenue) {
@@ -374,22 +454,22 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
           if (request.pairId !== PAIR || request.ownsBothLegs !== true) {
             throw new PlumbError('INVALID_PAIR', 'Confirm ownership and assignment of both hedge legs.', 400);
           }
-          await selected.register();
-          return json(res, selected.peek());
+          await selected!.register();
+          return json(res, selected!.peek());
         }
         if (route === '/repair/preview') {
           const request = await body(req, ['pairId']);
           if (request.pairId !== PAIR) throw new PlumbError('INVALID_PAIR', 'This hedge pair is unsupported.', 400);
-          return json(res, await selected.preview(PAIR), 201);
+          return json(res, await selected!.preview(PAIR), 201);
         }
         if (route === '/repair/confirm') {
           const request = await body(req, ['ticketId', 'approve']);
           if (request.approve !== true) throw new PlumbError('APPROVAL_REQUIRED', 'Explicit approval is required.', 400);
-          return json(res, await selected.confirm(requiredId(request.ticketId)), 202);
+          return json(res, await selected!.confirm(requiredId(request.ticketId)), 202);
         }
         if (route === '/repair/cancel') {
           const request = await body(req, ['ticketId']);
-          await selected.cancel(requiredId(request.ticketId));
+          await selected!.cancel(requiredId(request.ticketId));
           return json(res, { cancelled: true });
         }
         if (route === '/scenario' && paperVenue) {
@@ -397,8 +477,8 @@ export function createApi({ dataDir, port, env, testVenue }: ApiOptions) {
           const action = request.action;
           if (action !== 'break' && action !== 'reset') throw new PlumbError('INVALID_REQUEST', 'Unknown scenario.', 400);
           const isolated = paperVenue;
-          await selected.changePaper(() => isolated.scenario(action));
-          return json(res, selected.peek());
+          await selected!.changePaper(() => isolated.scenario(action));
+          return json(res, selected!.peek());
         }
       }
       throw new PlumbError('NOT_FOUND', 'Route not found.', 404);

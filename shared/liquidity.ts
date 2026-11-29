@@ -96,7 +96,7 @@ export function quoteReduceShort(input: {
   now?: number;
 }): ReduceShortQuote {
   const now = input.now ?? Date.now();
-  if (!/^[A-Z0-9]{3,24}$/.test(input.symbol) || input.book.symbol !== input.symbol) {
+  if (!/^[A-Z0-9-]{3,32}$/.test(input.symbol) || input.book.symbol !== input.symbol) {
     throw new PlumbError('SOURCE_MISMATCH', 'The order book does not belong to the repair instrument.');
   }
   if (!Number.isSafeInteger(now) || !Number.isSafeInteger(input.book.observedAt) ||
@@ -145,7 +145,9 @@ export function quoteReduceShort(input: {
   const average = gross.div(qty);
   const spreadBps = bestAsk.minus(bestBid).div(mid).times(10_000);
   const slippageBps = average.minus(mid).div(mid).times(10_000);
-  const priceBound = mid.times(new D(1).plus(maxSlippageBps.div(10_000)));
+  const rawPriceBound = mid.times(new D(1).plus(maxSlippageBps.div(10_000)));
+  const priceStep = new D(positive(input.instrument.priceStep ?? '0.000000000000000001'));
+  const priceBound = rawPriceBound.div(priceStep).floor().times(priceStep);
   if (slippageBps.gt(maxSlippageBps) || worst.gt(priceBound)) {
     throw new PlumbError('SLIPPAGE_BOUND', 'Visible depth exceeds the configured execution-price bound.');
   }
@@ -242,7 +244,9 @@ export function quoteReduceSpot(input: {
   const average = gross.div(qty);
   const spreadBps = bestAsk.minus(bestBid).div(mid).times(10_000);
   const slippageBps = mid.minus(average).div(mid).times(10_000);
-  const priceFloor = mid.times(new D(1).minus(maxSlippageBps.div(10_000)));
+  const rawPriceFloor = mid.times(new D(1).minus(maxSlippageBps.div(10_000)));
+  const priceStep = new D(positive(input.instrument.priceStep ?? '0.000000000000000001'));
+  const priceFloor = rawPriceFloor.div(priceStep).ceil().times(priceStep);
   if (slippageBps.gt(maxSlippageBps) || worst.lt(priceFloor)) {
     throw new PlumbError('SLIPPAGE_BOUND', 'Visible bid depth exceeds the configured execution-price bound.');
   }

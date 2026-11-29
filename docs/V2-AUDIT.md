@@ -69,3 +69,9 @@ The fourth slice adds a pure order-book repair quote. It rejects stale, crossed,
 The fifth slice makes the risk foundation visible. The companion can register explicit BTC, ETH and SOL ownership, renders a risk-ranked authenticated portfolio, and exposes the durable event timeline and CSV export. The 576×288 Risk Radar supports swipe navigation and pair inspection with a directional stress estimate. Changed quantities trigger pair-specific authenticated execution reads; multiple fills are correlated together, while missing evidence remains `UNKNOWN_CAUSE`. Generalized V2 repair remains disabled.
 
 The sixth slice connects the quote engine to Bybit's public linear order book and a persistent V2 preview store. The companion exposes every user bound and labels the result read-only. Each 20-second ticket freezes the signed account observation, instrument constraints, depth walk, costs and expected residual; no V2 confirm or submit route exists yet.
+
+## Final integrated release state
+
+Later slices supersede the interim limitations above. Pair-scoped preview and submission are now connected to durable V2 execution for both repair directions. Bybit Demo and OKX Demo are routed as independent account-bound runtimes with separate credentials, journals, write switches and exact one-use grants. Both use IOC limit orders at approved absolute price boundaries; uncertain write outcomes reconcile by client identity and are never blindly retried.
+
+The hosted Paper build runs the same bounded quote, approval, evidence and fresh-state contract entirely in the browser. The official Even Hub Simulator completed Risk Radar → pair detail → quote → default Cancel → deliberate confirmation → verified receipt using simulator input events. The remaining operational gates are deliberately outside source completion: rotate any exposed credentials, authenticated-smoke-test each configured Demo venue, and request explicit authorization before any Demo exchange write.
