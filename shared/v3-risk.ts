@@ -38,6 +38,13 @@ export interface V3RiskInput {
   liquidation?: V3LiquidationObservation | null;
 }
 
+export interface V3VenueRiskObservation {
+  spotPrice: V3MarketPoint;
+  perpetualPrice: V3MarketPoint;
+  funding: V3FundingObservation | null;
+  liquidation: V3LiquidationObservation | null;
+}
+
 export interface V3RiskReport {
   relationshipId: string;
   asset: string;

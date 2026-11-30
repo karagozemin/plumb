@@ -1,0 +1,71 @@
+# PLUMB 3.0 release-candidate audit
+
+Audit date: 1 December 2026. Scope: post-submission `v3-development`. Result: **release candidate prepared, production promotion blocked by explicit external gates**.
+
+No Demo order was submitted during this audit. `main`, `v1.1.0`, `v2.0.0` and historical evidence were not changed.
+
+## Gate summary
+
+| Gate | Result | Evidence or limitation |
+|---|---|---|
+| Credential exposure check | **Blocked for Bybit** | Key and secret still match locally recorded one-way exposure fingerprints. No Bybit authenticated request was made. |
+| Write safety | **Passed** | Both venue write switches are false; both one-use grants are absent. |
+| OKX authenticated read | **Passed** | Fresh `0.996 ETH` spot / `0.996 ETH` short, 100% matched. |
+| Cross-venue authenticated calculation | **Blocked** | Requires a rotated Bybit credential and compatible same-asset legs; no public or Paper value was substituted. |
+| Funding and basis | **Passed for OKX** | Current exchange funding observation, explicit eight-hour interval and synchronized spot/swap tickers. |
+| Liquidation | **Passed for OKX** | Exchange-provided cross-margin value with explicit qualification; no isolated recomputation. |
+| Browser microphone capture | **Passed** | Real built-in Mac microphone signal at 48 kHz; raw audio was not retained. |
+| Browser speech recognition | **Unavailable** | Chrome exposed `en-US` as downloadable but rejected local-model installation; no transcript and no remote fallback. |
+| Physical G2 voice | **Unverified** | No physical glasses are owned. This does not block software packaging. |
+| Telegram Sentinel | **Unavailable** | Disabled and no bot/recipient/deep-link configuration exists; no delivery claim. |
+| Cryptographic audit | **Passed** | Independent CLI verification of a non-empty seven-entry SHA-256 chain. |
+| Tests and dependency security | **Passed** | 109/109 deterministic tests; `npm audit` reports zero vulnerabilities. |
+| Hosted UX | **Passed** | Full browser recovery, reset, desktop/mobile and reduced-motion regression. |
+| Official simulator | **Passed for non-voice flow** | Monitor, drift, detail, preview, default Cancel, deliberate confirmation, verified receipt and exit. |
+| Continuous authenticated V3 recording | **Blocked** | Requires credential rotation, actual recognized voice or an explicitly configured provider, a fresh drift and exact order authorization. |
+
+## Financial correctness
+
+- Quantity ownership is venue/account/instrument scoped and duplicate wallet or position allocations fail closed.
+- Contract quantities are converted to base units before comparison.
+- Timestamp age and cross-venue skew are mandatory inputs.
+- Directional exposure, target mismatch, basis, funding, liquidation and scenario stress remain distinct outputs.
+- OKX funding uses the exchange rate and schedule. The estimated payment is labeled from the short-leg perspective and is not a prediction.
+- Cross-margin liquidation distance uses the venue value. PLUMB does not pretend it is an isolated-margin calculation.
+- Repair candidates must pass precision, inventory, permissions, book age, slippage, fee and notional bounds.
+- Durable intent precedes submit. Duplicate confirmation returns the same execution; ambiguous outcomes reconcile by client identity without resubmission.
+- Partial fills expose residual risk and never generate an automatic follow-up.
+
+## Security
+
+- `.env` remains ignored and no credential value appears in tracked source, hosted assets or evidence.
+- Hosted builds contain no Demo route, exchange host, bot token or speech-provider key.
+- Unlock tokens, API secrets, authorization headers and raw audio are excluded from the audit chain.
+- Optional remote speech requires HTTPS plus explicit consent. Failure to install local speech does not silently enable remote recognition.
+- Sentinel is notification-only and contains no approval or execution endpoint.
+- Dependency audit found zero vulnerabilities at the time of this audit.
+
+## Performance evidence
+
+Three actual OKX read-only runs measured 596, 332 and 1,025 ms from the local process. Instrumentation counted nine REST requests per run; portfolio and risk groups were parallelized. This is not an exchange-order or hardware-latency claim.
+
+The final Paper simulator run measured 3,263 ms from break gesture to OCR-confirmed alert and 287 ms from approval to OCR-confirmed restored frame. Both measurements include automation delay, polling, framebuffer capture and OCR.
+
+## Repair preparation boundary
+
+The authenticated OKX hedge is currently balanced, so PLUMB correctly refuses to invent a repair proposal. A reproducible controlled demonstration can use a separate manual `0.004 ETH` OKX Demo spot sale, moving the observed relationship from `0.996 / 0.996 ETH` to approximately `0.992 / 0.996 ETH`. Only after a fresh signed read may PLUMB create the exact `0.004 ETH` reduce-short candidate, walk the current book and request authorization for that immutable quote.
+
+The controlled spot sale and subsequent reduce-only repair are two separate exchange writes. Neither is authorized by this document or by prior authorization. Each programmatic write requires a new, exact user authorization immediately before submission.
+
+## Release decision
+
+The software and credential-free artifacts form a testable PLUMB 3.0 release candidate. Do **not** publish `v3.0.0`, deploy it to production or merge it to `main` until:
+
+1. Bybit Demo credentials are rotated and authenticated reads succeed.
+2. A compatible actual cross-venue relationship is observed or the capability remains explicitly partial.
+3. The controlled Demo drift exists and the exact repair quote is reviewed.
+4. The user explicitly authorizes that exact Demo order.
+5. Independent order, fill, refreshed account and audit-chain evidence agree.
+6. The continuous simulator recording is captured without credential exposure.
+
+Machine-readable read-only evidence: [v3-final-readonly.json](evidence/v3-final-readonly.json). Full verification record: [V3-VERIFICATION.md](V3-VERIFICATION.md).

@@ -89,9 +89,12 @@ test('OKX Demo adapter pins simulation headers, signs exact paths and preserves 
       case '/api/v5/account/balance': data = [balance]; break;
       case '/api/v5/account/positions': data = [{
         instId: 'BTC-USDT-SWAP', instType: 'SWAP', posSide: 'net', mgnMode: 'cross', pos: '-8',
+        liqPx: '66000', markPx: '60000',
       }]; break;
       case '/api/v5/public/instruments': data = [url.searchParams.get('instType') === 'SPOT' ? spot : contract]; break;
       case '/api/v5/market/ticker': data = [{ instId: url.searchParams.get('instId'), last: '60000', ts: String(now) }]; break;
+      case '/api/v5/public/funding-rate': data = [{ instId: 'BTC-USDT-SWAP', fundingRate: '0.0001',
+        fundingTime: String(now + 3_600_000), nextFundingTime: String(now + 9 * 3_600_000) }]; break;
       case '/api/v5/market/books': data = [{
         ts: String(now), bids: [['59990', '10', '0', '1']], asks: [['60010', '10', '0', '1']],
       }]; break;
@@ -123,6 +126,20 @@ test('OKX Demo adapter pins simulation headers, signs exact paths and preserves 
   const reads = await venue.readAssignedHedges([hedge]);
   assert.equal(reads[0]?.observation.spotQty, '0.06');
   assert.equal(reads[0]?.observation.shortQty, '0.08');
+  const risk = await venue.readV3RiskObservation(hedge);
+  assert.deepEqual({ ...risk,
+    funding: risk.funding && { ...risk.funding, observedAt: now },
+    liquidation: risk.liquidation && { ...risk.liquidation, observedAt: now },
+  }, {
+    spotPrice: { price: '60000', observedAt: now, source: 'OKX_SPOT_TICKER' },
+    perpetualPrice: { price: '60000', observedAt: now, source: 'OKX_SWAP_TICKER' },
+    funding: { rate: '0.0001', intervalHours: 8, nextFundingAt: now + 9 * 3_600_000,
+      observedAt: now, source: 'OKX_PUBLIC_FUNDING_RATE', kind: 'CURRENT' },
+    liquidation: { liquidationPrice: '66000', markPrice: '60000', observedAt: now,
+      source: 'OKX_DEMO_ACCOUNT_POSITION', marginMode: 'CROSS' },
+  });
+  assert.ok(risk.funding!.observedAt >= now);
+  assert.ok(risk.liquidation!.observedAt >= now);
   const preview = await venue.repairQuote(hedge, {
     maxBookAgeMs: 2_000, maxSlippageBps: '50', maxFeeBps: '20', maxNotionalUsdt: '5000',
   }, '5');

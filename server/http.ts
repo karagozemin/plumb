@@ -236,6 +236,14 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues, testTra
       executionId: execution.id, observation: execution.after, risk: execution.afterRisk,
     }, execution.updatedAt);
   }
+  for (const event of demoEvents.list()) {
+    demoAudit.appendOnce(event.type === 'BASELINE' ? 'RISK_OBSERVATION' : 'DRIFT_EVIDENCE', event.id,
+      { assignmentId: event.assignmentId, type: event.type, cause: event.cause, occurredAt: event.occurredAt,
+        evidenceIds: event.evidenceIds, afterRisk: event.afterRisk }, event.recordedAt);
+  }
+  for (const runtime of v2Runtimes.values()) {
+    for (const execution of runtime.execution.list()) auditExecution(execution);
+  }
   const stopDemoStream = demo && venue instanceof BybitDemo && key && secret && env.BYBIT_DEMO_WS === 'true'
     ? watchDemoAccount(key, secret, () => demo?.venueChanged())
     : undefined;

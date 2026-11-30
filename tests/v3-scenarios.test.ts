@@ -15,6 +15,8 @@ test('Judge Mode exposes ten unique, explicitly evidenced Paper scenarios', () =
 test('venue capability matrix never promotes unimplemented expansion venues', () => {
   assert.equal(VENUE_CAPABILITIES.find(value => value.venue === 'Bybit')?.fillReconciliation, 'VERIFIED_DEMO');
   assert.equal(VENUE_CAPABILITIES.find(value => value.venue === 'OKX')?.reduceOnly, 'VERIFIED_DEMO');
+  assert.equal(VENUE_CAPABILITIES.find(value => value.venue === 'OKX')?.funding, 'VERIFIED_DEMO');
+  assert.equal(VENUE_CAPABILITIES.find(value => value.venue === 'OKX')?.liquidation, 'VERIFIED_DEMO');
   for (const venue of ['Binance', 'Coinbase', 'Interactive Brokers']) {
     const record = VENUE_CAPABILITIES.find(value => value.venue === venue);
     assert.ok(record);

@@ -9,7 +9,7 @@ Legend: `[x]` verified, `[~]` implemented but not externally verified, `[ ]` una
 - [x] Inspect installed SDK/simulator audio and gesture contracts.
 - [x] Audit Sōba, EYELINE and Glask without copying code or identity.
 - [x] Document architecture, audit and dependency order.
-- [ ] Confirm previously exposed exchange credentials are revoked before the next authenticated write.
+- [ ] Bybit rotation check failed closed: key and secret still match the recorded exposure fingerprints. Unlock token is rotated and all write gates/grants remain disabled.
 
 ## 1. Shared correctness primitives
 
@@ -23,9 +23,9 @@ Legend: `[x]` verified, `[~]` implemented but not externally verified, `[ ]` una
 ## 2. Integrated product slices
 
 - [~] G2 push-to-talk lifecycle with timeout, cleanup and visible state — SDK envelope routing and lifecycle are unit verified; end-to-end simulator microphone input and physical G2 remain unverified.
-- [x] Browser mic and typed fallback with explicit source labels.
+- [~] Browser microphone capture and typed fallback are verified with explicit source labels; on-device speech recognition remains unavailable because Chrome rejected the downloadable `en-US` model.
 - [~] Cross-exchange hedge detail and per-leg freshness — deterministic Paper scenario and core implemented; authenticated cross-venue read not yet verified.
-- [~] Funding, basis, liquidation and stress inspection cards — deterministic scenario views implemented; venue-authenticated observations pending.
+- [~] Funding, basis, liquidation and stress inspection cards — deterministic views plus authenticated OKX Demo observations verified; Bybit remains blocked by credential rotation.
 - [x] Executable repair alternatives with residual and failure outcomes.
 - [x] Immutable proposal selection with default Cancel.
 
@@ -50,5 +50,5 @@ Legend: `[x]` verified, `[~]` implemented but not externally verified, `[ ]` una
 
 - [ ] Physical G2 microphone and gesture test — remains unverified until performed.
 - [ ] Explicitly authorized Demo write using rotated credentials.
-- [ ] Independent fill/account verification and evidence export.
+- [~] Historical OKX fill/account records were migrated into and independently verified through the V3 audit chain; a new V3 execution still requires authorization.
 - [~] Professional V3 walkthrough and technical documentation are complete; a final video, authenticated V3 evidence and release promotion remain gated.

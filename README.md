@@ -28,6 +28,8 @@
   &nbsp;·&nbsp;
   <a href="docs/V3-WALKTHROUGH.md">V3 walkthrough</a>
   &nbsp;·&nbsp;
+  <a href="docs/V3-FINAL-AUDIT.md">V3 RC audit</a>
+  &nbsp;·&nbsp;
   <a href="docs/ARCHITECTURE.md"><strong>Architecture</strong></a>
   &nbsp;·&nbsp;
   <a href="docs/DEMO-PROOF.md">Verification evidence</a>
@@ -178,6 +180,7 @@ The browser receives normalized account state and the independent unlock code. T
 | [`docs/V3-ARCHITECTURE.md`](docs/V3-ARCHITECTURE.md) | Voice boundary, cross-venue ownership, typed risk, audit and execution trust zones. |
 | [`docs/V3-VERIFICATION.md`](docs/V3-VERIFICATION.md) | Exact V3 gates, package hash, simulator evidence and honest external limitations. |
 | [`docs/V3-WALKTHROUGH.md`](docs/V3-WALKTHROUGH.md) | Judge path, G2 flow, capability classification and complete reproduction commands. |
+| [`docs/V3-FINAL-AUDIT.md`](docs/V3-FINAL-AUDIT.md) | Final security, financial, performance and UX audit with exact promotion blockers. |
 | [`docs/DEMO-PROOF.md`](docs/DEMO-PROOF.md) | Simulator frames, authenticated Demo evidence, and reproduction instructions. |
 
 ## Evidence and scope
@@ -193,4 +196,4 @@ The browser receives normalized account state and the independent unlock code. T
 
 The preserved v1.1.0 suite contains 36 passing tests. PLUMB 2.0 has 78 deterministic behavioral tests plus strict type checking, production/hosted packaging, a real-browser Paper V2 regression, and official Even Hub Simulator input runs. Both Bybit Demo and OKX Demo have authenticated, independently reconciled recovery evidence. The [redacted OKX run](docs/evidence/okx-run.json) records a real Demo drift, bounded reduce-only fill and refreshed 100% matched account without credentials.
 
-PLUMB 3.0 development currently passes 108 deterministic tests and adds typed basis, funding, venue-provided liquidation context and scenario stress without collapsing unlike risks into one score. Physical G2 voice, end-to-end simulator microphone input, and a new V3 authenticated write remain outside the verified evidence set; the exact boundary is recorded in [V3 verification](docs/V3-VERIFICATION.md).
+PLUMB 3.0 development currently passes 109 deterministic tests and adds typed basis, funding, venue-provided liquidation context and scenario stress without collapsing unlike risks into one score. Physical G2 voice, end-to-end simulator microphone input, and a new V3 authenticated write remain outside the verified evidence set; the exact boundary is recorded in [V3 verification](docs/V3-VERIFICATION.md).

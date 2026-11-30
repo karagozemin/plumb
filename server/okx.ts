@@ -10,6 +10,7 @@ import type { Fill, Instrument, OrderEvidence, OrderState } from '../shared/type
 import { PlumbError } from '../shared/types.ts';
 import type { V2ExecutionVenue } from '../shared/v2-execution.ts';
 import type { AccountExecutionEvidence } from '../shared/events.ts';
+import type { V3VenueRiskObservation } from '../shared/v3-risk.ts';
 
 export const OKX_DEMO_HOST = 'https://openapi.okx.com';
 
@@ -297,6 +298,49 @@ export class OkxDemo implements V2ExecutionVenue {
         instrument: spec.instrument,
       };
     });
+  }
+
+  async readV3RiskObservation(assignment: HedgeAssignment): Promise<V3VenueRiskObservation> {
+    const pair = this.bound(assignment);
+    const spotId = okxSpot(pair);
+    const swapId = okxSwap(pair);
+    const [spotWire, swapWire, fundingWire, positionWire] = await Promise.all([
+      this.request('/api/v5/market/ticker', { instId: spotId }, undefined, false),
+      this.request('/api/v5/market/ticker', { instId: swapId }, undefined, false),
+      this.request('/api/v5/public/funding-rate', { instId: swapId }, undefined, false),
+      this.request('/api/v5/account/positions', { instId: swapId }),
+    ]);
+    const spot = one(spotWire.data);
+    const swap = one(swapWire.data);
+    const funding = one(fundingWire.data);
+    if (spot.instId !== spotId || swap.instId !== swapId || funding.instId !== swapId) return invalid();
+    const fundingAt = timestamp(funding.fundingTime);
+    const nextFundingAt = funding.nextFundingTime === '' || funding.nextFundingTime === undefined
+      ? null : timestamp(funding.nextFundingTime);
+    const intervalHours = nextFundingAt !== null && nextFundingAt > fundingAt
+      ? (nextFundingAt - fundingAt) / 3_600_000 : null;
+    if (intervalHours !== null && (!Number.isFinite(intervalHours) || intervalHours > 24)) return invalid();
+    if (positionWire.data.length > 1) unsupported(`Only one net ${swapId} position can supply liquidation context.`);
+    const position = positionWire.data[0];
+    let liquidation: V3VenueRiskObservation['liquidation'] = null;
+    if (position) {
+      if (position.instId !== swapId || position.posSide !== 'net') return invalid();
+      const mode = text(position.mgnMode);
+      if (!['isolated', 'cross'].includes(mode)) unsupported(`Unsupported OKX margin mode for ${swapId}.`);
+      liquidation = {
+        liquidationPrice: position.liqPx === '' || position.liqPx === undefined ? null : positive(position.liqPx),
+        markPrice: position.markPx === '' || position.markPx === undefined ? positive(swap.last) : positive(position.markPx),
+        observedAt: positionWire.at, source: 'OKX_DEMO_ACCOUNT_POSITION',
+        marginMode: mode === 'isolated' ? 'ISOLATED' : 'CROSS',
+      };
+    }
+    return {
+      spotPrice: { price: positive(spot.last), observedAt: timestamp(spot.ts), source: 'OKX_SPOT_TICKER' },
+      perpetualPrice: { price: positive(swap.last), observedAt: timestamp(swap.ts), source: 'OKX_SWAP_TICKER' },
+      funding: { rate: decimal(funding.fundingRate, true), intervalHours, nextFundingAt,
+        observedAt: fundingWire.at, source: 'OKX_PUBLIC_FUNDING_RATE', kind: 'CURRENT' },
+      liquidation,
+    };
   }
 
   async executionEvidence(assignment: HedgeAssignment, startedAt: number,

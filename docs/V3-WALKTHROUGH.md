@@ -74,7 +74,7 @@ Canonical SHA-256 chaining makes mutation detectable. It does not convert a loca
 
 | Capability | Classification | Evidence |
 |---|---|---|
-| V3 registry, risk, optimizer, stream state, voice grammar and audit chain | Implemented and tested | 108 deterministic tests |
+| V3 registry, risk, optimizer, stream state, voice grammar and audit chain | Implemented and tested | 109 deterministic tests |
 | Hosted ten-scenario Judge Mode | Implemented and browser verified | Headless desktop/mobile regression |
 | Normal G2 risk and repair navigation | Implemented and simulator verified | Official simulator framebuffer/OCR run |
 | G2 PCM lifecycle | Implemented and unit verified | SDK envelope, timeout, cleanup and zeroization tests |

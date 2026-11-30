@@ -9,6 +9,20 @@ type LocalRecognition = EventTarget & {
   abort(): void;
 };
 type RecognitionEvent = Event & { results: ArrayLike<ArrayLike<{ transcript: string }>> };
+type LocalRecognitionConstructor = (new () => LocalRecognition) & {
+  available?(options: { langs: string[]; processLocally: true }): Promise<string>;
+  install?(options: { langs: string[] }): Promise<boolean>;
+};
+
+export async function ensureOnDeviceSpeech(Speech: LocalRecognitionConstructor): Promise<boolean> {
+  if (typeof Speech.available !== 'function') return true;
+  const options = { langs: ['en-US'], processLocally: true as const };
+  const before = await Speech.available(options);
+  if (before === 'available') return true;
+  if (before !== 'downloadable' || typeof Speech.install !== 'function') return false;
+  if (!await Speech.install({ langs: options.langs })) return false;
+  return await Speech.available(options) === 'available';
+}
 
 export function answerPaperQuestion(question: string, status: HedgeStatus): string {
   const safe = question.trim().toLowerCase().replace(/[?.!]$/, '');
@@ -43,8 +57,8 @@ export function installPaperQueries(root: HTMLElement, lens: LensController): vo
     output.textContent = answerPaperQuestion(input.value, lens.status);
   });
   const scope = window as Window & {
-    SpeechRecognition?: new () => LocalRecognition;
-    webkitSpeechRecognition?: new () => LocalRecognition;
+    SpeechRecognition?: LocalRecognitionConstructor;
+    webkitSpeechRecognition?: LocalRecognitionConstructor;
   };
   const Speech = scope.SpeechRecognition ?? scope.webkitSpeechRecognition;
   if (!Speech) return;
@@ -68,13 +82,20 @@ export function installPaperQueries(root: HTMLElement, lens: LensController): vo
     mic.disabled = false;
     if (output.textContent === 'Listening on this device…') output.textContent = 'No question captured.';
   });
-  mic.addEventListener('click', () => {
+  mic.addEventListener('click', async () => {
     try {
+      mic.disabled = true;
+      output.textContent = 'Checking the on-device English speech model…';
+      if (!await ensureOnDeviceSpeech(Speech)) {
+        output.textContent = 'On-device English speech is unavailable. Type one of the supported questions.';
+        mic.disabled = false;
+        return;
+      }
       recognition.start();
       output.textContent = 'Listening on this device…';
-      mic.disabled = true;
     } catch {
       output.textContent = 'On-device speech is unavailable. Type one of the supported questions.';
+      mic.disabled = false;
     }
   });
   window.addEventListener('pagehide', () => recognition.abort());
