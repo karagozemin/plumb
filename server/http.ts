@@ -27,6 +27,7 @@ import { ConfiguredPcmTranscriber } from './transcription.ts';
 import type { PcmTranscriber } from './transcription.ts';
 import type { VoiceInputSource } from '../shared/voice.ts';
 import { AuditChain, verifyAuditChain } from './audit-chain.ts';
+import { configuredSentinel } from './sentinel.ts';
 
 interface ApiOptions {
   dataDir: string;
@@ -154,6 +155,7 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues, testTra
   const demoRegistry = new HedgeRegistryStore(v2Store);
   const demoEvents = new RiskEventJournal(v2Store);
   const demoAudit = new AuditChain(v2Store);
+  const sentinel = configuredSentinel(env, v2Store);
   const transcriber = testTranscriber ?? new ConfiguredPcmTranscriber(env);
   const demoPortfolioStore: KeyValueStore = v2Store;
   const demoPreviews = new V2PreviewStore(v2Store);
@@ -383,6 +385,13 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues, testTra
                 { assignmentId: event.assignmentId, type: event.type, cause: event.cause, occurredAt: event.occurredAt,
                   evidenceIds: event.evidenceIds, afterRisk: event.afterRisk }, event.recordedAt);
               recorded.add(event.id);
+              if (sentinel && event.type !== 'BASELINE') {
+                const alertType = event.type === 'STALE' || event.type === 'DISCONNECTED' ? 'ACCOUNT_STALE' : 'HEDGE_DRIFT';
+                void sentinel.notify({ id: event.id, type: alertType, relationshipId: event.assignmentId,
+                  title: alertType === 'ACCOUNT_STALE' ? 'PLUMB account data warning' : 'PLUMB hedge drift',
+                  summary: event.explanation, observedAt: event.recordedAt,
+                  exposureQuote: event.afterRisk.netUsdt ?? undefined, evidenceIds: event.evidenceIds }).catch(() => undefined);
+              }
             }
             next[assignment.id] = observation;
           }
@@ -437,6 +446,12 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues, testTra
           if (execution.after) demoAudit.appendOnce('FINAL_ACCOUNT_OBSERVATION', `account:${execution.id}`, {
             executionId: execution.id, observation: execution.after, risk: execution.afterRisk,
           }, execution.updatedAt);
+          if (sentinel && ['VERIFIED', 'RESIDUAL_EXPOSURE', 'REJECTED', 'CANCELLED'].includes(execution.state)) {
+            void sentinel.notify({ id: `receipt:${execution.id}`, type: 'EXECUTION_RECEIPT',
+              relationshipId: execution.assignment.id, title: 'PLUMB execution receipt',
+              summary: `${execution.state.replaceAll('_', ' ')} · ${execution.filledQty} filled. ${execution.note}`,
+              observedAt: execution.updatedAt, evidenceIds: execution.fills.map(fill => fill.id) }).catch(() => undefined);
+          }
           return json(res, execution, 202);
         }
         if (route === '/v2/repair/preview' && !paperVenue) {

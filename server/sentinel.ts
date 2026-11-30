@@ -112,3 +112,32 @@ export class TelegramTransport implements SentinelTransport {
     return `telegram:${result.result!.message_id}`;
   }
 }
+
+function integer(value: string | undefined, fallback: number, name: string, min: number, max: number): number {
+  const parsed = value === undefined || value === '' ? fallback : Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < min || parsed > max) {
+    throw new PlumbError('INVALID_SENTINEL_CONFIG', `${name} is invalid.`);
+  }
+  return parsed;
+}
+
+export function configuredSentinel(env: NodeJS.ProcessEnv, store: KeyValueStore): SentinelNotifier | null {
+  if (env.PLUMB_SENTINEL_ENABLED !== 'true') return null;
+  const token = env.TELEGRAM_BOT_TOKEN;
+  const recipient = env.TELEGRAM_RECIPIENT_ID;
+  const companionUrl = env.PLUMB_SENTINEL_COMPANION_URL;
+  if (!token || !recipient || !companionUrl) {
+    throw new PlumbError('INVALID_SENTINEL_CONFIG', 'Enabled Sentinel requires a bot token, recipient and HTTPS companion URL.');
+  }
+  const quietConfigured = [env.PLUMB_SENTINEL_QUIET_START_MINUTE, env.PLUMB_SENTINEL_QUIET_END_MINUTE,
+    env.PLUMB_SENTINEL_UTC_OFFSET_MINUTES].some(value => value !== undefined && value !== '');
+  const quietHours = quietConfigured ? {
+    startMinute: integer(env.PLUMB_SENTINEL_QUIET_START_MINUTE, 0, 'Quiet-hour start', 0, 1_439),
+    endMinute: integer(env.PLUMB_SENTINEL_QUIET_END_MINUTE, 1_440, 'Quiet-hour end', 1, 1_440),
+    utcOffsetMinutes: integer(env.PLUMB_SENTINEL_UTC_OFFSET_MINUTES, 0, 'UTC offset', -840, 840),
+  } : null;
+  return new SentinelNotifier(store, new TelegramTransport(token), recipient, {
+    cooldownMs: integer(env.PLUMB_SENTINEL_COOLDOWN_MS, 300_000, 'Sentinel cooldown', 0, 86_400_000),
+    minAbsoluteExposureQuote: env.PLUMB_SENTINEL_MIN_EXPOSURE_USDT || '100', quietHours, companionUrl,
+  });
+}

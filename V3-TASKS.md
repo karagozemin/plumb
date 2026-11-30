@@ -32,7 +32,7 @@ Legend: `[x]` verified, `[~]` implemented but not externally verified, `[ ]` una
 ## 3. Infrastructure and companion surfaces
 
 - [~] Snapshot/delta stream state with sequence, dedupe, backoff and polling fallback — core tested; venue stream bindings pending.
-- [~] Telegram alerts with identity binding, cooldown, quiet hours and no authorization path — server transport/policy tested; operator configuration pending.
+- [x] Opt-in Telegram drift/stale/receipt alerts with validated configuration, threshold, cooldown, quiet hours, deep links and no authorization path.
 - [x] Explicit per-venue capability matrix.
 - [x] Investigate Binance, Coinbase and IBKR official sandboxes; none is claimed implemented. See `docs/V3-VENUES.md`.
 
@@ -44,7 +44,7 @@ Legend: `[x]` verified, `[~]` implemented but not externally verified, `[ ]` una
 - [x] Voice ambiguity and malicious-command tests.
 - [x] Hosted browser regression and official simulator regression.
 - [x] Local production, hosted and official Even Hub packages.
-- [~] GitHub CI includes `v3-development`; remote result is pending the branch push.
+- [x] GitHub CI passed tests, production/hosted builds, official package build and hosted secret scan on `v3-development` ([run 46513912076](https://github.com/karagozemin/plumb/actions/runs/46513912076)).
 
 ## 5. External verification and release
 

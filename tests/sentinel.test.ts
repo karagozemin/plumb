@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SentinelNotifier } from '../server/sentinel.ts';
+import { configuredSentinel, SentinelNotifier } from '../server/sentinel.ts';
 import { memory } from './fixtures.ts';
 
 const alert = { id: 'drift:1', type: 'HEDGE_DRIFT' as const, relationshipId: 'btc-cross', title: 'BTC hedge drift',
@@ -27,4 +27,12 @@ test('Sentinel enforces thresholds, quiet hours and recipient validation', async
   assert.equal((await quiet.notify(alert, 2_000)).reason, 'QUIET_HOURS');
   assert.throws(() => new SentinelNotifier(memory(), transport, 'not-a-chat', { cooldownMs: 0,
     minAbsoluteExposureQuote: '0', quietHours: null, companionUrl: 'https://plumb-g2.vercel.app/' }), /recipient/);
+});
+
+test('Sentinel runtime configuration is opt-in, complete and secret-safe', () => {
+  assert.equal(configuredSentinel({}, memory()), null);
+  assert.throws(() => configuredSentinel({ PLUMB_SENTINEL_ENABLED: 'true' }, memory()), /requires a bot token/);
+  const fixtureToken = ['123456', 'abcdefghijklmnopqrstuvwxyzABCDE'].join(':');
+  assert.throws(() => configuredSentinel({ PLUMB_SENTINEL_ENABLED: 'true', TELEGRAM_BOT_TOKEN: fixtureToken,
+    TELEGRAM_RECIPIENT_ID: '123456789', PLUMB_SENTINEL_COMPANION_URL: 'http://localhost' }, memory()), /HTTPS/);
 });

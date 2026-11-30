@@ -7,20 +7,21 @@ Status date: 2026-12-01. Branch: `v3-development`. This record describes post-su
 | Gate | Result |
 |---|---|
 | Strict TypeScript | Passed |
-| Deterministic test suite | 106/106 passed |
+| Deterministic test suite | 108/108 passed |
 | Local production build | Passed |
 | Credential-free hosted build | Passed |
 | Official Even Hub package build | Passed |
 | Hosted browser regression | Passed at desktop and 320/390/768/1024 px layouts |
 | Official Even Hub Simulator regression | Passed monitor, drift, detail, preview, default-cancel, deliberate confirm, verified receipt and exit |
 | Diff whitespace validation | Passed |
+| GitHub Actions | Passed tests, builds, package and hosted secret scan ([run 46513912076](https://github.com/karagozemin/plumb/actions/runs/46513912076)) |
 
-The official simulator run was Paper-only and used no exchange credential or write. The final local run measured 2,853 ms from the break gesture to the OCR-confirmed alert frame and 293 ms from approval to the OCR-confirmed restored frame. These are development-machine measurements that include input delay, polling, framebuffer capture and OCR; they are not physical-hardware performance claims.
+The official simulator run was Paper-only and used no exchange credential or write. The final local run measured 2,971 ms from the break gesture to the OCR-confirmed alert frame and 280 ms from approval to the OCR-confirmed restored frame. These are development-machine measurements that include input delay, polling, framebuffer capture and OCR; they are not physical-hardware performance claims.
 
-The generated `PLUMB.ehpk` is 377,006 bytes with SHA-256:
+The generated `PLUMB.ehpk` is 377,760 bytes with SHA-256:
 
 ```text
-e134b70c71face6c2004cbf7b3ec342bd1e42b5ee44b26203748a2c5618be84c
+9f2d20223316338f366ff144b9261b3fc0ccab1f826f60ea9de983f681f8389e
 ```
 
 ## Voice evidence boundary

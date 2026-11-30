@@ -143,6 +143,10 @@ openssl rand -hex 32
 | `HEDGE_TOLERANCE_BTC` | Quantity tolerance. The default is exact matching. |
 | `PAPER_PUBLIC_PRICE` | Optional public index quote for local Paper Demo. The reproducible default is `false`. |
 | `ALLOWED_ORIGIN` | Optional additional exact origin for a local integration. |
+| `PLUMB_STT_ENDPOINT` / `PLUMB_STT_API_KEY` | Optional HTTPS transcription provider; disabled unless explicit remote-transcription consent is also true. |
+| `PLUMB_SENTINEL_ENABLED` | Opt-in Telegram drift, stale-data and terminal-receipt notifications; defaults to `false` and has no authorization route. |
+| `TELEGRAM_BOT_TOKEN` / `TELEGRAM_RECIPIENT_ID` | Server-only Sentinel delivery identity; never exposed to the browser or audit export. |
+| `PLUMB_SENTINEL_COMPANION_URL` | Exact HTTPS inspection deep link used in notifications. |
 
 Restart the server, select **Demo Portfolio**, unlock the local session, and register each owned pair against Bybit Demo or OKX Demo. PLUMB supports assigned BTC, ETH and SOL spot balances against normal one-way/net linear perpetual shorts. Borrowing, collateral or portfolio use, frozen inventory, conflicting orders, unsupported position modes, stale data and ambiguous observations block repair.
 
@@ -185,4 +189,4 @@ The browser receives normalized account state and the independent unlock code. T
 
 The preserved v1.1.0 suite contains 36 passing tests. PLUMB 2.0 has 78 deterministic behavioral tests plus strict type checking, production/hosted packaging, a real-browser Paper V2 regression, and official Even Hub Simulator input runs. Both Bybit Demo and OKX Demo have authenticated, independently reconciled recovery evidence. The [redacted OKX run](docs/evidence/okx-run.json) records a real Demo drift, bounded reduce-only fill and refreshed 100% matched account without credentials.
 
-PLUMB 3.0 development currently passes 106 deterministic tests and adds typed basis, funding, venue-provided liquidation context and scenario stress without collapsing unlike risks into one score. Physical G2 voice, end-to-end simulator microphone input, and a new V3 authenticated write remain outside the verified evidence set; the exact boundary is recorded in [V3 verification](docs/V3-VERIFICATION.md).
+PLUMB 3.0 development currently passes 108 deterministic tests and adds typed basis, funding, venue-provided liquidation context and scenario stress without collapsing unlike risks into one score. Physical G2 voice, end-to-end simulator microphone input, and a new V3 authenticated write remain outside the verified evidence set; the exact boundary is recorded in [V3 verification](docs/V3-VERIFICATION.md).

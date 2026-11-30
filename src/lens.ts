@@ -152,11 +152,46 @@ export class LensController {
   private async applyVoiceIntent(intent: VoiceIntent): Promise<void> {
     const items = this.portfolioState?.items ?? [];
     if (intent.kind === 'CANCEL') { this.clearVoice(); return; }
-    if (intent.kind === 'BIGGEST_RISK' || intent.kind === 'SHOW_PORTFOLIO') {
+    if (intent.kind === 'BIGGEST_RISK') {
       this.selectedHedge = 0; this.page = 'home';
+      const risk = items[0];
+      this.voiceMessage = risk
+        ? `${risk.asset} ranks first · ${compact(risk.netUsdt)} USDT net · ${risk.state.replaceAll('_', ' ')}`
+        : `BTC hedge · ${compact(this.status.risk.netUsdt)} USDT net`;
+    } else if (intent.kind === 'SHOW_PORTFOLIO') {
+      this.page = 'home';
+      this.voiceMessage = items.length
+        ? `${items.length} hedges · ${this.portfolioState!.drifted} drifted · ${compact(this.portfolioState!.totalAbsoluteNetUsdt)} USDT absolute net`
+        : `One BTC hedge · ${this.status.risk.state.replaceAll('_', ' ')}`;
     } else if (intent.kind === 'SHOW_HEDGE') {
       const index = items.findIndex(item => item.asset === intent.asset);
-      if (index >= 0) { this.selectedHedge = index; this.page = 'radar-detail'; }
+      if (index >= 0) {
+        this.selectedHedge = index; this.page = 'radar-detail';
+        const risk = items[index]!;
+        this.voiceMessage = `${risk.asset} · spot ${risk.spotQty ?? 'unavailable'} · short ${risk.shortQty ?? 'unavailable'} · ${percent(risk.matchedPct)} matched`;
+      } else if (intent.asset === 'BTC' && this.status.snapshot) {
+        this.page = 'detail';
+        this.voiceMessage = `BTC · spot ${this.status.snapshot.spotQty} · short ${this.status.snapshot.shortQty} · ${percent(this.status.risk.matchedPct)} matched`;
+      } else this.voiceMessage = `${intent.asset} hedge is not registered.`;
+    } else if (intent.kind === 'WHY_BROKEN' || intent.kind === 'WHAT_CHANGED') {
+      this.voiceMessage = this.status.incident ?? this.status.reason ??
+        (this.status.risk.state === 'BALANCED' ? 'No current hedge break is detected.' : 'No verified change evidence is available.');
+    } else if (intent.kind === 'STRESS') {
+      const risk = items.find(item => item.asset === intent.asset);
+      const stress = risk?.stress.find(value => value.shockPct === intent.shockPct);
+      if (stress) this.voiceMessage = `${intent.asset} +${intent.shockPct}% directional estimate · ${compact(stress.estimatedDirectionalPnlUsdt)} USDT`;
+      else if (intent.asset === 'BTC' && this.status.risk.stressUsdt !== null) {
+        this.voiceMessage = `BTC +${intent.shockPct}% directional estimate · ${compact(this.status.risk.stressUsdt)} USDT`;
+      } else this.voiceMessage = `${intent.asset} stress is unavailable without fresh assigned observations.`;
+    } else if (intent.kind === 'LIQUIDATION_BUFFER') {
+      this.voiceMessage = 'Liquidation distance is unavailable for this V2 account observation; PLUMB will not invent it.';
+    } else if (intent.kind === 'FUNDING_COSTS') {
+      this.voiceMessage = 'Funding is unavailable for this V2 account observation; no rate or payment is inferred.';
+    } else if (intent.kind === 'COMPARE_REPAIRS') {
+      const risk = items[this.selectedHedge];
+      this.voiceMessage = risk?.drifted
+        ? `${risk.state === 'SHORT_EXCESS' ? 'Reduce short' : 'Reduce spot'} is the single inventory-safe leg; review executable bounds in the companion.`
+        : 'No risk-reducing repair is needed for the selected hedge.';
     } else if (intent.kind === 'PREPARE_REPAIR') {
       const risk = items[this.selectedHedge];
       if (risk?.drifted && (risk.state === 'SHORT_EXCESS' || risk.state === 'SPOT_EXCESS') && this.api.previewV2) {
@@ -165,7 +200,15 @@ export class LensController {
           action: risk.state === 'SHORT_EXCESS' ? 'REDUCE_SHORT' : 'REDUCE_SPOT',
           maxBookAgeMs: 2_000, maxSlippageBps: '10', maxFeeBps: '10', maxNotionalUsdt: '5000' });
         return;
-      }
+      } else this.voiceMessage = 'No fresh executable repair can be prepared for the selected hedge.';
+    } else if (intent.kind === 'LATEST_RECEIPT') {
+      if (this.v2Execution) {
+        this.page = 'v2-receipt';
+        this.voiceMessage = `${this.v2Execution.state.replaceAll('_', ' ')} · ${this.v2Execution.filledQty} filled · ${this.v2Execution.id}`;
+      } else if (this.status.execution) {
+        this.page = 'receipt';
+        this.voiceMessage = `${this.status.execution.state.replaceAll('_', ' ')} · ${this.status.execution.filledQty} BTC filled · ${this.status.execution.id}`;
+      } else this.voiceMessage = 'No execution receipt is available.';
     }
     this.emit();
   }

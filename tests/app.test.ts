@@ -249,6 +249,21 @@ test('T17 G2 controller starts at CANCEL; deliberate swipe plus tap repairs, inc
   assert.equal(lens.frame().code, 'verified');
 });
 
+test('V3 voice inspection returns deterministic financial context without creating authorization', async () => {
+  const api = embeddedPaper(true);
+  const lens = new LensController(api, () => assert.fail('Unexpected app exit'));
+  lens.start();
+  await setTimeout(20);
+  await lens.typedVoice('What is my biggest risk?');
+  assert.match(lens.voiceState.message, /BTC ranks first.*USDT net/);
+  await lens.typedVoice('Show funding costs');
+  assert.match(lens.voiceState.message, /unavailable.*no rate/i);
+  await lens.typedVoice('Show the latest execution receipt');
+  assert.equal(lens.voiceState.message, 'No execution receipt is available.');
+  assert.equal(lens.activeTicket, null);
+  lens.stop();
+});
+
 test('T18 large values remain compact and lose financial classification on offline data', async () => {
   const demo = new FixtureVenue();
   demo.patch = { spotQty: '600000000000', shortQty: '900000000000', refPrice: '1000000' };
