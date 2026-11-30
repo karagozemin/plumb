@@ -80,12 +80,13 @@ function clientId(linkId: string): string {
   return `p2${linkId.slice(7)}`;
 }
 
-function exactContracts(baseQty: string, face: string): string {
-  const contracts = new D(positive(baseQty)).div(positive(face));
-  if (!contracts.isInteger()) {
-    throw new PlumbError('QUANTITY_LIMIT', 'The base-asset repair is not an exact number of OKX contracts.');
+export function okxContractOrderSize(baseQty: string, face: string, baseStep: string): string {
+  const base = new D(positive(baseQty));
+  const step = new D(positive(baseStep));
+  if (!base.div(step).isInteger()) {
+    throw new PlumbError('QUANTITY_LIMIT', 'The base-asset repair is not aligned to the OKX contract lot size.');
   }
-  return contracts.toFixed();
+  return base.div(positive(face)).toFixed();
 }
 
 export function okxContractInstrument(row: JsonObject, pair: HedgeDefinition): ContractSpec {
@@ -409,7 +410,8 @@ export class OkxDemo implements V2ExecutionVenue {
     if (!spec || spec.instId !== okxSwap(pair)) throw new PlumbError('CHANGED_SNAPSHOT', 'The approved OKX contract snapshot is unavailable.');
     const clOrdId = clientId(linkId);
     return this.submit({ instId: spec.instId, tdMode: 'cross', clOrdId, side: 'buy', posSide: 'net',
-      ordType: 'ioc', px: positive(priceBound), sz: exactContracts(qty, spec.face), reduceOnly: true }, clOrdId);
+      ordType: 'ioc', px: positive(priceBound),
+      sz: okxContractOrderSize(qty, spec.face, spec.instrument.step), reduceOnly: true }, clOrdId);
   }
 
   async submitAssignedSpotReduction(assignment: HedgeAssignment, qty: string, linkId: string,

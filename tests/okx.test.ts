@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
-import { OKX_DEMO_HOST, OkxDemo, okxBook, okxContractInstrument, okxShortPosition, okxWallet } from '../server/okx.ts';
+import { OKX_DEMO_HOST, OkxDemo, okxBook, okxContractInstrument, okxContractOrderSize,
+  okxShortPosition, okxWallet } from '../server/okx.ts';
 import { HEDGE_DEFINITIONS } from '../shared/registry.ts';
 import type { HedgeAssignment } from '../shared/registry.ts';
 
@@ -42,6 +43,8 @@ test('OKX contract normalization converts contracts, book depth and net shorts t
   assert.throws(() => okxShortPosition([{
     instId: 'BTC-USDT-SWAP', instType: 'SWAP', posSide: 'net', mgnMode: 'cross', pos: '4',
   }], spec), { code: 'UNSUPPORTED_ACCOUNT' });
+  assert.equal(okxContractOrderSize('0.004', '0.1', '0.001'), '0.04');
+  assert.throws(() => okxContractOrderSize('0.0045', '0.1', '0.001'), { code: 'QUANTITY_LIMIT' });
 });
 
 test('OKX inventory normalization rejects liabilities, frozen inventory and portfolio spot use', () => {

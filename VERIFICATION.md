@@ -16,8 +16,12 @@
 | Official Even Hub Simulator | Official input events opened Risk Radar detail, created the bounded quote, showed default Cancel, armed confirmation, submitted once and displayed `VERIFIED 0.004 / 0.004 filled`. The simulator console contained normal bridge events and no application error. |
 | OKX Demo contract | Official REST host/simulation header, HMAC signing, contract conversion, account constraints, IOC order terms and reconciliation passed deterministic fixtures. A rotated Demo key then authenticated successfully in Futures/net mode: BTC, ETH and SOL wallet/position/instrument reads were `FRESH`, with writes disabled and no grant. |
 | Authenticated multi-venue runtime | A temporary production HTTP runtime exposed `bybit-demo` and `okx-demo`, registered an account-bound OKX BTC assignment, and returned the authentic `1 BTC spot / 0 short` state as `SPOT_EXCESS`. No exchange write endpoint was called. |
+| Authenticated OKX Demo recovery | In Futures/net mode, a `1 ETH` Demo short established a balanced `1 / 1` hedge. A separately authorized `0.004 ETH` cash-spot IOC sale produced `0.996 / 1.000` and PLUMB detected `SHORT_EXCESS` from authenticated data. Official Even Hub Simulator inputs approved one bounded `0.004 ETH` reduce-only IOC buy. OKX filled it at `1660.87 USDT`; unique fill evidence and a fresh account read returned `0.996 / 0.996`, 100% match and zero net quantity. |
+| OKX failure recovery | One ambiguous spot attempt was proven absent from order, pending, history and archive reads with an unchanged account before any new identity was used. A later `51138` venue-band rejection created no order. Neither attempt was blindly retried. |
 
 The V2 tests cover BTC/ETH/SOL definitions, shared-resource rejection, persisted assignments, Bybit and OKX normalization/signing, contract conversion, multi-venue routing, per-pair freshness, portfolio ranking, Risk Radar navigation, configurable shock math, multi-fill correlation, partial/unknown outcomes, duplicate-safe journaling, JSON/CSV export, bounded order-book walking, inventory reserves, price-tick direction, concurrency, restart recovery and stale-state rejection. Generated cases exercise 500 bounded quotes and 1,000 financial-identity scenarios.
+
+The redacted authenticated record is available at [`docs/evidence/okx-run.json`](docs/evidence/okx-run.json). It contains order/fill identities and normalized quantities but no API key, secret, passphrase or local unlock token.
 
 ## Environment
 

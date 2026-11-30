@@ -48,7 +48,7 @@ All work in this file is post-submission and belongs on `v2-development`. Do not
 - [x] Implement the read-only 576×288 Risk Radar, pair inspection and stress display.
 - [x] Complete pair-scoped preview, default-Cancel confirmation, pending and receipt screens.
 - [x] Add fault-injection and property-style invariants without a heavyweight dependency.
-- [ ] Produce a continuous authenticated simulator demonstration after credential rotation and explicit order authorization.
+- [x] Produce an authenticated OKX Demo drift-and-recovery demonstration through official Even Hub Simulator inputs after credential rotation and explicit authorization.
 
 ## Release verification
 
@@ -58,6 +58,6 @@ All work in this file is post-submission and belongs on `v2-development`. Do not
 - [x] Preserve durable intent, one client identity, stale-state rejection, terminal partial-fill residuals and unknown-outcome reconciliation across both Demo adapters.
 - [x] Authenticated-read smoke test rotated OKX Demo credentials through both the adapter and multi-venue HTTP runtime.
 - [ ] Reconfirm rotation and authenticated-read smoke test the previously exposed Bybit Demo credentials.
-- [ ] Execute a newly authorized Demo order only if the user provides an exact action, assignment and quantity authorization.
+- [x] Execute only the explicitly authorized OKX Demo setup, controlled drift and exact `0.004 ETH` reduce-only repair sequence.
 
 The integrated product is complete without an exchange write. The two unchecked items are operational evidence gates: credentials must be rotated and the user must separately authorize any Demo order. They are not bypassed by the release build.

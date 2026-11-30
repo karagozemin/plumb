@@ -176,6 +176,6 @@ The browser receives normalized account state and the independent unlock code. T
 - [Recording guide](docs/DEMO-RECORDING.md)
 - [DoraHacks submission copy](docs/DORAHACKS.md)
 
-The preserved v1.1.0 suite contains 36 passing tests. PLUMB 2.0 currently has 78 deterministic behavioral tests plus strict type checking, production/hosted packaging, a real-browser Paper V2 regression, and an official Even Hub Simulator input run. The historical Bybit Demo recovery is authentic. The new OKX adapter is contract/fixture verified but is not claimed as authenticated until rotated credentials pass a separate smoke test. Physical G2 and R1 hardware remain outside the verified evidence set.
+The preserved v1.1.0 suite contains 36 passing tests. PLUMB 2.0 currently has 78 deterministic behavioral tests plus strict type checking, production/hosted packaging, a real-browser Paper V2 regression, and official Even Hub Simulator input runs. Both Bybit Demo and OKX Demo now have authenticated, independently reconciled recovery evidence. The [redacted OKX run](docs/evidence/okx-run.json) records a real Demo drift, bounded reduce-only fill and refreshed 100% matched account without credentials. Physical G2 and R1 hardware remain outside the verified evidence set.
 
 PLUMB measures quantity alignment and a signed common-price stress estimate. Basis, funding, fees, slippage, margin health, and liquidation require additional models.

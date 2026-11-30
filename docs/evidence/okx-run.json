@@ -1,0 +1,68 @@
+{
+  "environment": "OKX Demo Trading",
+  "simulatedTradingHeader": true,
+  "accountMode": "Futures",
+  "positionMode": "net_mode",
+  "asset": "ETH",
+  "setup": {
+    "orderId": "4143781343624065025",
+    "side": "Sell",
+    "instrument": "ETH-USDT-SWAP",
+    "filledBaseQty": "1",
+    "fills": [
+      { "id": "3798057341", "qty": "0.524", "price": "1656.32" },
+      { "id": "3798057340", "qty": "0.476", "price": "1656.33" }
+    ],
+    "verifiedAt": "2026-11-30T02:58:27+03:00",
+    "accountAfter": { "spotQty": "1", "shortQty": "1" }
+  },
+  "controlledDrift": {
+    "orderId": "4143794180274679809",
+    "side": "Sell",
+    "instrument": "ETH-USDT",
+    "orderType": "IOC limit",
+    "filledBaseQty": "0.004",
+    "fill": { "id": "841064360", "qty": "0.004", "price": "1654.88" },
+    "verifiedAt": "2026-11-30T03:04:50+03:00",
+    "accountAfter": { "spotQty": "0.996", "shortQty": "1" },
+    "plumbState": "SHORT_EXCESS"
+  },
+  "failureRecovery": {
+    "ambiguousAttempt": "Client identity was absent from current, pending, history and archive reads; the account remained unchanged and PLUMB did not resubmit it.",
+    "rejectedAttempt": "OKX code 51138 rejected a price outside the venue band; no order was created and the account remained unchanged.",
+    "resolution": "A new identity was used only after both prior attempts were proven to have created no order. The successful IOC used a fresh 10 bps bound."
+  },
+  "repair": {
+    "executionId": "dcbc0a9a-7d84-4073-9f45-976498af111e",
+    "orderId": "4143910065639419905",
+    "instrument": "ETH-USDT-SWAP",
+    "action": "REDUCE_SHORT",
+    "side": "Buy",
+    "reduceOnly": true,
+    "orderType": "IOC limit",
+    "approvedQty": "0.004",
+    "approvedPriceBound": "1663.7",
+    "fill": {
+      "id": "3798149021",
+      "qty": "0.004",
+      "price": "1660.87",
+      "fee": "-0.00332174",
+      "feeCurrency": "USDT"
+    },
+    "verifiedAt": "2026-11-30T04:02:23+03:00",
+    "accountAfter": { "spotQty": "0.996", "shortQty": "0.996" },
+    "result": "VERIFIED",
+    "quantityMatchPct": "100.000000",
+    "netQuantity": "0",
+    "netUsdt": "0"
+  },
+  "approvalSurface": "Official Even Hub Simulator",
+  "approvalSequence": [
+    "Tap pair detail",
+    "Tap bounded quote",
+    "Tap approval with Cancel selected by default",
+    "Swipe to Confirm",
+    "Tap Submit"
+  ],
+  "credentialsIncluded": false
+}

@@ -144,7 +144,7 @@ Both actions use the same G2 discipline: pair preview, default Cancel, deliberat
 
 Implemented and independently testable now: typed multi-venue ownership, BTC/ETH/SOL normalization, risk-ranked aggregation, evidence-correlated event export, bounded bidirectional quotes, pair-scoped durable execution, restart reconciliation, terminal partial-fill residuals, hosted Paper V2, and the complete G2 Risk Radar approval/receipt flow.
 
-Bybit Demo has historical authenticated recovery evidence. The OKX adapter is verified against deterministic signed REST fixtures, the official API contract, and authenticated Demo reads in Futures/net mode with `x-simulated-trading: 1`. The local multi-venue HTTP runtime also returned an authentic account-bound OKX portfolio. An OKX write/recovery claim remains intentionally gated on a separate explicit Demo-order authorization. See the [release tracker](../V2-TASKS.md) and [verification log](../VERIFICATION.md).
+Bybit Demo has historical authenticated recovery evidence. OKX is verified against deterministic signed REST fixtures, the official API contract, authenticated reads in Futures/net mode, and a complete authorized Demo recovery. Official Even Hub Simulator inputs approved a bounded `0.004 ETH` reduce-only repair; unique fill evidence and a fresh account read independently confirmed `0.996 ETH` on both legs. See the [redacted run record](evidence/okx-run.json), [release tracker](../V2-TASKS.md), and [verification log](../VERIFICATION.md).
 
 ## Venue contract matrix
 
