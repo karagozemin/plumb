@@ -38,7 +38,7 @@ An end-to-end simulator microphone attempt did not produce reliable audio input 
 - Directional exposure, target mismatch, basis, funding, liquidation context and stress results remain separate typed outputs.
 - Repair alternatives must be executable under inventory, precision, notional, freshness and permission constraints; the optimizer never auto-selects one.
 - Durable intent, idempotent client identity, partial fills and ambiguous outcomes preserve the V2 no-blind-retry invariant.
-- Audit entries use canonical append-only SHA-256 chaining with an independent verifier.
+- Audit entries use canonical append-only SHA-256 chaining with an independent verifier and idempotently project risk, drift, previews, authorization, durable submission identity, exchange state, fills and final account observations.
 - Telegram Sentinel is notification/inspection only and has no execution authorization path.
 
 ## External gates still open

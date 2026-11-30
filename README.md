@@ -26,6 +26,8 @@
   &nbsp;·&nbsp;
   <a href="docs/V3-VERIFICATION.md">V3 verification</a>
   &nbsp;·&nbsp;
+  <a href="docs/V3-WALKTHROUGH.md">V3 walkthrough</a>
+  &nbsp;·&nbsp;
   <a href="docs/ARCHITECTURE.md"><strong>Architecture</strong></a>
   &nbsp;·&nbsp;
   <a href="docs/DEMO-PROOF.md">Verification evidence</a>
@@ -175,12 +177,14 @@ The browser receives normalized account state and the independent unlock code. T
 | [`docs/V2-ARCHITECTURE.md`](docs/V2-ARCHITECTURE.md) | Post-submission multi-hedge ownership, portfolio, and evidence-event design. |
 | [`docs/V3-ARCHITECTURE.md`](docs/V3-ARCHITECTURE.md) | Voice boundary, cross-venue ownership, typed risk, audit and execution trust zones. |
 | [`docs/V3-VERIFICATION.md`](docs/V3-VERIFICATION.md) | Exact V3 gates, package hash, simulator evidence and honest external limitations. |
+| [`docs/V3-WALKTHROUGH.md`](docs/V3-WALKTHROUGH.md) | Judge path, G2 flow, capability classification and complete reproduction commands. |
 | [`docs/DEMO-PROOF.md`](docs/DEMO-PROOF.md) | Simulator frames, authenticated Demo evidence, and reproduction instructions. |
 
 ## Evidence and scope
 
 - [Verification log](VERIFICATION.md)
 - [PLUMB 3.0 verification](docs/V3-VERIFICATION.md)
+- [PLUMB 3.0 technical walkthrough](docs/V3-WALKTHROUGH.md)
 - [Architecture deep dive](docs/ARCHITECTURE.md)
 - [Safety model](docs/SAFETY.md)
 - [Demo proof](docs/DEMO-PROOF.md)

@@ -51,4 +51,4 @@ Legend: `[x]` verified, `[~]` implemented but not externally verified, `[ ]` una
 - [ ] Physical G2 microphone and gesture test — remains unverified until performed.
 - [ ] Explicitly authorized Demo write using rotated credentials.
 - [ ] Independent fill/account verification and evidence export.
-- [ ] Professional V3 walkthrough, assets, documentation and release.
+- [~] Professional V3 walkthrough and technical documentation are complete; a final video, authenticated V3 evidence and release promotion remain gated.

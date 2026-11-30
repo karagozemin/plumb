@@ -218,6 +218,24 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues, testTra
   for (const [venueId, adapter] of Object.entries(testV2Venues ?? {})) {
     activateV2(venueId, adapter, false, '5', undefined);
   }
+  function auditExecution(execution: V2ExecutionRecord): void {
+    demoAudit.appendOnce('ORDER_SUBMISSION', `submission:${execution.id}`, {
+      executionId: execution.id, assignmentId: execution.assignment.id, action: execution.preview.action,
+      approvedQty: execution.preview.quote.qty, clientOrderId: execution.linkId,
+    }, execution.startedAt);
+    demoAudit.appendOnce('EXCHANGE_RESPONSE', `execution:${execution.id}:${execution.state}`, {
+      executionId: execution.id, clientOrderId: execution.linkId, venueOrderId: execution.orderId,
+      state: execution.state, filledQty: execution.filledQty, exchangeStatus: execution.exchangeStatus,
+    }, execution.updatedAt);
+    if (execution.fills.length) demoAudit.appendOnce('FILL_RECONCILIATION', `fills:${execution.id}:${execution.state}`, {
+      executionId: execution.id, state: execution.state, cumulativeQty: execution.filledQty,
+      fills: execution.fills.map(fill => ({ id: fill.id, qty: fill.qty, price: fill.price, at: fill.at,
+        fee: fill.fee, feeCurrency: fill.feeCurrency })),
+    }, execution.updatedAt);
+    if (execution.after) demoAudit.appendOnce('FINAL_ACCOUNT_OBSERVATION', `account:${execution.id}:${execution.state}`, {
+      executionId: execution.id, observation: execution.after, risk: execution.afterRisk,
+    }, execution.updatedAt);
+  }
   const stopDemoStream = demo && venue instanceof BybitDemo && key && secret && env.BYBIT_DEMO_WS === 'true'
     ? watchDemoAccount(key, secret, () => demo?.venueChanged())
     : undefined;
@@ -338,6 +356,7 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues, testTra
           const record = runtime?.execution.get(id);
           if (!record) throw new PlumbError('NOT_FOUND', 'V2 execution not found.', 404);
           const current = isUnresolvedV2(record) ? await runtime!.execution.reconcile(id) : record;
+          auditExecution(current);
           return json(res, current);
         }
         if (route?.startsWith('/v2/repair/preview/') && !paperVenue) {
@@ -439,13 +458,7 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues, testTra
             approvalClaim: 'CLIENT_EXPLICIT_APPROVE_TRUE',
           });
           const execution = await runtime.execution.confirm(preview.id, assignment);
-          demoAudit.appendOnce('EXCHANGE_RESPONSE', `execution:${execution.id}`, {
-            executionId: execution.id, clientOrderId: execution.linkId, venueOrderId: execution.orderId,
-            state: execution.state, filledQty: execution.filledQty, exchangeStatus: execution.exchangeStatus,
-          }, execution.updatedAt);
-          if (execution.after) demoAudit.appendOnce('FINAL_ACCOUNT_OBSERVATION', `account:${execution.id}`, {
-            executionId: execution.id, observation: execution.after, risk: execution.afterRisk,
-          }, execution.updatedAt);
+          auditExecution(execution);
           if (sentinel && ['VERIFIED', 'RESIDUAL_EXPOSURE', 'REJECTED', 'CANCELLED'].includes(execution.state)) {
             void sentinel.notify({ id: `receipt:${execution.id}`, type: 'EXECUTION_RECEIPT',
               relationshipId: execution.assignment.id, title: 'PLUMB execution receipt',
