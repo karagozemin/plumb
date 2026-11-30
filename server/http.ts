@@ -23,6 +23,10 @@ import type { ExecutionBounds } from '../shared/liquidity.ts';
 import { V2ExecutionService } from '../shared/v2-execution.ts';
 import type { V2ExecutionVenue, V2ExecutionRecord } from '../shared/v2-execution.ts';
 import { OkxDemo } from './okx.ts';
+import { ConfiguredPcmTranscriber } from './transcription.ts';
+import type { PcmTranscriber } from './transcription.ts';
+import type { VoiceInputSource } from '../shared/voice.ts';
+import { AuditChain, verifyAuditChain } from './audit-chain.ts';
 
 interface ApiOptions {
   dataDir: string;
@@ -30,6 +34,7 @@ interface ApiOptions {
   env: NodeJS.ProcessEnv;
   testVenue?: VenueAdapter;
   testV2Venues?: Record<string, PortfolioVenue>;
+  testTranscriber?: PcmTranscriber;
 }
 type PaperSession = { service: RepairService; venue: PaperVenue };
 type Body = Record<string, unknown>;
@@ -80,6 +85,22 @@ async function body(req: IncomingMessage, fields: string[]): Promise<Body> {
   return value as Body;
 }
 
+async function audioBody(req: IncomingMessage): Promise<Uint8Array> {
+  if (req.headers['content-type']?.split(';')[0] !== 'audio/wav') {
+    throw new PlumbError('INVALID_AUDIO', 'Use audio/wav for transcription.', 415);
+  }
+  const chunks: Buffer[] = [];
+  let length = 0;
+  for await (const chunk of req) {
+    const value = Buffer.from(chunk as Buffer);
+    length += value.byteLength;
+    if (length > 1_000_000) throw new PlumbError('INVALID_AUDIO', 'Audio exceeds the one-megabyte limit.', 413);
+    chunks.push(value);
+  }
+  if (length < 46) throw new PlumbError('INVALID_AUDIO', 'Audio is empty.', 400);
+  return new Uint8Array(Buffer.concat(chunks));
+}
+
 function requiredId(value: unknown): string {
   if (typeof value !== 'string' || !ID.test(value)) throw new PlumbError('INVALID_REQUEST', 'Invalid ticket identity.', 400);
   return value;
@@ -99,7 +120,7 @@ function isUnresolvedV2(record: V2ExecutionRecord | null | undefined): boolean {
   return !!record && ['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(record.state);
 }
 
-export function createApi({ dataDir, port, env, testVenue, testV2Venues }: ApiOptions) {
+export function createApi({ dataDir, port, env, testVenue, testV2Venues, testTranscriber }: ApiOptions) {
   const cap = positive(env.MAX_REPAIR_NOTIONAL_USDT || '5000');
   const tolerance = decimal(env.HEDGE_TOLERANCE_BTC || '0');
   let demoGrant: { id: string; spot: string; short: string } | undefined;
@@ -132,6 +153,8 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues }: ApiOp
   const v2Store = demoStorage.scope('v2-platform');
   const demoRegistry = new HedgeRegistryStore(v2Store);
   const demoEvents = new RiskEventJournal(v2Store);
+  const demoAudit = new AuditChain(v2Store);
+  const transcriber = testTranscriber ?? new ConfiguredPcmTranscriber(env);
   const demoPortfolioStore: KeyValueStore = v2Store;
   const demoPreviews = new V2PreviewStore(v2Store);
   const v2Runtimes = new Map<string, V2Runtime>();
@@ -299,6 +322,10 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues }: ApiOp
         if (route === '/v2/hedges' && !paperVenue) return json(res, demoRegistry.list());
         if (route === '/v2/events' && !paperVenue) return json(res, demoEvents.list());
         if (route === '/v2/events.csv' && !paperVenue) return csv(res, demoEvents.exportCsv());
+        if (route === '/v3/audit' && !paperVenue) {
+          const entries = demoAudit.list();
+          return json(res, { verification: verifyAuditChain(entries), entries });
+        }
         if (route === '/v2/executions' && !paperVenue) {
           return json(res, [...v2Runtimes.values()].flatMap(runtime => runtime.execution.list())
             .sort((a, b) => b.startedAt - a.startedAt));
@@ -352,6 +379,9 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues }: ApiOp
             });
             if (event && !recorded.has(event.id)) {
               demoEvents.append(event);
+              demoAudit.appendOnce(event.type === 'BASELINE' ? 'RISK_OBSERVATION' : 'DRIFT_EVIDENCE', event.id,
+                { assignmentId: event.assignmentId, type: event.type, cause: event.cause, occurredAt: event.occurredAt,
+                  evidenceIds: event.evidenceIds, afterRisk: event.afterRisk }, event.recordedAt);
               recorded.add(event.id);
             }
             next[assignment.id] = observation;
@@ -375,6 +405,15 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues }: ApiOp
         }
       }
       if (req.method === 'POST') {
+        if (route === '/voice/transcribe') {
+          const source = req.headers['x-plumb-audio-source'];
+          const supported: VoiceInputSource[] = ['G2_MIC', 'SIMULATOR_MIC', 'EVEN_HUB_AUDIO_UNVERIFIED', 'BROWSER_MIC'];
+          if (typeof source !== 'string' || !supported.includes(source as VoiceInputSource)) {
+            throw new PlumbError('INVALID_AUDIO_SOURCE', 'The audio input source must be identified.', 400);
+          }
+          const consent = req.headers['x-plumb-audio-consent'] === 'remote-transcription';
+          return json(res, await transcriber.transcribe(await audioBody(req), source as VoiceInputSource, consent));
+        }
         if (route === '/v2/repair/confirm' && !paperVenue) {
           const request = await body(req, ['previewId', 'approve']);
           if (request.approve !== true || typeof request.previewId !== 'string') {
@@ -386,7 +425,19 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues }: ApiOp
           if (!assignment) throw new PlumbError('NOT_FOUND', 'Hedge assignment not found.', 404);
           const runtime = v2Runtimes.get(assignment.venue);
           if (!runtime) throw new PlumbError('EXECUTION_UNAVAILABLE', `${assignment.venue} execution is unavailable.`, 503);
-          return json(res, await runtime.execution.confirm(preview.id, assignment), 202);
+          demoAudit.appendOnce('AUTHORIZATION', `authorization:${preview.id}`, {
+            previewId: preview.id, assignmentId: assignment.id, action: preview.action, qty: preview.quote.qty,
+            approvalClaim: 'CLIENT_EXPLICIT_APPROVE_TRUE',
+          });
+          const execution = await runtime.execution.confirm(preview.id, assignment);
+          demoAudit.appendOnce('EXCHANGE_RESPONSE', `execution:${execution.id}`, {
+            executionId: execution.id, clientOrderId: execution.linkId, venueOrderId: execution.orderId,
+            state: execution.state, filledQty: execution.filledQty, exchangeStatus: execution.exchangeStatus,
+          }, execution.updatedAt);
+          if (execution.after) demoAudit.appendOnce('FINAL_ACCOUNT_OBSERVATION', `account:${execution.id}`, {
+            executionId: execution.id, observation: execution.after, risk: execution.afterRisk,
+          }, execution.updatedAt);
+          return json(res, execution, 202);
         }
         if (route === '/v2/repair/preview' && !paperVenue) {
           const request = await body(req, ['assignmentId', 'action', 'maxBookAgeMs', 'maxSlippageBps', 'maxFeeBps', 'maxNotionalUsdt']);
@@ -420,6 +471,10 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues }: ApiOp
             risk: measureAssignedHedge(assignment, read.observation, [], createdAt),
             instrument: 'instrument' in result ? result.instrument : read.instrument, bounds, quote,
           });
+          demoAudit.appendOnce('REPAIR_PREVIEW', `preview:${preview.id}`, {
+            previewId: preview.id, assignmentId: preview.assignmentId, action: preview.action,
+            expiresAt: preview.expiresAt, bounds: preview.bounds, quote: preview.quote,
+          }, preview.createdAt);
           return json(res, preview, 201);
         }
         if (route === '/v2/hedges' && !paperVenue) {

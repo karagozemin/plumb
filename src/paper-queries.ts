@@ -58,6 +58,7 @@ export function installPaperQueries(root: HTMLElement, lens: LensController): vo
     if (phrase) {
       input.value = phrase.slice(0, 60);
       output.textContent = answerPaperQuestion(phrase, lens.status);
+      void lens.browserVoice(phrase);
     }
   });
   recognition.addEventListener('error', () => {

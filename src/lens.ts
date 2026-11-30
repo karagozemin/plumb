@@ -7,6 +7,8 @@ import type { V2RepairPreview } from '../shared/v2-repair.ts';
 import type { V2ExecutionRecord } from '../shared/v2-execution.ts';
 import { modeLabel } from './client.ts';
 import { age, btc, compact, percent } from './format.ts';
+import { voiceCommand } from '../shared/voice.ts';
+import type { VoiceCommand, VoiceInputSource, VoiceIntent } from '../shared/voice.ts';
 
 export type Gesture = 'tap' | 'up' | 'down' | 'back' | 'long';
 type Page = 'home' | 'detail' | 'radar-detail' | 'v2-preview' | 'v2-confirm' | 'v2-receipt' |
@@ -60,6 +62,9 @@ export class LensController {
   private v2Preview: V2RepairPreview | null = null;
   private v2Execution: V2ExecutionRecord | null = null;
   private v2Armed = false;
+  private voicePhase: 'IDLE' | 'LISTENING' | 'TRANSCRIBING' | 'RESULT' | 'ERROR' = 'IDLE';
+  private voiceSource: VoiceInputSource = 'TYPED';
+  private voiceMessage = '';
 
   constructor(api: AppClient, onExit: () => void) {
     this.api = api;
@@ -126,6 +131,70 @@ export class LensController {
   get portfolio(): PortfolioPayload | null { return this.portfolioState; }
   get portfolioIssue(): string { return this.portfolioError; }
   get latestV2Execution(): V2ExecutionRecord | null { return this.v2Execution; }
+  get voiceState() { return { phase: this.voicePhase, source: this.voiceSource, message: this.voiceMessage }; }
+
+  voiceListening(source: VoiceInputSource): void {
+    this.voicePhase = 'LISTENING'; this.voiceSource = source; this.voiceMessage = 'Listening…'; this.emit();
+  }
+
+  voiceTranscribing(source: VoiceInputSource): void {
+    this.voicePhase = 'TRANSCRIBING'; this.voiceSource = source; this.voiceMessage = 'Transcribing securely…'; this.emit();
+  }
+
+  voiceFailed(message: string): void {
+    this.voicePhase = 'ERROR'; this.voiceMessage = message; this.emit();
+  }
+
+  clearVoice(): void {
+    this.voicePhase = 'IDLE'; this.voiceMessage = ''; this.emit();
+  }
+
+  private async applyVoiceIntent(intent: VoiceIntent): Promise<void> {
+    const items = this.portfolioState?.items ?? [];
+    if (intent.kind === 'CANCEL') { this.clearVoice(); return; }
+    if (intent.kind === 'BIGGEST_RISK' || intent.kind === 'SHOW_PORTFOLIO') {
+      this.selectedHedge = 0; this.page = 'home';
+    } else if (intent.kind === 'SHOW_HEDGE') {
+      const index = items.findIndex(item => item.asset === intent.asset);
+      if (index >= 0) { this.selectedHedge = index; this.page = 'radar-detail'; }
+    } else if (intent.kind === 'PREPARE_REPAIR') {
+      const risk = items[this.selectedHedge];
+      if (risk?.drifted && (risk.state === 'SHORT_EXCESS' || risk.state === 'SPOT_EXCESS') && this.api.previewV2) {
+        this.clearVoice();
+        await this.prepareV2({ assignmentId: risk.assignmentId,
+          action: risk.state === 'SHORT_EXCESS' ? 'REDUCE_SHORT' : 'REDUCE_SPOT',
+          maxBookAgeMs: 2_000, maxSlippageBps: '10', maxFeeBps: '10', maxNotionalUsdt: '5000' });
+        return;
+      }
+    }
+    this.emit();
+  }
+
+  private async acceptVoice(command: VoiceCommand): Promise<void> {
+    this.voiceSource = command.source;
+    this.voiceMessage = command.intent.kind === 'UNKNOWN' ? command.intent.reason :
+      `${command.intent.kind.replaceAll('_', ' ')} · ${command.transcript}`;
+    this.voicePhase = command.intent.kind === 'UNKNOWN' ? 'ERROR' : 'RESULT';
+    await this.applyVoiceIntent(command.intent);
+  }
+
+  async typedVoice(transcript: string): Promise<void> {
+    await this.acceptVoice(voiceCommand(transcript, 'TYPED'));
+  }
+
+  async browserVoice(transcript: string): Promise<void> {
+    await this.acceptVoice(voiceCommand(transcript, 'BROWSER_MIC'));
+  }
+
+  async capturedVoice(pcm: Uint8Array, source: VoiceInputSource): Promise<void> {
+    if (!this.api.transcribeVoice) { this.voiceFailed('Transcription is not configured. Use the typed fallback.'); return; }
+    try {
+      const result = await this.api.transcribeVoice(pcm, source);
+      await this.acceptVoice(voiceCommand(result.text, result.source, [result.evidenceId]));
+    } catch (error) {
+      this.voiceFailed(error instanceof Error ? error.message : 'Transcription failed safely.');
+    }
+  }
   async prepareV2(input: { assignmentId: string; action: 'REDUCE_SHORT' | 'REDUCE_SPOT'; maxBookAgeMs: number;
     maxSlippageBps: string; maxFeeBps: string; maxNotionalUsdt: string }): Promise<V2RepairPreview> {
     if (!this.api.previewV2) throw new PlumbError('UNAVAILABLE', 'V2 repair previews are unavailable.');
@@ -256,6 +325,10 @@ export class LensController {
   async input(gesture: Gesture): Promise<void> {
     if (this.busy || !this.deviceOnline) return;
     const status = this.status;
+    if (this.voicePhase === 'RESULT' || this.voicePhase === 'ERROR') {
+      if (gesture === 'tap' || gesture === 'back') this.clearVoice();
+      return;
+    }
     if (unresolved(status.execution)) return;
     if (this.ticket && (status.connection !== 'FRESH' || !this.seconds)) {
       this.disarm();
@@ -308,7 +381,11 @@ export class LensController {
       if (gesture === 'tap') { this.v2Preview = null; this.page = 'home'; this.emit(); }
       return;
     }
-    const radarItems = status.mode === 'demo' || this.api.portfolioMode === true ? this.portfolioState?.items ?? [] : [];
+    const classicPaperDrift = status.mode === 'paper' && (status.risk.state === 'SHORT_EXCESS' || status.risk.state === 'SPOT_EXCESS');
+    const terminalResultPending = !!status.execution && status.execution.id !== this.resultSeen &&
+      ['VERIFIED', 'RESIDUAL_EXPOSURE', 'REJECTED', 'CANCELLED'].includes(status.execution.state);
+    const radarItems = !classicPaperDrift && !terminalResultPending &&
+      (status.mode === 'demo' || this.api.portfolioMode === true) ? this.portfolioState?.items ?? [] : [];
     if (this.page === 'home' && radarItems.length && (gesture === 'up' || gesture === 'down')) {
       const direction = gesture === 'down' ? 1 : -1;
       this.selectedHedge = (this.selectedHedge + direction + radarItems.length) % radarItems.length;
@@ -388,6 +465,13 @@ export class LensController {
     const fill = s.execution;
     if (!this.deviceOnline) return make('device-offline', 'GLASSES OFFLINE', 'Reconnect in Even Hub', '', '');
     if (this.busy) return make('busy', this.workingLabel, 'Please wait', '', '');
+    if (this.voicePhase === 'LISTENING') return make('voice-listening', 'PLUMB VOICE · LISTENING',
+      this.voiceSource.replaceAll('_', ' '), 'Release hold when finished', 'Raw audio is not retained');
+    if (this.voicePhase === 'TRANSCRIBING') return make('voice-transcribing', 'TRANSCRIBING',
+      this.voiceSource.replaceAll('_', ' '), 'No financial action can be approved', 'Please wait');
+    if (this.voicePhase === 'RESULT' || this.voicePhase === 'ERROR') return make('voice-result',
+      this.voicePhase === 'ERROR' ? 'VOICE COMMAND BLOCKED' : 'VOICE INSPECTION', short(this.voiceMessage),
+      'Voice never authorizes a trade', 'Tap return  /  Double-tap back');
     if (fill && unresolved(fill)) {
       const labels: Record<string, string> = {
         SUBMITTING: 'SUBMITTING', ACCEPTED: 'ORDER ACCEPTED', VERIFYING: 'VERIFYING ORDER',
@@ -447,7 +531,20 @@ export class LensController {
         `${btc(this.v2Execution.filledQty)} / ${btc(this.v2Execution.preview.quote.qty)} filled`,
         this.v2Execution.note, 'Tap return  /  See companion');
     }
-    const radarItems = s.mode === 'demo' || this.api.portfolioMode === true ? this.portfolioState?.items ?? [] : [];
+    if (this.isRestored(s) && fill?.id !== this.resultSeen) {
+      return make('verified', 'HEDGE RESTORED', percent(risk.matchedPct) + ' QUANTITY MATCH',
+        btc(fill?.filledQty) + ' BTC fill verified', 'Tap receipt');
+    }
+    if (fill && (fill.state === 'REJECTED' || fill.state === 'CANCELLED') && fill.id !== this.resultSeen) {
+      return make('order-ended', fill.state === 'REJECTED' ? 'ORDER REJECTED' : 'ORDER CANCELLED',
+        'No fill recorded', 'Account exposure may remain', 'Tap receipt');
+    }
+    if (fill?.state === 'RESIDUAL_EXPOSURE' && fill.id !== this.resultSeen) {
+      return make('residual', 'RESIDUAL EXPOSURE', compact(risk.netUsdt) + ' USDT',
+        btc(fill.filledQty) + ' BTC filled', 'Tap details  /  See companion');
+    }
+    const classicPaperDrift = s.mode === 'paper' && (risk.state === 'SHORT_EXCESS' || risk.state === 'SPOT_EXCESS');
+    const radarItems = !classicPaperDrift && (s.mode === 'demo' || this.api.portfolioMode === true) ? this.portfolioState?.items ?? [] : [];
     const radar = radarItems[this.selectedHedge];
     if (radar && this.page === 'radar-detail') {
       const title = radar.connection !== 'FRESH' ? radar.asset + ' DATA UNAVAILABLE' :
@@ -474,18 +571,6 @@ export class LensController {
         short(s.incident ?? ('5% adverse move  ' + compact(risk.stressUsdt) + ' USDT')),
         risk.state === 'SHORT_EXCESS' && !s.repairBlock ? 'Tap preview  /  Double-tap back'
           : (s.repairBlock ? short(s.repairBlock) : 'Double-tap back'));
-    }
-    if (this.isRestored(s) && fill?.id !== this.resultSeen) {
-      return make('verified', 'HEDGE RESTORED', percent(risk.matchedPct) + ' QUANTITY MATCH',
-        btc(fill?.filledQty) + ' BTC fill verified', 'Tap receipt');
-    }
-    if (fill && (fill.state === 'REJECTED' || fill.state === 'CANCELLED') && fill.id !== this.resultSeen) {
-      return make('order-ended', fill.state === 'REJECTED' ? 'ORDER REJECTED' : 'ORDER CANCELLED',
-        'No fill recorded', 'Account exposure may remain', 'Tap receipt');
-    }
-    if (fill?.state === 'RESIDUAL_EXPOSURE' && fill.id !== this.resultSeen) {
-      return make('residual', 'RESIDUAL EXPOSURE', compact(risk.netUsdt) + ' USDT',
-        btc(fill.filledQty) + ' BTC filled', 'Tap details  /  See companion');
     }
     if ((risk.state === 'SHORT_EXCESS' || risk.state === 'SPOT_EXCESS') && s.stable) {
       return make('alert', 'HEDGE BROKEN', compact(risk.netUsdt) + ' USDT', (risk.state === 'SHORT_EXCESS' ? 'NET SHORT' : 'NET LONG')

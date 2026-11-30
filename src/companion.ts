@@ -162,6 +162,13 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
           </div>
           <p id="action-error" class="muted action-error" role="alert" hidden></p>
         </section>
+        <section class="voice-console" aria-labelledby="voice-heading">
+          <div class="section-head"><div><span class="eyebrow">PUSH TO INSPECT</span><h2 id="voice-heading">PLUMB Voice</h2></div><span class="eyebrow" id="voice-source">TYPED FALLBACK</span></div>
+          <p>Hold on G2 to speak, or type the same constrained command here. Voice can inspect and prepare; it can never approve or submit an order.</p>
+          <form id="voice-form" class="voice-form"><input id="voice-input" type="text" maxlength="160" autocomplete="off" placeholder="What is my biggest risk?" aria-label="Risk command"><button class="outline" type="submit">Run command</button></form>
+          <output id="voice-status" role="status" aria-live="polite">Ready · raw audio is not retained.</output>
+          <details><summary>Supported voice commands &amp; privacy</summary><p>Ask for portfolio, a BTC/ETH/SOL hedge, what changed, funding, liquidation, a 5% stress, repair options, a repair preview, or the latest receipt. Remote transcription is disabled by default and requires explicit local configuration and consent.</p></details>
+        </section>
         <section id="scenario" class="control-panel" aria-labelledby="scenario-heading">
           <div class="section-head"><h2 id="scenario-heading">${hosted ? 'Run the scenario' : 'Judge Mode'}</h2><span class="eyebrow">PAPER DEMO</span></div>
           <p id="scenario-guide">Reduce paper spot by 0.040 BTC while the short stays in place. Then use the G2 display to review a repair.</p>
@@ -489,6 +496,10 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     const message = lens.notice;
     text('action-error', message);
     hide('action-error', !message);
+    const voice = lens.voiceState;
+    text('voice-source', voice.source.replaceAll('_', ' '));
+    text('voice-status', voice.phase === 'IDLE' ? 'Ready · raw audio is not retained.' : `${voice.phase.replace('_', ' ')} · ${voice.message}`);
+    disable('voice-input', voice.phase === 'LISTENING' || voice.phase === 'TRANSCRIBING');
     if (!paper) {
       const locked = !status.configured && status.connection === 'AUTH_ERROR';
       text('setup-status', locked ? 'Unlock this local Demo session.' :
@@ -513,6 +524,14 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
   el('swipe').addEventListener('click', () => { void lens.input('down'); });
   el('break').addEventListener('click', () => { void lens.scenario('break'); });
   el('reset').addEventListener('click', () => { void lens.scenario('reset'); });
+  el('voice-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const input = el<HTMLInputElement>('voice-input');
+    const value = input.value.trim();
+    if (!value) return;
+    void lens.typedVoice(value);
+    input.value = '';
+  });
   el('owns').addEventListener('change', render);
   el('register').addEventListener('click', () => { void lens.register(); });
   const history = el<HTMLDetailsElement>('execution-history');

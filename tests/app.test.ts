@@ -21,7 +21,7 @@ import type { AuthenticatedHedgeRead } from '../shared/portfolio.ts';
 import type { Execution, HedgeStatus, Ticket } from '../shared/types.ts';
 import { EmbeddedV2Venue, embeddedPaper } from '../src/client.ts';
 import type { AppClient } from '../src/client.ts';
-import { gestureOf } from '../src/glasses.ts';
+import { gestureOf, voiceGestureOf } from '../src/glasses.ts';
 import { LensController } from '../src/lens.ts';
 import { clock, FixtureVenue, memory, options, snapshot } from './fixtures.ts';
 
@@ -199,6 +199,15 @@ test('T17 SDK envelopes route zero-valued tap, swipe and double-tap without mist
   assert.equal(gestureOf({ sysEvent: { eventType: E.LONG_PRESS_RELEASE_EVENT } } as EvenHubEvent), null);
   assert.equal(gestureOf({ audioEvent: {} } as EvenHubEvent), null);
   assert.equal(gestureOf({ sysEvent: { eventType: E.FOREGROUND_EXIT_EVENT } } as EvenHubEvent), null);
+});
+
+test('T17 voice hold and release route from every SDK event envelope without becoming a tap', () => {
+  const E = OsEventTypeList;
+  assert.equal(voiceGestureOf({ sysEvent: { eventType: E.LONG_PRESS_EVENT } } as EvenHubEvent), 'start');
+  assert.equal(voiceGestureOf({ textEvent: { eventType: E.LONG_PRESS_RELEASE_EVENT } } as EvenHubEvent), 'stop');
+  assert.equal(voiceGestureOf({ listEvent: { eventType: E.LONG_PRESS_EVENT } } as EvenHubEvent), 'start');
+  assert.equal(voiceGestureOf({ audioEvent: {} } as EvenHubEvent), null);
+  assert.equal(gestureOf({ textEvent: { eventType: E.LONG_PRESS_RELEASE_EVENT } } as EvenHubEvent), null);
 });
 
 test('T17 G2 controller starts at CANCEL; deliberate swipe plus tap repairs, including repeat input', async () => {

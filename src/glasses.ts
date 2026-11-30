@@ -1,9 +1,11 @@
 import {
   CreateStartUpPageContainer, DeviceModel, OsEventTypeList, StartUpPageCreateResult,
-  TextContainerProperty, TextContainerUpgrade, waitForEvenAppBridge,
+  TextContainerProperty, TextContainerUpgrade, waitForEvenAppBridge, AudioInputSource,
 } from '@evenrealities/even_hub_sdk';
 import type { EvenHubEvent } from '@evenrealities/even_hub_sdk';
 import type { Gesture, LensController, LensFrame } from './lens.ts';
+import { G2VoiceSession } from './g2-voice.ts';
+import type { VoiceInputSource } from '../shared/voice.ts';
 
 const BANDS = [
   { name: 'mode', y: 22, height: 35, color: 2 },
@@ -20,8 +22,19 @@ function eventType(event?: Envelope): OsEventTypeList | undefined {
   return event ? event.eventType ?? E.CLICK_EVENT : undefined;
 }
 
+function eventTypes(event: EvenHubEvent): Array<OsEventTypeList | undefined> {
+  return [eventType(event.sysEvent), eventType(event.textEvent), eventType(event.listEvent)];
+}
+
+export function voiceGestureOf(event: EvenHubEvent): 'start' | 'stop' | null {
+  const types = eventTypes(event);
+  if (types.includes(E.LONG_PRESS_EVENT)) return 'start';
+  if (types.includes(E.LONG_PRESS_RELEASE_EVENT)) return 'stop';
+  return null;
+}
+
 export function gestureOf(event: EvenHubEvent): Gesture | null {
-  const types = [eventType(event.sysEvent), eventType(event.textEvent), eventType(event.listEvent)];
+  const types = eventTypes(event);
   if (types.includes(E.DOUBLE_CLICK_EVENT)) return 'back';
   if (types.includes(E.SCROLL_TOP_EVENT)) return 'up';
   if (types.includes(E.SCROLL_BOTTOM_EVENT)) return 'down';
@@ -55,6 +68,15 @@ export async function connectGlasses(lens: LensController, connected: (ready: bo
   let disposed = false;
   let deviceSerial = '';
   const previous = BANDS.map(band => line(initial, band.name));
+  const configuredSource = new URLSearchParams(location.search).get('audioSource');
+  const voiceSource: VoiceInputSource = configuredSource === 'g2' && import.meta.env.MODE === 'package'
+    ? 'G2_MIC' : import.meta.env.MODE === 'package' ? 'EVEN_HUB_AUDIO_UNVERIFIED' : 'SIMULATOR_MIC';
+  const voice = new G2VoiceSession(open => bridge.audioControl(open, AudioInputSource.Glasses), {
+    listening: source => lens.voiceListening(source),
+    transcribing: source => lens.voiceTranscribing(source),
+    complete: (pcm, source) => lens.capturedVoice(pcm, source),
+    failed: message => lens.voiceFailed(message),
+  });
 
   async function flush(): Promise<void> {
     if (updating || disposed || !active) return;
@@ -102,12 +124,14 @@ export async function connectGlasses(lens: LensController, connected: (ready: bo
   }).catch(() => undefined);
 
   const unsubscribeEvent = bridge.onEvenHubEvent(event => {
+    if (event.audioEvent) voice.append(event.audioEvent.audioPcm);
     const type = eventType(event.sysEvent);
     if (type === E.SYSTEM_EXIT_EVENT || type === E.ABNORMAL_EXIT_EVENT) {
       dispose();
       return;
     }
     if (type === E.FOREGROUND_EXIT_EVENT) {
+      voice.cancel('Voice input cancelled while the app is in the background.');
       active = false;
       lens.stop();
       lens.setDeviceOnline(false);
@@ -122,6 +146,9 @@ export async function connectGlasses(lens: LensController, connected: (ready: bo
       return;
     }
     if (!active || shown?.code !== lens.frame().code) return;
+    const voiceGesture = voiceGestureOf(event);
+    if (voiceGesture === 'start') { void voice.start(voiceSource); return; }
+    if (voiceGesture === 'stop') { void voice.stop(); return; }
     const gesture = gestureOf(event);
     if (gesture) void lens.input(gesture);
   });
@@ -134,6 +161,7 @@ export async function connectGlasses(lens: LensController, connected: (ready: bo
     unsubscribe();
     unsubscribeStatus();
     unsubscribeEvent();
+    voice.cancel('Voice input closed.');
     lens.stop();
     window.removeEventListener('plumb:exit', exit);
     connected(false);

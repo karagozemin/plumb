@@ -1,0 +1,114 @@
+import { createHash } from 'node:crypto';
+import type { KeyValueStore } from '../shared/adapter.ts';
+import { PlumbError } from '../shared/types.ts';
+import { D, decimal } from '../shared/hedge.ts';
+
+export type SentinelAlertType = 'HEDGE_DRIFT' | 'FUNDING_RISK' | 'LIQUIDATION_WARNING' | 'ACCOUNT_STALE' | 'EXECUTION_RECEIPT';
+
+export interface SentinelAlert {
+  id: string;
+  type: SentinelAlertType;
+  relationshipId: string;
+  title: string;
+  summary: string;
+  observedAt: number;
+  exposureQuote?: string;
+  evidenceIds: string[];
+}
+
+export interface SentinelPolicy {
+  cooldownMs: number;
+  minAbsoluteExposureQuote: string;
+  quietHours: { startMinute: number; endMinute: number; utcOffsetMinutes: number } | null;
+  companionUrl: string;
+}
+
+export interface SentinelTransport {
+  send(recipientId: string, message: string): Promise<string>;
+}
+
+type SentinelState = { sent: Record<string, number>; lastByScope: Record<string, number> };
+
+function minuteAt(at: number, offset: number): number {
+  const date = new Date(at + offset * 60_000);
+  return date.getUTCHours() * 60 + date.getUTCMinutes();
+}
+
+function quiet(at: number, policy: NonNullable<SentinelPolicy['quietHours']>): boolean {
+  const minute = minuteAt(at, policy.utcOffsetMinutes);
+  return policy.startMinute <= policy.endMinute
+    ? minute >= policy.startMinute && minute < policy.endMinute
+    : minute >= policy.startMinute || minute < policy.endMinute;
+}
+
+export class SentinelNotifier {
+  private readonly recipientId: string;
+  private readonly recipientHash: string;
+  private readonly store: KeyValueStore;
+  private readonly transport: SentinelTransport;
+  private readonly policy: SentinelPolicy;
+
+  constructor(store: KeyValueStore, transport: SentinelTransport, recipientId: string, policy: SentinelPolicy) {
+    if (!/^-?\d{5,20}$/.test(recipientId)) throw new PlumbError('INVALID_SENTINEL_RECIPIENT', 'Telegram recipient identity is invalid.');
+    if (!Number.isSafeInteger(policy.cooldownMs) || policy.cooldownMs < 0 || policy.cooldownMs > 86_400_000) {
+      throw new PlumbError('INVALID_SENTINEL_POLICY', 'Sentinel cooldown is invalid.');
+    }
+    const url = new URL(policy.companionUrl);
+    if (url.protocol !== 'https:' || url.username || url.password) throw new PlumbError('INVALID_SENTINEL_POLICY', 'Companion deep link must use HTTPS.');
+    decimal(policy.minAbsoluteExposureQuote);
+    if (policy.quietHours && (!Number.isSafeInteger(policy.quietHours.startMinute) || !Number.isSafeInteger(policy.quietHours.endMinute) ||
+        policy.quietHours.startMinute < 0 || policy.quietHours.startMinute > 1_439 || policy.quietHours.endMinute < 1 ||
+        policy.quietHours.endMinute > 1_440 || !Number.isSafeInteger(policy.quietHours.utcOffsetMinutes) ||
+        Math.abs(policy.quietHours.utcOffsetMinutes) > 14 * 60)) {
+      throw new PlumbError('INVALID_SENTINEL_POLICY', 'Sentinel quiet hours are invalid.');
+    }
+    this.store = store;
+    this.transport = transport;
+    this.policy = policy;
+    this.recipientId = recipientId;
+    this.recipientHash = createHash('sha256').update(recipientId).digest('hex').slice(0, 12);
+  }
+
+  async notify(alert: SentinelAlert, now = Date.now()): Promise<{ sent: boolean; reason: string; receiptId?: string }> {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,119}$/.test(alert.id) || !Number.isSafeInteger(alert.observedAt) || alert.observedAt > now) {
+      throw new PlumbError('INVALID_SENTINEL_ALERT', 'Sentinel alert evidence is invalid.');
+    }
+    const state = this.store.get<SentinelState>('v3-sentinel') ?? { sent: {}, lastByScope: {} };
+    if (state.sent[alert.id]) return { sent: false, reason: 'DUPLICATE' };
+    if (this.policy.quietHours && quiet(now, this.policy.quietHours)) return { sent: false, reason: 'QUIET_HOURS' };
+    const scope = `${alert.type}:${alert.relationshipId}`;
+    const last = state.lastByScope[scope];
+    if (last !== undefined && now - last < this.policy.cooldownMs) return { sent: false, reason: 'COOLDOWN' };
+    if (alert.type === 'HEDGE_DRIFT' && alert.exposureQuote !== undefined &&
+        new D(decimal(alert.exposureQuote, true)).abs().lt(this.policy.minAbsoluteExposureQuote)) {
+      return { sent: false, reason: 'BELOW_THRESHOLD' };
+    }
+    const message = `${alert.title}\n${alert.summary}\nEvidence: ${alert.evidenceIds.join(', ') || 'unavailable'}\nOpen PLUMB: ${this.policy.companionUrl}`;
+    const receiptId = await this.transport.send(this.recipientId, message);
+    state.sent[alert.id] = now;
+    state.lastByScope[scope] = now;
+    this.store.set('v3-sentinel', state);
+    return { sent: true, reason: `SENT_TO_${this.recipientHash}`, receiptId };
+  }
+}
+
+export class TelegramTransport implements SentinelTransport {
+  private readonly token: string;
+
+  constructor(token: string) {
+    if (!/^\d{6,12}:[A-Za-z0-9_-]{30,}$/.test(token)) throw new PlumbError('INVALID_TELEGRAM_TOKEN', 'Telegram bot token is invalid.');
+    this.token = token;
+  }
+
+  async send(recipientId: string, message: string): Promise<string> {
+    const response = await fetch(`https://api.telegram.org/bot${this.token}/sendMessage`, { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: recipientId, text: message,
+        disable_web_page_preview: true }), signal: AbortSignal.timeout(10_000), redirect: 'error' }).catch(() => null);
+    if (!response?.ok) throw new PlumbError('SENTINEL_DELIVERY_FAILED', 'Telegram notification delivery failed.', 502);
+    const result = await response.json().catch(() => null) as { ok?: boolean; result?: { message_id?: number } } | null;
+    if (!result?.ok || !Number.isSafeInteger(result.result?.message_id)) {
+      throw new PlumbError('SENTINEL_DELIVERY_FAILED', 'Telegram notification receipt is invalid.', 502);
+    }
+    return `telegram:${result.result!.message_id}`;
+  }
+}

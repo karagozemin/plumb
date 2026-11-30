@@ -2,7 +2,7 @@
   <img src="public/plumb-emblem.png" alt="PLUMB precision balance emblem" width="176">
 </p>
 
-> **PLUMB 2.0 release candidate:** multi-hedge monitoring and inventory-safe recovery live on `v2-development`. The hackathon baseline remains immutably preserved at [`v1.1.0`](https://github.com/karagozemin/plumb/releases/tag/v1.1.0). See the [V2 architecture](docs/V2-ARCHITECTURE.md), [verification log](VERIFICATION.md), and [release tracker](V2-TASKS.md).
+> **PLUMB 3.0 post-submission development:** wearable risk intelligence work lives only on `v3-development`. Stable [`v2.0.0`](https://github.com/karagozemin/plumb/releases/tag/v2.0.0), `main`, `v1.1.0`, and their evidence remain unchanged. Start with the [V3 architecture](docs/V3-ARCHITECTURE.md), [independent audit](docs/V3-AUDIT.md), [venue review](docs/V3-VENUES.md), and [implementation ledger](V3-TASKS.md).
 
 <h1 align="center">PLUMB</h1>
 
@@ -22,7 +22,9 @@
 <p align="center">
   <a href="https://plumb-g2.vercel.app/"><strong>Launch the Paper Demo</strong></a>
   &nbsp;·&nbsp;
-  <a href="docs/V2-ARCHITECTURE.md">PLUMB 2.0 architecture</a>
+  <a href="docs/V3-ARCHITECTURE.md">PLUMB 3.0 architecture</a>
+  &nbsp;·&nbsp;
+  <a href="docs/V3-VERIFICATION.md">V3 verification</a>
   &nbsp;·&nbsp;
   <a href="docs/ARCHITECTURE.md"><strong>Architecture</strong></a>
   &nbsp;·&nbsp;
@@ -32,6 +34,8 @@
 [![PLUMB showing the live paper hedge and in-lens status](docs/evidence/hosted-cover.jpg)](https://plumb-g2.vercel.app/)
 
 PLUMB keeps assigned spot/perpetual relationships visible across BTC, ETH and SOL. When a leg changes, it ranks the resulting risk, explains the mismatch on the G2 display, walks a fresh venue book, and prepares the smallest inventory-safe repair inside explicit price, fee, age and notional bounds.
+
+PLUMB 3.0 adds a constrained push-to-talk risk interface, independent venue/account ownership per hedge leg, typed directional/funding/basis/liquidation/stress observations, explicit repair comparison, ordered stream reconciliation, notification-only Sentinel primitives, a tamper-evident audit chain, and ten credential-free Judge Mode scenarios. These features remain clearly separated from the stable V2 release until the V3 verification ledger is complete.
 
 Approval is the beginning of verification. PLUMB records a durable intent before submission, uses one immutable client identity, independently reads terminal orders and unique fills, refreshes the assigned account quantities, and reports **Verified** only when every piece of evidence agrees. Ambiguous outcomes remain locked for reconciliation; terminal partial fills expose their residual and never trigger an automatic follow-up.
 
@@ -165,17 +169,20 @@ The browser receives normalized account state and the independent unlock code. T
 | [`tests/`](tests) | Regression fixtures for stale data, concurrency, restart recovery, partial fills, and API isolation. |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System topology, trust boundaries, state machine, and design decisions. |
 | [`docs/V2-ARCHITECTURE.md`](docs/V2-ARCHITECTURE.md) | Post-submission multi-hedge ownership, portfolio, and evidence-event design. |
+| [`docs/V3-ARCHITECTURE.md`](docs/V3-ARCHITECTURE.md) | Voice boundary, cross-venue ownership, typed risk, audit and execution trust zones. |
+| [`docs/V3-VERIFICATION.md`](docs/V3-VERIFICATION.md) | Exact V3 gates, package hash, simulator evidence and honest external limitations. |
 | [`docs/DEMO-PROOF.md`](docs/DEMO-PROOF.md) | Simulator frames, authenticated Demo evidence, and reproduction instructions. |
 
 ## Evidence and scope
 
 - [Verification log](VERIFICATION.md)
+- [PLUMB 3.0 verification](docs/V3-VERIFICATION.md)
 - [Architecture deep dive](docs/ARCHITECTURE.md)
 - [Safety model](docs/SAFETY.md)
 - [Demo proof](docs/DEMO-PROOF.md)
 - [Recording guide](docs/DEMO-RECORDING.md)
 - [DoraHacks submission copy](docs/DORAHACKS.md)
 
-The preserved v1.1.0 suite contains 36 passing tests. PLUMB 2.0 currently has 78 deterministic behavioral tests plus strict type checking, production/hosted packaging, a real-browser Paper V2 regression, and official Even Hub Simulator input runs. Both Bybit Demo and OKX Demo now have authenticated, independently reconciled recovery evidence. The [redacted OKX run](docs/evidence/okx-run.json) records a real Demo drift, bounded reduce-only fill and refreshed 100% matched account without credentials. Physical G2 and R1 hardware remain outside the verified evidence set.
+The preserved v1.1.0 suite contains 36 passing tests. PLUMB 2.0 has 78 deterministic behavioral tests plus strict type checking, production/hosted packaging, a real-browser Paper V2 regression, and official Even Hub Simulator input runs. Both Bybit Demo and OKX Demo have authenticated, independently reconciled recovery evidence. The [redacted OKX run](docs/evidence/okx-run.json) records a real Demo drift, bounded reduce-only fill and refreshed 100% matched account without credentials.
 
-PLUMB measures quantity alignment and a signed common-price stress estimate. Basis, funding, fees, slippage, margin health, and liquidation require additional models.
+PLUMB 3.0 development currently passes 106 deterministic tests and adds typed basis, funding, venue-provided liquidation context and scenario stress without collapsing unlike risks into one score. Physical G2 voice, end-to-end simulator microphone input, and a new V3 authenticated write remain outside the verified evidence set; the exact boundary is recorded in [V3 verification](docs/V3-VERIFICATION.md).

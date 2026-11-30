@@ -18,6 +18,9 @@ import { quoteReduceShort, quoteReduceSpot } from '../shared/liquidity.ts';
 import type { ExecutionBounds, OrderBook, ReduceShortQuote, ReduceSpotQuote } from '../shared/liquidity.ts';
 import type { Instrument, OrderEvidence } from '../shared/types.ts';
 import { D } from '../shared/hedge.ts';
+import { pcm16Wav } from '../shared/transcription.ts';
+import type { TranscriptionResult } from '../shared/transcription.ts';
+import type { VoiceInputSource } from '../shared/voice.ts';
 
 export interface AppClient {
   readonly mode: Mode;
@@ -41,6 +44,7 @@ export interface AppClient {
     maxFeeBps: string; maxNotionalUsdt: string }): Promise<V2RepairPreview>;
   confirmV2?(previewId: string): Promise<V2ExecutionRecord>;
   executionV2?(id: string): Promise<V2ExecutionRecord>;
+  transcribeVoice?(pcm: Uint8Array, source: VoiceInputSource): Promise<TranscriptionResult>;
 }
 
 type PaperV2State = Record<string, { spot: string; short: string; price: string; instrument: Instrument }>;
@@ -298,6 +302,22 @@ export class RemoteClient implements AppClient {
   previewV2(input: { assignmentId: string; action: 'REDUCE_SHORT' | 'REDUCE_SPOT'; maxBookAgeMs: number; maxSlippageBps: string;
     maxFeeBps: string; maxNotionalUsdt: string }) { return this.send<V2RepairPreview>('v2/repair/preview', input); }
   confirmV2(previewId: string) { return this.send<V2ExecutionRecord>('v2/repair/confirm', { previewId, approve: true }); }
+  async transcribeVoice(pcm: Uint8Array, source: VoiceInputSource): Promise<TranscriptionResult> {
+    const mode = this.current;
+    const token = mode === 'paper' ? await this.ensurePaper() : this.demoToken;
+    if (!token) throw new PlumbError('UNAUTHORIZED', 'Unlock the local Demo session.', 401);
+    const response = await fetch(`./api/${mode}/voice/transcribe`, {
+      method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(25_000),
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'audio/wav',
+        'X-PLUMB-Audio-Source': source, 'X-PLUMB-Audio-Consent': 'remote-transcription' },
+      body: new Blob([Uint8Array.from(pcm16Wav(pcm)).buffer], { type: 'audio/wav' }),
+    });
+    if (!response.ok) {
+      const issue = await response.json().catch(() => ({})) as { code?: string; message?: string };
+      throw new PlumbError(issue.code ?? 'TRANSCRIPTION_ERROR', issue.message ?? 'Transcription unavailable.', response.status);
+    }
+    return response.json() as Promise<TranscriptionResult>;
+  }
   executionV2(id: string) { return this.send<V2ExecutionRecord>('v2/execution/' + id); }
 }
 
