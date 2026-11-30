@@ -15,14 +15,14 @@ No Demo order was submitted during this audit. `main`, `v1.1.0`, `v2.0.0` and hi
 | Funding and basis | **Passed for OKX** | Current exchange funding observation, explicit eight-hour interval and synchronized spot/swap tickers. |
 | Liquidation | **Passed for OKX** | Exchange-provided cross-margin value with explicit qualification; no isolated recomputation. |
 | Browser microphone capture | **Passed** | Real built-in Mac microphone signal at 48 kHz; raw audio was not retained. |
-| Browser speech recognition | **Unavailable** | Chrome exposed `en-US` as downloadable but rejected local-model installation; no transcript and no remote fallback. |
+| Local speech stack | **Implemented and integration-tested** | Browser PCM capture and local whisper.cpp adapter are available; genuine five-command utterance proof still requires live operator speech. |
 | Physical G2 voice | **Unverified** | No physical glasses are owned. This does not block software packaging. |
 | Telegram Sentinel | **Unavailable** | Disabled and no bot/recipient/deep-link configuration exists; no delivery claim. |
-| Cryptographic audit | **Passed** | Independent CLI verification of a non-empty seven-entry SHA-256 chain. |
-| Tests and dependency security | **Passed** | 109/109 deterministic tests; `npm audit` reports zero vulnerabilities. |
-| Hosted UX | **Passed** | Full browser recovery, reset, desktop/mobile and reduced-motion regression. |
+| Cryptographic audit | **Passed** | Independent verification of a non-empty nine-entry SHA-256 chain including signed V3 risk observations. |
+| Tests and dependency security | **Passed** | 112/112 deterministic tests; `npm audit` reports zero vulnerabilities. |
+| Hosted UX | **Passed** | Full browser recovery, all-ten-scenario discovery, reset, desktop/mobile and reduced-motion regression. |
 | Official simulator | **Passed for non-voice flow** | Monitor, drift, detail, preview, default Cancel, deliberate confirmation, verified receipt and exit. |
-| Continuous authenticated V3 recording | **Blocked** | Requires credential rotation, actual recognized voice or an explicitly configured provider, a fresh drift and exact order authorization. |
+| Continuous authenticated V3 recording | **Blocked** | Requires live operator speech, a fresh controlled OKX Demo drift and exact order authorization. Bybit rotation remains a separate blocked connector gate. |
 
 ## Financial correctness
 
@@ -41,7 +41,7 @@ No Demo order was submitted during this audit. `main`, `v1.1.0`, `v2.0.0` and hi
 - `.env` remains ignored and no credential value appears in tracked source, hosted assets or evidence.
 - Hosted builds contain no Demo route, exchange host, bot token or speech-provider key.
 - Unlock tokens, API secrets, authorization headers and raw audio are excluded from the audit chain.
-- Optional remote speech requires HTTPS plus explicit consent. Failure to install local speech does not silently enable remote recognition.
+- Local Whisper runs without a shell, uses an absolute configured model and deletes its private temporary WAV in `finally`. Optional remote speech requires HTTPS plus explicit consent; neither path silently falls back to the other.
 - Sentinel is notification-only and contains no approval or execution endpoint.
 - Dependency audit found zero vulnerabilities at the time of this audit.
 
@@ -49,7 +49,7 @@ No Demo order was submitted during this audit. `main`, `v1.1.0`, `v2.0.0` and hi
 
 Three actual OKX read-only runs measured 596, 332 and 1,025 ms from the local process. Instrumentation counted nine REST requests per run; portfolio and risk groups were parallelized. This is not an exchange-order or hardware-latency claim.
 
-The final Paper simulator run measured 3,263 ms from break gesture to OCR-confirmed alert and 287 ms from approval to OCR-confirmed restored frame. Both measurements include automation delay, polling, framebuffer capture and OCR.
+The final Paper simulator run measured 2,876 ms from break gesture to OCR-confirmed alert and 285 ms from approval to OCR-confirmed restored frame. Both measurements include automation delay, polling, framebuffer capture and OCR.
 
 ## Repair preparation boundary
 

@@ -1,0 +1,46 @@
+{
+  "simulator": "Even Hub 0.9.5",
+  "timings": {
+    "gestureToAlertFrameMs": 2876,
+    "approvalToRestoredFrameMs": 285,
+    "measurement": "One local simulator run, including input delay, polling, framebuffer capture and OCR."
+  },
+  "cancel": {
+    "submitted": false,
+    "shortAfterBtc": "0.1"
+  },
+  "mode": "PAPER DEMO",
+  "source": "Controlled paper spot reduction",
+  "receipt": {
+    "at": "2026-11-30T23:33:39.567Z",
+    "clientOrder": "plumb-d38e0f1f870a4d1cbce2b4c5f0a5fe",
+    "order": "paper-d38e0f1f870a4d1cbce2b4c5f0a5fe",
+    "venueStatus": "PaperFilled",
+    "state": "VERIFIED",
+    "approvedBtc": "0.040",
+    "filledBtc": "0.04",
+    "fills": [
+      {
+        "id": "paper-d38e0f1f870a4d1cbce2b4c5f0a5fe-fill",
+        "qty": "0.040",
+        "price": "100000",
+        "at": 1796081619567,
+        "fee": "0",
+        "feeCurrency": "USDT"
+      }
+    ],
+    "before": {
+      "spot": "0.06",
+      "short": "0.1",
+      "netUsdt": "-4000",
+      "refPrice": "100000"
+    },
+    "after": {
+      "spot": "0.06",
+      "short": "0.06",
+      "netUsdt": "0",
+      "matchPct": "100.000000",
+      "observedAt": "2026-11-30T23:33:39.568Z"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # PLUMB 3.0 baseline and competitive audit
 
-Status date: 2026-11-30. Baseline: `v2.0.0` at `e575f034c8c620ce131b25ff9d902ff483260cc0`.
+Baseline date: 2026-11-30. Final public-source review: 2026-12-01. Baseline: `v2.0.0` at `e575f034c8c620ce131b25ff9d902ff483260cc0`.
 
 ## Baseline verification
 
@@ -10,7 +10,7 @@ Status date: 2026-11-30. Baseline: `v2.0.0` at `e575f034c8c620ce131b25ff9d902ff4
 | Unit/integration suite | 78/78 passed |
 | Companion production build | Passed |
 | Credential-free hosted build | Passed |
-| Disk headroom | 4.2 GiB; large local speech models are intentionally deferred |
+| Disk headroom | Approximately 3.9 GiB at final review; PLUMB reuses an already-installed local Whisper model and downloads nothing |
 | Official SDK | `@evenrealities/even_hub_sdk` 0.0.16 |
 | Official simulator | `@evenrealities/evenhub-simulator` 0.9.5 |
 
@@ -45,6 +45,22 @@ Sources reviewed:
 - Installed official Even Hub SDK and simulator documentation and typings.
 
 No code, product identity, copy, or assets are taken from these projects.
+
+## Final competitive re-review
+
+The three public repositories were reopened on 1 December 2026. Conclusions below use only their current public README/source claims and PLUMB's implemented evidence; they are not rankings of unobservable product quality.
+
+| Evaluation | Strongest public comparison | PLUMB 3.0 result |
+|---|---|---|
+| Practical wearable usefulness | Sōba exposes the broadest daily trading surface; Glask is exceptionally immediate for one depth decision. | PLUMB remains narrower but gives one urgent hedge relationship an unusually complete lens journey: ranked risk, cause, bounded proposal, default Cancel, verified receipt. |
+| Authenticated connectivity | Sōba documents eight apps; EYELINE documents five funding venues; Glask documents OKX Demo. | PLUMB has independently verified Bybit and OKX Demo execution history, current signed OKX risk reads, and explicit unavailable states rather than connector-count claims. |
+| Read/write safety | Glask's FOK cap is simple and strong; Sōba emphasizes exact read-back. | PLUMB's differentiator is durable intent-before-submit, idempotent identity, stale revalidation, partial-fill residuals, and ambiguous-outcome reconciliation without blind retry. |
+| Financial correctness | EYELINE has the strongest funding-carry breadth and two-leg framing. | PLUMB now exposes direction, target mismatch, basis, current funding, venue liquidation and stress as separate typed values. It does not claim atomic cross-venue repair. |
+| Voice and gesture | Sōba and EYELINE publicly demonstrate broader conversational experiences. | PLUMB implements local Whisper/browser/G2 PCM paths and a closed risk grammar. Voice may inspect or prepare, but cannot authorize. Physical G2 remains unverified. |
+| Evaluation ease | Glask's 90-second judge path is the clearest single-feature entry. | PLUMB now exposes a guided recovery, all ten failure/risk scenarios, deterministic hosted mode, simulator script, machine-readable evidence and exact capability labels. |
+| Commercial potential | Sōba presents the broadest consumer platform; EYELINE targets professional funding desks. | PLUMB's credible wedge is operations-grade hedge integrity: evidence, controls and post-trade reconciliation that could sit beside—not replace—execution venues. |
+
+The remaining material disadvantages are breadth of live venue adapters, externally delivered Telegram evidence, genuine physical-G2 voice evidence and a continuous authenticated V3 film. Adding cosmetic connectors would weaken the product; the correct next proof is the already-designed, explicitly authorized OKX Demo recovery and hardware validation when hardware exists.
 
 ## Baseline risks and gaps
 

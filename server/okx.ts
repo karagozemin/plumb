@@ -296,6 +296,7 @@ export class OkxDemo implements V2ExecutionVenue {
           priceObservedAt: observedPriceAt, instrumentObservedAt: filters.at, connection: 'FRESH', supported: true,
         },
         instrument: spec.instrument,
+        contract: { basePerContract: spec.face, baseQuantityStep: spec.instrument.step },
       };
     });
   }

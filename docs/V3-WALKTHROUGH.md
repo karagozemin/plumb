@@ -60,7 +60,7 @@ Voice, Telegram, an AI model and the browser presentation layer cannot create th
 
 ## Optional services
 
-Remote speech-to-text and Telegram Sentinel are disabled by default. Both are server-only local configurations. Remote transcription requires an HTTPS endpoint plus explicit consent. Sentinel validates its recipient and HTTPS deep link, applies threshold/cooldown/quiet-hours policy, and sends drift, stale-data and terminal receipt notifications. It has no financial confirmation endpoint.
+Local whisper.cpp is the preferred desktop transcription path and requires only an absolute local model path. Temporary audio is private and deleted after each command. Remote speech-to-text and Telegram Sentinel remain disabled by default; remote transcription requires an HTTPS endpoint plus explicit consent. Sentinel validates its recipient and HTTPS deep link, applies threshold/cooldown/quiet-hours policy, and sends drift, funding, stale-data and terminal-receipt notifications. It has no financial confirmation endpoint. See [Sentinel setup](SENTINEL.md).
 
 The local audit export is verified with:
 
@@ -74,7 +74,7 @@ Canonical SHA-256 chaining makes mutation detectable. It does not convert a loca
 
 | Capability | Classification | Evidence |
 |---|---|---|
-| V3 registry, risk, optimizer, stream state, voice grammar and audit chain | Implemented and tested | 109 deterministic tests |
+| V3 registry, risk, optimizer, stream state, voice grammar and audit chain | Implemented and tested | 112 deterministic tests |
 | Hosted ten-scenario Judge Mode | Implemented and browser verified | Headless desktop/mobile regression |
 | Normal G2 risk and repair navigation | Implemented and simulator verified | Official simulator framebuffer/OCR run |
 | G2 PCM lifecycle | Implemented and unit verified | SDK envelope, timeout, cleanup and zeroization tests |
@@ -82,7 +82,7 @@ Canonical SHA-256 chaining makes mutation detectable. It does not convert a loca
 | Cross-venue authenticated V3 read | Partially supported | Core and Paper scenario complete; fresh rotated credentials required |
 | Bybit and OKX Demo V2 recovery | Externally verified | Preserved redacted V2 evidence |
 | New V3 Demo write | Not performed | Exact user authorization and credential rotation gate required |
-| Telegram Sentinel | Implemented and tested | Opt-in runtime binding; operator delivery configuration not committed |
+| Telegram Sentinel | Implemented and tested | Opt-in runtime binding and delivery smoke tool; actual delivery requires operator configuration |
 | Binance, Coinbase and IBKR | Investigated, unavailable at runtime | Official-source review only |
 
 ## Reproduce the gates
@@ -95,6 +95,8 @@ npm run build:site
 npm run pack
 node scripts/hosted-smoke.mjs /tmp/plumb-hosted-evidence
 node scripts/simulator-smoke.mjs /tmp/plumb-simulator-evidence
+npm run voice:verify       # interactive; actual MacBook Air microphone + local Whisper
+npm run sentinel:verify    # external Telegram write; only after operator configuration
 ```
 
 The browser smoke expects `dist-site` at port 5181. The simulator smoke expects the local development server at port 5173 and uses Paper state only. Exact current results and package hash live in [V3 verification](V3-VERIFICATION.md).

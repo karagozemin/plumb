@@ -8,6 +8,7 @@ import type { AssignedHedgeRisk } from '../shared/portfolio.ts';
 import type { HedgeAssignment, HedgePairId } from '../shared/registry.ts';
 import type { RiskEvent } from '../shared/events.ts';
 import type { V2RepairPreview } from '../shared/v2-repair.ts';
+import { BrowserVoiceCapture } from './browser-voice.ts';
 
 const labels = {
   FLAT: 'Flat', BALANCED: 'Balanced', SHORT_EXCESS: 'Short excess', SPOT_EXCESS: 'Spot excess',
@@ -122,6 +123,16 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
           <div class="leg-meta"><span id="price">Reference price pending</span><span id="freshness">Connecting</span></div>
           <p id="incident" class="incident" hidden></p>
         </section>
+        <section class="advanced-risk" id="advanced-risk" aria-labelledby="advanced-risk-title" hidden>
+          <div class="section-head"><div><span class="eyebrow">SIGNED VENUE CONTEXT</span><h2 id="advanced-risk-title">Carry &amp; margin</h2></div><span class="eyebrow" id="advanced-risk-source">AWAITING DATA</span></div>
+          <dl class="advanced-risk-grid">
+            <div><dt>Spot / perpetual basis</dt><dd id="advanced-basis">—</dd></div>
+            <div><dt>Current funding</dt><dd id="advanced-funding">—</dd></div>
+            <div><dt>Short-leg estimate</dt><dd id="advanced-payment">—</dd></div>
+            <div><dt>Liquidation distance</dt><dd id="advanced-liquidation">—</dd></div>
+          </dl>
+          <p class="muted" id="advanced-risk-note"></p>
+        </section>
         <section class="receipt" aria-labelledby="receipt-title">
           <div class="section-head"><h2 id="receipt-title">Execution receipt</h2><span class="eyebrow" id="receipt-tag">NO REPAIR YET</span></div>
           <p id="receipt-empty" class="muted">The approved quantity, fills and refreshed hedge state appear here after a repair.</p>
@@ -166,7 +177,9 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
           <div class="section-head"><div><span class="eyebrow">PUSH TO INSPECT</span><h2 id="voice-heading">PLUMB Voice</h2></div><span class="eyebrow" id="voice-source">TYPED FALLBACK</span></div>
           <p>Hold on G2 to speak, or type the same constrained command here. Voice can inspect and prepare; it can never approve or submit an order.</p>
           <form id="voice-form" class="voice-form"><input id="voice-input" type="text" maxlength="160" autocomplete="off" placeholder="What is my biggest risk?" aria-label="Risk command"><button class="outline" type="submit">Run command</button></form>
+          <div class="voice-actions"><button class="accent" id="voice-mic" type="button" hidden>Start microphone</button><span id="voice-device" class="muted"></span></div>
           <output id="voice-status" role="status" aria-live="polite">Ready · raw audio is not retained.</output>
+          <p id="voice-transcript" class="voice-transcript" hidden></p>
           <details><summary>Supported voice commands &amp; privacy</summary><p>Ask for portfolio, a BTC/ETH/SOL hedge, what changed, funding, liquidation, a 5% stress, repair options, a repair preview, or the latest receipt. Remote transcription is disabled by default and requires explicit local configuration and consent.</p></details>
         </section>
         <section id="scenario" class="control-panel" aria-labelledby="scenario-heading">
@@ -240,6 +253,8 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
   let registryBusy = false;
   let riskEvents: RiskEvent[] = [];
   let activeV2Preview: V2RepairPreview | null = null;
+  const browserVoice = new BrowserVoiceCapture();
+  let voiceBusy = false;
 
   function renderV2Preview() {
     const preview = activeV2Preview;
@@ -499,7 +514,30 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     const voice = lens.voiceState;
     text('voice-source', voice.source.replaceAll('_', ' '));
     text('voice-status', voice.phase === 'IDLE' ? 'Ready · raw audio is not retained.' : `${voice.phase.replace('_', ' ')} · ${voice.message}`);
+    text('voice-transcript', voice.transcript ? `Heard: “${voice.transcript}” · ${voice.provider}` : '');
+    hide('voice-transcript', !voice.transcript);
     disable('voice-input', voice.phase === 'LISTENING' || voice.phase === 'TRANSCRIBING');
+    disable('voice-mic', voiceBusy || voice.phase === 'TRANSCRIBING');
+    const advanced = lens.selectedAdvancedRisk;
+    const advancedIssue = lens.advancedIssue;
+    hide('advanced-risk', paper || (!advanced && !advancedIssue));
+    if (advanced) {
+      text('advanced-risk-source', `${advanced.asset} · AUTH DEMO`);
+      text('advanced-basis', advanced.basis.status === 'AVAILABLE'
+        ? `${number(advanced.basis.absoluteQuote)} USDT · ${number(advanced.basis.pct, 4, true)}%` : 'Unavailable');
+      text('advanced-funding', advanced.funding.status === 'AVAILABLE' && advanced.funding.rate !== null
+        ? `${(Number(advanced.funding.rate) * 100).toFixed(6)}% / ${advanced.funding.intervalHours ?? '—'}h` : 'Unavailable');
+      text('advanced-payment', advanced.funding.estimatedPaymentQuote === null
+        ? 'Unavailable' : `${number(advanced.funding.estimatedPaymentQuote, 6, true)} USDT`);
+      text('advanced-liquidation', advanced.liquidation.status === 'AVAILABLE'
+        ? `${number(advanced.liquidation.distancePct, 2, true)}% · ${advanced.liquidation.marginMode}` : 'Venue did not provide a usable value');
+      text('advanced-risk-note', advanced.liquidation.reason ??
+        `Signed quantities and exchange observations refreshed ${age(Math.max(0, Date.now() - advanced.observedAt))} ago.`);
+    } else if (advancedIssue) {
+      text('advanced-risk-source', 'UNAVAILABLE');
+      text('advanced-basis', '—'); text('advanced-funding', '—'); text('advanced-payment', '—'); text('advanced-liquidation', '—');
+      text('advanced-risk-note', advancedIssue);
+    }
     if (!paper) {
       const locked = !status.configured && status.connection === 'AUTH_ERROR';
       text('setup-status', locked ? 'Unlock this local Demo session.' :
@@ -531,6 +569,39 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     if (!value) return;
     void lens.typedVoice(value);
     input.value = '';
+  });
+  async function finishBrowserVoice(): Promise<void> {
+    if (!browserVoice.active || voiceBusy) return;
+    voiceBusy = true;
+    text('voice-mic', 'Transcribing…');
+    lens.voiceTranscribing('BROWSER_MIC');
+    try {
+      const pcm = await browserVoice.stop();
+      await lens.capturedVoice(pcm, 'BROWSER_MIC');
+    } catch (error) {
+      lens.voiceFailed(error instanceof Error ? error.message : 'Browser microphone failed safely.');
+    } finally {
+      voiceBusy = false;
+      text('voice-mic', 'Start microphone');
+      render();
+    }
+  }
+  el('voice-mic').addEventListener('click', async () => {
+    if (browserVoice.active) { await finishBrowserVoice(); return; }
+    voiceBusy = true;
+    text('voice-mic', 'Requesting microphone…');
+    try {
+      const source = await browserVoice.start(() => { void finishBrowserVoice(); });
+      text('voice-device', `${source.label} · ${Math.round(source.sampleRate / 1_000)} kHz`);
+      text('voice-mic', 'Stop & transcribe');
+      lens.voiceListening('BROWSER_MIC');
+    } catch (error) {
+      lens.voiceFailed(error instanceof Error ? error.message : 'Microphone access failed safely.');
+      text('voice-mic', 'Start microphone');
+    } finally {
+      voiceBusy = false;
+      render();
+    }
   });
   el('owns').addEventListener('change', render);
   el('register').addEventListener('click', () => { void lens.register(); });
@@ -565,6 +636,10 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
       demoConfigured = info.demoConfigured;
       demoReason = info.demoReason;
       demoVenues = info.demoVenues;
+      hide('voice-mic', !info.transcription.available || !navigator.mediaDevices?.getUserMedia);
+      text('voice-device', info.transcription.available
+        ? `${info.transcription.provider ?? 'Configured transcriber'} · audio deleted after transcription`
+        : 'Configure local Whisper or an explicitly consented HTTPS provider.');
       el<HTMLSelectElement>('registry-venue').replaceChildren(...demoVenues.map(venue => {
         const option = document.createElement('option');
         option.value = venue;
@@ -669,6 +744,8 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
       }
     });
   }
+
+  window.addEventListener('pagehide', () => { void browserVoice.cancel(); });
   render();
   return { setBridgeReady(ready: boolean) { connected = ready; render(); } };
 }

@@ -21,6 +21,7 @@ import { D } from '../shared/hedge.ts';
 import { pcm16Wav } from '../shared/transcription.ts';
 import type { TranscriptionResult } from '../shared/transcription.ts';
 import type { VoiceInputSource } from '../shared/voice.ts';
+import type { V3RiskPayload } from '../shared/v3-risk.ts';
 
 export interface AppClient {
   readonly mode: Mode;
@@ -45,6 +46,7 @@ export interface AppClient {
   confirmV2?(previewId: string): Promise<V2ExecutionRecord>;
   executionV2?(id: string): Promise<V2ExecutionRecord>;
   transcribeVoice?(pcm: Uint8Array, source: VoiceInputSource): Promise<TranscriptionResult>;
+  v3Risks?(): Promise<V3RiskPayload>;
 }
 
 type PaperV2State = Record<string, { spot: string; short: string; price: string; instrument: Instrument }>;
@@ -244,7 +246,8 @@ export class RemoteClient implements AppClient {
   }
 
   modes() {
-    return request<{ demoConfigured: boolean; demoReason: string | null; demoVenues: string[] }>('modes');
+    return request<{ demoConfigured: boolean; demoReason: string | null; demoVenues: string[];
+      transcription: { available: boolean; provider: string | null } }>('modes');
   }
 
   async paperUrl(): Promise<string> {
@@ -289,6 +292,7 @@ export class RemoteClient implements AppClient {
   register() { return this.send<HedgeStatus>('pair', { pairId: PAIR, ownsBothLegs: true }); }
   history() { return this.send<Execution[]>('history'); }
   portfolio() { return this.send<PortfolioPayload>('v2/portfolio'); }
+  v3Risks() { return this.send<V3RiskPayload>('v3/risk'); }
   hedges() { return this.send<HedgeAssignment[]>('v2/hedges'); }
   registerHedge(input: {
     id: string; pairId: HedgeAssignment['pairId']; venue: string; targetRatio: string; toleranceQty: string;

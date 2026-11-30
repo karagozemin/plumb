@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-12-01T01:34:53+03:00",
+  "recordedAt": "2026-12-01T02:40:46+03:00",
   "developmentScope": "Post-submission PLUMB 3.0 release-candidate verification",
   "exchangeWritesPerformed": false,
   "credentialSafety": {
@@ -16,7 +16,7 @@
   "okxDemo": {
     "authenticated": true,
     "assignmentId": "okx-eth-primary",
-    "observedAt": "2026-11-30T22:34:52.873Z",
+    "observedAt": "2026-11-30T23:40:46.102Z",
     "quantities": {
       "spotEth": "0.996",
       "shortEth": "0.996",
@@ -26,21 +26,21 @@
     },
     "basis": {
       "status": "AVAILABLE",
-      "absoluteUsdt": "-0.82",
-      "pct": "-0.049662",
+      "absoluteUsdt": "-0.79",
+      "pct": "-0.047364",
       "spotSource": "OKX_SPOT_TICKER",
       "perpetualSource": "OKX_SWAP_TICKER"
     },
     "funding": {
       "status": "AVAILABLE",
-      "currentRate": "0.0000810953876771",
+      "currentRate": "0.0000679530895839",
       "intervalHours": 8,
-      "estimatedPaymentUsdtFromShortPerspective": "0.133298814540567849228",
+      "estimatedPaymentUsdtFromShortPerspective": "0.112833487701055178172",
       "source": "OKX_PUBLIC_FUNDING_RATE"
     },
     "liquidation": {
       "status": "AVAILABLE",
-      "distancePct": "303.1058",
+      "distancePct": "299.0651",
       "marginMode": "CROSS",
       "source": "OKX_DEMO_ACCOUNT_POSITION",
       "qualification": "Venue-provided cross-margin value; not recomputed as isolated margin."
@@ -59,8 +59,8 @@
   },
   "auditChain": {
     "valid": true,
-    "count": 7,
-    "head": "e2407ee40638f65dbf3ac58bece84dccd500379f58528eedbc93d10809413dfc",
+    "count": 9,
+    "head": "bd1d3209c35836b0a72af71e5152948404a3d041d8000db3685ce4a2e2416aee",
     "independentCliVerification": true,
     "kinds": [
       "RISK_OBSERVATION",
@@ -72,14 +72,15 @@
     ]
   },
   "optionalServices": {
-    "speechToTextConfigured": false,
-    "availableAudioInputs": ["MacBook Air microphone", "iPhone microphone"],
+    "speechToTextConfigured": true,
+    "speechToTextProvider": "whisper.cpp/local",
+    "availableAudioInputs": ["AirPods microphone", "MacBook Air microphone", "iPhone microphone"],
     "browserMicrophoneCaptureVerified": true,
     "browserMicrophoneSource": "Default - MacBook Air Microphone (Built-in)",
     "browserMicrophoneSampleRate": 48000,
     "rawAudioRetained": false,
     "speechRecognitionVerified": false,
-    "speechRecognitionReason": "Chrome reported the en-US on-device model as downloadable but rejected installation; no transcript was produced and no remote fallback was used.",
+    "speechRecognitionReason": "The installed local Whisper adapter and authenticated UI availability are verified; genuine spoken-command transcription is pending a live operator utterance. No remote fallback was used.",
     "telegramSentinelConfigured": false,
     "telegramDeliveryVerified": false,
     "physicalG2Verified": false

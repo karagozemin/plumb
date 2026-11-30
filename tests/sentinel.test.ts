@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { configuredSentinel, SentinelNotifier } from '../server/sentinel.ts';
+import { configuredSentinel, SentinelNotifier, sentinelRiskAlerts } from '../server/sentinel.ts';
+import type { V3RiskReport } from '../shared/v3-risk.ts';
 import { memory } from './fixtures.ts';
 
 const alert = { id: 'drift:1', type: 'HEDGE_DRIFT' as const, relationshipId: 'btc-cross', title: 'BTC hedge drift',
@@ -35,4 +36,22 @@ test('Sentinel runtime configuration is opt-in, complete and secret-safe', () =>
   const fixtureToken = ['123456', 'abcdefghijklmnopqrstuvwxyzABCDE'].join(':');
   assert.throws(() => configuredSentinel({ PLUMB_SENTINEL_ENABLED: 'true', TELEGRAM_BOT_TOKEN: fixtureToken,
     TELEGRAM_RECIPIENT_ID: '123456789', PLUMB_SENTINEL_COMPANION_URL: 'http://localhost' }, memory()), /HTTPS/);
+});
+
+test('Sentinel projects only threshold-crossing funding and venue liquidation observations', () => {
+  const report: V3RiskReport = { relationshipId: 'eth-cross', asset: 'ETH', observedAt: 1_000,
+    directional: { netBase: '0', netQuote: '0', targetShortBase: '1', mismatchBase: '0', matchPct: '100' },
+    basis: { status: 'AVAILABLE', absoluteQuote: '1', pct: '0.05', reason: null },
+    funding: { status: 'AVAILABLE', rate: '0.0002', intervalHours: 8, estimatedPaymentQuote: '0.4',
+      kind: 'CURRENT', reason: null },
+    liquidation: { status: 'AVAILABLE', distancePct: '8', marginMode: 'CROSS', reason: 'venue provided' },
+    stresses: [], reasons: [] };
+  const alerts = sentinelRiskAlerts(report, { minAbsoluteFundingBps: '1', maxLiquidationDistancePct: '10' });
+  assert.deepEqual(alerts.map(value => value.type), ['FUNDING_RISK', 'LIQUIDATION_WARNING']);
+  assert.equal(sentinelRiskAlerts({ ...report, funding: { ...report.funding, rate: '0.00001' },
+    liquidation: { ...report.liquidation, distancePct: '11' } },
+  { minAbsoluteFundingBps: '1', maxLiquidationDistancePct: '10' }).length, 0);
+  const long = sentinelRiskAlerts({ ...report, relationshipId: 'r'.repeat(120) },
+    { minAbsoluteFundingBps: '1', maxLiquidationDistancePct: '10' });
+  assert.ok(long.every(alert => alert.id.length <= 120 && alert.evidenceIds.every(id => id.length <= 120)));
 });

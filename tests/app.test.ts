@@ -18,6 +18,7 @@ import type { V2RepairPreview } from '../shared/v2-repair.ts';
 import type { V2ExecutionRecord } from '../shared/v2-execution.ts';
 import type { V2ExecutionVenue } from '../shared/v2-execution.ts';
 import type { AuthenticatedHedgeRead } from '../shared/portfolio.ts';
+import type { V3RiskPayload, V3VenueRiskObservation } from '../shared/v3-risk.ts';
 import type { Execution, HedgeStatus, Ticket } from '../shared/types.ts';
 import { EmbeddedV2Venue, embeddedPaper } from '../src/client.ts';
 import type { AppClient } from '../src/client.ts';
@@ -25,8 +26,10 @@ import { gestureOf, voiceGestureOf } from '../src/glasses.ts';
 import { LensController } from '../src/lens.ts';
 import { clock, FixtureVenue, memory, options, snapshot } from './fixtures.ts';
 
-function portfolioFixture(identity: string, spotQty: string, shortQty: string): V2ExecutionVenue & { identity: string } {
-  return {
+function portfolioFixture(identity: string, spotQty: string, shortQty: string, advanced = false): V2ExecutionVenue & {
+  identity: string; readV3RiskObservation?: () => Promise<V3VenueRiskObservation>;
+} {
+  const venue: V2ExecutionVenue & { identity: string; readV3RiskObservation?: () => Promise<V3VenueRiskObservation> } = {
     identity,
     async readAssignedHedges(assignments): Promise<AuthenticatedHedgeRead[]> {
       const at = Date.now();
@@ -44,6 +47,18 @@ function portfolioFixture(identity: string, spotQty: string, shortQty: string): 
     async submitAssignedSpotReduction() { throw new Error('not used'); },
     async assignedSpotOrderEvidence() { throw new Error('not used'); },
   };
+  if (advanced) venue.readV3RiskObservation = async () => {
+    const at = Date.now();
+    return {
+      spotPrice: { price: '60000', observedAt: at, source: 'FIXTURE_SPOT' },
+      perpetualPrice: { price: '60030', observedAt: at, source: 'FIXTURE_SWAP' },
+      funding: { rate: '0.0001', intervalHours: 8, nextFundingAt: at + 3_600_000,
+        observedAt: at, source: 'FIXTURE_FUNDING', kind: 'CURRENT' },
+      liquidation: { liquidationPrice: '66000', markPrice: '60000', observedAt: at,
+        source: 'FIXTURE_POSITION', marginMode: 'CROSS' },
+    };
+  };
+  return venue;
 }
 
 test('T16 HTTP enforces origin, exact payloads and attachment to the correct mode and paper session', async () => {
@@ -124,7 +139,7 @@ test('V2 HTTP routes one portfolio across independently bound Demo venues', asyn
     port: address.port, dataDir: directory, env: { PLUMB_DEMO_ACCESS_TOKEN: token },
     testV2Venues: {
       'bybit-demo': portfolioFixture('bybit-identity', '0.006', '0.010'),
-      'okx-demo': portfolioFixture('okx-identity', '0.020', '0.020'),
+      'okx-demo': portfolioFixture('okx-identity', '0.020', '0.020', true),
     },
   });
   const request = async <T>(route: string, payload?: object) => {
@@ -149,6 +164,16 @@ test('V2 HTTP routes one portfolio across independently bound Demo venues', asyn
     assert.deepEqual(portfolio.value.items.map(item => [item.assignmentId, item.state, item.netQuantity]), [
       ['bybit-btc', 'SHORT_EXCESS', '-0.004'], ['okx-btc', 'BALANCED', '0'],
     ]);
+    const advanced = await request<V3RiskPayload>('demo/v3/risk');
+    assert.equal(advanced.status, 200);
+    assert.deepEqual(advanced.value.reports.map(report => [report.relationshipId, report.basis.pct,
+      report.funding.estimatedPaymentQuote, report.liquidation.distancePct]),
+    [['okx-btc', '0.050000', '0.12006', '10.0000']]);
+    assert.deepEqual(advanced.value.unavailable, [
+      { assignmentId: 'bybit-btc', reason: 'bybit-demo has no verified V3 risk adapter.' },
+    ]);
+    const audit = await request<{ entries: Array<{ evidenceId: string }> }>('demo/v3/audit');
+    assert.ok(audit.value.entries.some(entry => entry.evidenceId.startsWith('v3-risk:okx-btc:')));
   } finally {
     api.close();
     await new Promise<void>(resolve => server.close(() => resolve()));

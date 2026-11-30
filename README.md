@@ -147,6 +147,8 @@ openssl rand -hex 32
 | `HEDGE_TOLERANCE_BTC` | Quantity tolerance. The default is exact matching. |
 | `PAPER_PUBLIC_PRICE` | Optional public index quote for local Paper Demo. The reproducible default is `false`. |
 | `ALLOWED_ORIGIN` | Optional additional exact origin for a local integration. |
+| `PLUMB_LOCAL_WHISPER_MODEL` | Preferred absolute path to a local whisper.cpp model. Temporary WAV input is private and deleted after every command. |
+| `PLUMB_LOCAL_WHISPER_BINARY` | Optional `whisper-cli` path; defaults to the command on `PATH`. |
 | `PLUMB_STT_ENDPOINT` / `PLUMB_STT_API_KEY` | Optional HTTPS transcription provider; disabled unless explicit remote-transcription consent is also true. |
 | `PLUMB_SENTINEL_ENABLED` | Opt-in Telegram drift, stale-data and terminal-receipt notifications; defaults to `false` and has no authorization route. |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_RECIPIENT_ID` | Server-only Sentinel delivery identity; never exposed to the browser or audit export. |
@@ -181,6 +183,8 @@ The browser receives normalized account state and the independent unlock code. T
 | [`docs/V3-VERIFICATION.md`](docs/V3-VERIFICATION.md) | Exact V3 gates, package hash, simulator evidence and honest external limitations. |
 | [`docs/V3-WALKTHROUGH.md`](docs/V3-WALKTHROUGH.md) | Judge path, G2 flow, capability classification and complete reproduction commands. |
 | [`docs/V3-FINAL-AUDIT.md`](docs/V3-FINAL-AUDIT.md) | Final security, financial, performance and UX audit with exact promotion blockers. |
+| [`docs/V3-DEMO-RUNBOOK.md`](docs/V3-DEMO-RUNBOOK.md) | Continuous authenticated OKX Demo recording sequence and exact authorization boundaries. |
+| [`docs/SENTINEL.md`](docs/SENTINEL.md) | Telegram recipient isolation, delivery setup and synthetic notification-path verification. |
 | [`docs/DEMO-PROOF.md`](docs/DEMO-PROOF.md) | Simulator frames, authenticated Demo evidence, and reproduction instructions. |
 
 ## Evidence and scope
@@ -196,4 +200,4 @@ The browser receives normalized account state and the independent unlock code. T
 
 The preserved v1.1.0 suite contains 36 passing tests. PLUMB 2.0 has 78 deterministic behavioral tests plus strict type checking, production/hosted packaging, a real-browser Paper V2 regression, and official Even Hub Simulator input runs. Both Bybit Demo and OKX Demo have authenticated, independently reconciled recovery evidence. The [redacted OKX run](docs/evidence/okx-run.json) records a real Demo drift, bounded reduce-only fill and refreshed 100% matched account without credentials.
 
-PLUMB 3.0 development currently passes 109 deterministic tests and adds typed basis, funding, venue-provided liquidation context and scenario stress without collapsing unlike risks into one score. Physical G2 voice, end-to-end simulator microphone input, and a new V3 authenticated write remain outside the verified evidence set; the exact boundary is recorded in [V3 verification](docs/V3-VERIFICATION.md).
+PLUMB 3.0 development currently passes 112 deterministic tests and adds a signed OKX Demo risk surface, typed basis, funding, venue-provided liquidation context, local whisper.cpp transcription, browser PCM capture and scenario stress without collapsing unlike risks into one score. Physical G2 voice, actual Telegram delivery, and a newly authorized V3 Demo write remain outside the verified evidence set; the exact boundary is recorded in [V3 verification](docs/V3-VERIFICATION.md).

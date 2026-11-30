@@ -51,6 +51,10 @@ try {
   await screenshot('hosted-monitor');
   await evaluate("document.querySelector('.primary-link').click()");
   await until("document.querySelector('#app').dataset.view === 'simulator' && document.querySelector('#break').offsetWidth > 0", 'Guided simulator navigation');
+  assert.equal(await evaluate("document.querySelectorAll('.scenario-chip').length"), 10);
+  await evaluate("document.querySelector('.scenario-chip[data-scenario=ambiguous-response]').click()");
+  assert.match(await evaluate("document.querySelector('#v3-scenario-result').textContent"), /Ambiguous order response/);
+  assert.equal(await evaluate("document.querySelector('.scenario-chip[aria-pressed=true]').dataset.scenario"), 'ambiguous-response');
   await click('break');
   await screen('alert');
   assert.equal(await evaluate("document.getElementById('net-usdt').textContent"), '−4,000');

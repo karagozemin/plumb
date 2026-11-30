@@ -62,6 +62,7 @@ export interface PortfolioPayload extends PortfolioOverview {
 export interface AuthenticatedHedgeRead {
   observation: HedgeObservation;
   instrument: Instrument;
+  contract?: { basePerContract: string; baseQuantityStep: string };
 }
 
 function unknown(assignment: HedgeAssignment, connection: Connection, reason: string): AssignedHedgeRisk {

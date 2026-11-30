@@ -7,7 +7,7 @@ Status date: 2026-12-01. Branch: `v3-development`. This record describes post-su
 | Gate | Result |
 |---|---|
 | Strict TypeScript | Passed |
-| Deterministic test suite | 109/109 passed |
+| Deterministic test suite | 112/112 passed |
 | Local production build | Passed |
 | Credential-free hosted build | Passed |
 | Official Even Hub package build | Passed |
@@ -16,12 +16,12 @@ Status date: 2026-12-01. Branch: `v3-development`. This record describes post-su
 | Diff whitespace validation | Passed |
 | GitHub Actions | Passed tests, builds, package and hosted secret scan ([run 46513912076](https://github.com/karagozemin/plumb/actions/runs/46513912076)) |
 
-The official simulator run was Paper-only and used no exchange credential or write. The final release-candidate run measured 3,263 ms from the break gesture to the OCR-confirmed alert frame and 287 ms from approval to the OCR-confirmed restored frame. These are development-machine measurements that include input delay, polling, framebuffer capture and OCR; they are not physical-hardware performance claims.
+The official simulator run was Paper-only and used no exchange credential or write. The final release-candidate run measured 2,876 ms from the break gesture to the OCR-confirmed alert frame and 285 ms from approval to the OCR-confirmed restored frame. These are development-machine measurements that include input delay, polling, framebuffer capture and OCR; they are not physical-hardware performance claims.
 
-The generated `PLUMB.ehpk` is 377,760 bytes with SHA-256:
+The generated `PLUMB.ehpk` is 380,255 bytes with SHA-256:
 
 ```text
-9f2d20223316338f366ff144b9261b3fc0ccab1f826f60ea9de983f681f8389e
+ce999e6bced2deb7e27493d30b192f87c16bbe942453c4540f1f4acdd1cfc693
 ```
 
 ## Voice evidence boundary
@@ -43,7 +43,7 @@ An end-to-end simulator microphone attempt did not produce reliable audio input 
 
 ## External gates still open
 
-1. Confirm previously exposed Demo credentials are revoked before any new authenticated exchange operation.
+1. Rotate the still-matching Bybit Demo credentials before any authenticated Bybit operation.
 2. Perform a physical G2 microphone/gesture run and record the source honestly as `G2_MIC`.
 3. If another authenticated Demo repair is desired, obtain explicit user authorization for that exact order immediately before submission.
 4. Independently reconcile its terminal order, unique fills and refreshed account state, then export the audit chain.
@@ -55,10 +55,16 @@ No Demo exchange write was submitted while producing this verification record.
 
 On 1 December 2026, credential fingerprints were compared locally without exposing credential material. The local unlock token had changed and every write switch/grant was disabled, but the configured Bybit key and secret still matched the fingerprints recorded after the historical screenshot exposure. Bybit authenticated calls therefore remained blocked.
 
-OKX Demo credentials were not part of that exposure record. An authenticated read-only run returned `0.996 ETH` spot and `0.996 ETH` short, 100% match and zero directional exposure. Synchronized exchange observations produced `−0.82 USDT` (`−0.049662%`) basis, a current `0.0000810953876771` eight-hour funding rate and a venue-provided cross-margin liquidation distance. The raw liquidation price is not reinterpreted as isolated margin.
+OKX Demo credentials were not part of that exposure record. An authenticated read-only run returned `0.996 ETH` spot and `0.996 ETH` short, 100% match and zero directional exposure. The final integrated observation produced `−0.79 USDT` (`−0.047364%`) basis, current funding `0.0000679530895839` per eight hours, a `0.112833487701055178172 USDT` short-leg estimate and `299.0651%` venue-provided cross-margin liquidation distance. These values are time-varying; the raw liquidation price is not reinterpreted as isolated margin.
 
 Three measured local-to-OKX read-only runs took 596, 332 and 1,025 ms. Instrumented transport counted nine REST requests per run; portfolio and risk requests were parallelized within each run. These measurements are not order-detection or hardware-latency claims.
 
-The independent CLI verifier accepted a non-empty seven-entry hash chain with head `e2407ee40638f65dbf3ac58bece84dccd500379f58528eedbc93d10809413dfc`. The redacted machine-readable record is [v3-final-readonly.json](evidence/v3-final-readonly.json).
+The independent verifier accepted a non-empty nine-entry hash chain with head `bd1d3209c35836b0a72af71e5152948404a3d041d8000db3685ce4a2e2416aee`; the latest entries are signed V3 risk observations. The redacted machine-readable record is [v3-final-readonly.json](evidence/v3-final-readonly.json).
 
-The browser microphone path captured a real signal from `Default - MacBook Air Microphone (Built-in)` at 48 kHz and retained no raw audio. Chrome exposed the on-device speech API but kept the `en-US` model in `downloadable` state and rejected installation in both automated and visible test profiles. No transcript was produced. PLUMB now checks and, when allowed, installs the local model from the explicit microphone gesture; if unavailable it fails visibly and never silently falls back to remote transcription. Speech recognition and physical G2 voice therefore remain unverified.
+The browser microphone path captured a real signal from `Default - MacBook Air Microphone (Built-in)` at 48 kHz and retained no raw audio. Chrome's own `en-US` model remained unavailable, so PLUMB now supports an installed local `whisper.cpp` model instead of silently using a remote service. The configured local adapter and authenticated UI availability are verified; genuine spoken-command transcription is still pending a live operator utterance. Physical G2 voice remains unverified.
+
+The integrated signed `/api/demo/v3/risk` route records each fresh report in the tamper-evident chain and returns unsupported adapters explicitly. No Paper or public quantity is substituted for an authenticated leg.
+
+Final browser frames are under [v3-rc-browser](evidence/v3-rc-browser/) and official simulator frames plus sanitized Paper receipt are under [v3-rc-simulator](evidence/v3-rc-simulator/).
+
+The authenticated OKX-only browser run displayed the same carry/margin panel and exposed local `whisper.cpp` readiness without contacting Bybit. Hosted desktop/mobile regression and the official simulator flow passed again; the simulator measured 2,876 ms from break gesture to alert frame and 285 ms from approval to verified frame.

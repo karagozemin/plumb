@@ -65,6 +65,12 @@ export interface V3RiskReport {
   reasons: string[];
 }
 
+export interface V3RiskPayload {
+  generatedAt: number;
+  reports: V3RiskReport[];
+  unavailable: Array<{ assignmentId: string; reason: string }>;
+}
+
 export interface V3RiskOptions {
   now: number;
   maxAgeMs: number;

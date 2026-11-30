@@ -23,7 +23,7 @@ Legend: `[x]` verified, `[~]` implemented but not externally verified, `[ ]` una
 ## 2. Integrated product slices
 
 - [~] G2 push-to-talk lifecycle with timeout, cleanup and visible state — SDK envelope routing and lifecycle are unit verified; end-to-end simulator microphone input and physical G2 remain unverified.
-- [~] Browser microphone capture and typed fallback are verified with explicit source labels; on-device speech recognition remains unavailable because Chrome rejected the downloadable `en-US` model.
+- [~] Browser microphone capture, local whisper.cpp adapter, source/provider disclosure and typed fallback are verified; genuine live utterance transcription still requires operator speech.
 - [~] Cross-exchange hedge detail and per-leg freshness — deterministic Paper scenario and core implemented; authenticated cross-venue read not yet verified.
 - [~] Funding, basis, liquidation and stress inspection cards — deterministic views plus authenticated OKX Demo observations verified; Bybit remains blocked by credential rotation.
 - [x] Executable repair alternatives with residual and failure outcomes.

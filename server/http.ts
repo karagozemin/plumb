@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { blankRisk, decimal, positive } from '../shared/hedge.ts';
 import { PaperVenue } from '../shared/paper.ts';
 import { RepairService } from '../shared/repair.ts';
-import { HedgeRegistryStore } from '../shared/registry.ts';
+import { definition, HedgeRegistryStore } from '../shared/registry.ts';
 import type { HedgePairId } from '../shared/registry.ts';
 import { measureAssignedHedge, portfolioOverview } from '../shared/portfolio.ts';
 import type { PortfolioPayload } from '../shared/portfolio.ts';
@@ -27,7 +27,10 @@ import { ConfiguredPcmTranscriber } from './transcription.ts';
 import type { PcmTranscriber } from './transcription.ts';
 import type { VoiceInputSource } from '../shared/voice.ts';
 import { AuditChain, verifyAuditChain } from './audit-chain.ts';
-import { configuredSentinel } from './sentinel.ts';
+import { configuredSentinel, sentinelRiskAlerts } from './sentinel.ts';
+import { evaluateV3Risk, rankV3Risks } from '../shared/v3-risk.ts';
+import type { V3RiskPayload, V3VenueRiskObservation } from '../shared/v3-risk.ts';
+import type { V3HedgeRelationship } from '../shared/v3-registry.ts';
 
 interface ApiOptions {
   dataDir: string;
@@ -42,6 +45,7 @@ type Body = Record<string, unknown>;
 type Grant = { id: string; assignmentId: string; qty: string; action: 'REDUCE_SHORT' | 'REDUCE_SPOT' };
 type PortfolioVenue = V2ExecutionVenue & {
   identity: string;
+  readV3RiskObservation?(assignment: import('../shared/registry.ts').HedgeAssignment): Promise<V3VenueRiskObservation>;
   executionEvidence?(assignment: import('../shared/registry.ts').HedgeAssignment, startedAt: number,
     endedAt?: number): Promise<AccountExecutionEvidence[]>;
 };
@@ -119,6 +123,22 @@ function v2Grant(value: string | undefined, name: string): Grant | undefined {
 
 function isUnresolvedV2(record: V2ExecutionRecord | null | undefined): boolean {
   return !!record && ['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(record.state);
+}
+
+function v3Relationship(assignment: import('../shared/registry.ts').HedgeAssignment,
+  accountId: string, read: import('../shared/portfolio.ts').AuthenticatedHedgeRead): V3HedgeRelationship {
+  const pair = definition(assignment.pairId);
+  const environment = 'AUTHENTICATED_DEMO' as const;
+  return {
+    id: assignment.id,
+    spot: { kind: 'SPOT', venue: assignment.venue, accountId, environment,
+      instrumentId: pair.spotSymbol, asset: pair.asset, quote: 'USDT', walletId: 'unified', allocationId: assignment.id },
+    short: { kind: 'LINEAR_PERPETUAL_SHORT', venue: assignment.venue, accountId, environment,
+      instrumentId: pair.shortSymbol, asset: pair.asset, quote: 'USDT', positionId: 'net', positionMode: 'ONE_WAY',
+      basePerContract: read.contract?.basePerContract ?? '1',
+      baseQuantityStep: read.contract?.baseQuantityStep ?? read.instrument.step },
+    targetRatio: assignment.targetRatio, toleranceBase: assignment.toleranceQty, maxTimestampSkewMs: 10_000,
+  };
 }
 
 export function createApi({ dataDir, port, env, testVenue, testV2Venues, testTranscriber }: ApiOptions) {
@@ -314,7 +334,8 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues, testTra
       if (path === '/api/modes' && req.method === 'GET') {
         return json(res, { demoConfigured: demo !== null || v2Runtimes.size > 0,
           demoReason: demo || v2Runtimes.size ? null : demoReason,
-          demoVenues: [...v2Runtimes.keys()] });
+          demoVenues: [...v2Runtimes.keys()],
+          transcription: { available: transcriber.available, provider: transcriber.provider } });
       }
       if (path === '/api/paper/session' && req.method === 'POST') {
         await body(req, []);
@@ -340,7 +361,7 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues, testTra
         if (!token || !bearer || !timingSafeEqual(hash(bearer), token)) {
           throw new PlumbError('UNAUTHORIZED', 'Unlock the local Demo session.', 401);
         }
-        if (!demo && match[2] !== '/status' && !match[2]!.startsWith('/v2/')) {
+        if (!demo && match[2] !== '/status' && !match[2]!.startsWith('/v2/') && !match[2]!.startsWith('/v3/')) {
           throw new PlumbError('DEMO_UNAVAILABLE', demoReason, 503);
         }
         selected = demo;
@@ -353,6 +374,46 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues, testTra
         if (route === '/v3/audit' && !paperVenue) {
           const entries = demoAudit.list();
           return json(res, { verification: verifyAuditChain(entries), entries });
+        }
+        if (route === '/v3/risk' && !paperVenue) {
+          const assignments = demoRegistry.list();
+          const unavailable: V3RiskPayload['unavailable'] = [];
+          const reports = (await Promise.all(assignments.map(async assignment => {
+            const runtime = v2Runtimes.get(assignment.venue);
+            if (!runtime?.venue.readV3RiskObservation) {
+              unavailable.push({ assignmentId: assignment.id, reason: `${assignment.venue} has no verified V3 risk adapter.` });
+              return null;
+            }
+            try {
+              const [reads, market] = await Promise.all([
+                runtime.venue.readAssignedHedges([assignment]), runtime.venue.readV3RiskObservation(assignment),
+              ]);
+              const read = reads[0];
+              if (!read) throw new PlumbError('INCOMPLETE_DATA', 'The venue returned no assigned hedge observation.', 502);
+              const relationship = v3Relationship(assignment, runtime.venue.identity, read);
+              return evaluateV3Risk({ relationship, spotQty: read.observation.spotQty, shortQty: read.observation.shortQty,
+                spotObservedAt: read.observation.spotObservedAt, shortObservedAt: read.observation.shortObservedAt,
+                ...market }, { now: Date.now(), maxAgeMs: 10_000, shockPcts: ['-5', '5'] });
+            } catch (error) {
+              unavailable.push({ assignmentId: assignment.id,
+                reason: error instanceof Error ? error.message : 'Advanced risk observation is unavailable.' });
+              return null;
+            }
+          }))).filter(report => report !== null);
+          const ranked = rankV3Risks(reports);
+          for (const report of ranked) {
+            const rawEvidenceId = `v3-risk:${report.relationshipId}:${report.observedAt}`;
+            const evidenceId = rawEvidenceId.length <= 120 ? rawEvidenceId :
+              `v3-risk:${createHash('sha256').update(rawEvidenceId).digest('hex')}`;
+            demoAudit.appendOnce('RISK_OBSERVATION', evidenceId, report, report.observedAt);
+          }
+          if (sentinel) {
+            for (const report of ranked) for (const alert of sentinelRiskAlerts(report, {
+              minAbsoluteFundingBps: env.PLUMB_SENTINEL_MIN_FUNDING_BPS || '1',
+              maxLiquidationDistancePct: env.PLUMB_SENTINEL_MAX_LIQUIDATION_DISTANCE_PCT || '10',
+            })) void sentinel.notify(alert).catch(() => undefined);
+          }
+          return json(res, { generatedAt: Date.now(), reports: ranked, unavailable } satisfies V3RiskPayload);
         }
         if (route === '/v2/executions' && !paperVenue) {
           return json(res, [...v2Runtimes.values()].flatMap(runtime => runtime.execution.list())

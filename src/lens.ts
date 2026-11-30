@@ -9,6 +9,8 @@ import { modeLabel } from './client.ts';
 import { age, btc, compact, percent } from './format.ts';
 import { voiceCommand } from '../shared/voice.ts';
 import type { VoiceCommand, VoiceInputSource, VoiceIntent } from '../shared/voice.ts';
+import type { V3RiskPayload, V3RiskReport } from '../shared/v3-risk.ts';
+import { D } from '../shared/hedge.ts';
 
 export type Gesture = 'tap' | 'up' | 'down' | 'back' | 'long';
 type Page = 'home' | 'detail' | 'radar-detail' | 'v2-preview' | 'v2-confirm' | 'v2-receipt' |
@@ -65,6 +67,11 @@ export class LensController {
   private voicePhase: 'IDLE' | 'LISTENING' | 'TRANSCRIBING' | 'RESULT' | 'ERROR' = 'IDLE';
   private voiceSource: VoiceInputSource = 'TYPED';
   private voiceMessage = '';
+  private voiceTranscript = '';
+  private voiceProvider = '';
+  private advancedState: V3RiskPayload | null = null;
+  private advancedReadAt = 0;
+  private advancedError = '';
 
   constructor(api: AppClient, onExit: () => void) {
     this.api = api;
@@ -113,6 +120,9 @@ export class LensController {
     this.v2Preview = null;
     this.v2Execution = null;
     this.v2Armed = false;
+    this.advancedState = null;
+    this.advancedReadAt = 0;
+    this.advancedError = '';
     this.emit();
     void this.refresh();
   }
@@ -131,10 +141,18 @@ export class LensController {
   get portfolio(): PortfolioPayload | null { return this.portfolioState; }
   get portfolioIssue(): string { return this.portfolioError; }
   get latestV2Execution(): V2ExecutionRecord | null { return this.v2Execution; }
-  get voiceState() { return { phase: this.voicePhase, source: this.voiceSource, message: this.voiceMessage }; }
+  get voiceState() { return { phase: this.voicePhase, source: this.voiceSource, message: this.voiceMessage,
+    transcript: this.voiceTranscript, provider: this.voiceProvider }; }
+  get selectedAdvancedRisk(): V3RiskReport | null {
+    const assignment = this.portfolioState?.items[this.selectedHedge]?.assignmentId;
+    return this.advancedState?.reports.find(report => report.relationshipId === assignment) ??
+      this.advancedState?.reports[0] ?? null;
+  }
+  get advancedIssue(): string { return this.advancedError; }
 
   voiceListening(source: VoiceInputSource): void {
-    this.voicePhase = 'LISTENING'; this.voiceSource = source; this.voiceMessage = 'Listening…'; this.emit();
+    this.voicePhase = 'LISTENING'; this.voiceSource = source; this.voiceMessage = 'Listening…';
+    this.voiceTranscript = ''; this.voiceProvider = ''; this.emit();
   }
 
   voiceTranscribing(source: VoiceInputSource): void {
@@ -146,7 +164,7 @@ export class LensController {
   }
 
   clearVoice(): void {
-    this.voicePhase = 'IDLE'; this.voiceMessage = ''; this.emit();
+    this.voicePhase = 'IDLE'; this.voiceMessage = ''; this.voiceTranscript = ''; this.voiceProvider = ''; this.emit();
   }
 
   private async applyVoiceIntent(intent: VoiceIntent): Promise<void> {
@@ -174,7 +192,7 @@ export class LensController {
         this.voiceMessage = `BTC · spot ${this.status.snapshot.spotQty} · short ${this.status.snapshot.shortQty} · ${percent(this.status.risk.matchedPct)} matched`;
       } else this.voiceMessage = `${intent.asset} hedge is not registered.`;
     } else if (intent.kind === 'WHY_BROKEN' || intent.kind === 'WHAT_CHANGED') {
-      this.voiceMessage = this.status.incident ?? this.status.reason ??
+      this.voiceMessage = this.status.incident ?? this.selectedAdvancedRisk?.reasons[0] ?? this.status.reason ??
         (this.status.risk.state === 'BALANCED' ? 'No current hedge break is detected.' : 'No verified change evidence is available.');
     } else if (intent.kind === 'STRESS') {
       const risk = items.find(item => item.asset === intent.asset);
@@ -184,9 +202,15 @@ export class LensController {
         this.voiceMessage = `BTC +${intent.shockPct}% directional estimate · ${compact(this.status.risk.stressUsdt)} USDT`;
       } else this.voiceMessage = `${intent.asset} stress is unavailable without fresh assigned observations.`;
     } else if (intent.kind === 'LIQUIDATION_BUFFER') {
-      this.voiceMessage = 'Liquidation distance is unavailable for this V2 account observation; PLUMB will not invent it.';
+      const risk = this.selectedAdvancedRisk;
+      this.voiceMessage = risk?.liquidation.status === 'AVAILABLE'
+        ? `${risk.asset} liquidation distance · ${risk.liquidation.distancePct}% · ${risk.liquidation.marginMode} · venue-provided`
+        : 'Liquidation distance is unavailable for this account observation; PLUMB will not invent it.';
     } else if (intent.kind === 'FUNDING_COSTS') {
-      this.voiceMessage = 'Funding is unavailable for this V2 account observation; no rate or payment is inferred.';
+      const risk = this.selectedAdvancedRisk;
+      this.voiceMessage = risk?.funding.status === 'AVAILABLE' && risk.funding.rate !== null
+        ? `${risk.asset} funding · ${new D(risk.funding.rate).times(100).toFixed(6)}% / ${risk.funding.intervalHours ?? 'unknown'}h · short-leg estimate ${risk.funding.estimatedPaymentQuote} USDT`
+        : 'Funding is unavailable for this account observation; no rate or payment is inferred.';
     } else if (intent.kind === 'COMPARE_REPAIRS') {
       const risk = items[this.selectedHedge];
       this.voiceMessage = risk?.drifted
@@ -213,8 +237,10 @@ export class LensController {
     this.emit();
   }
 
-  private async acceptVoice(command: VoiceCommand): Promise<void> {
+  private async acceptVoice(command: VoiceCommand, provider = command.source === 'TYPED' ? 'typed fallback' : 'browser speech'): Promise<void> {
     this.voiceSource = command.source;
+    this.voiceTranscript = command.transcript;
+    this.voiceProvider = provider;
     this.voiceMessage = command.intent.kind === 'UNKNOWN' ? command.intent.reason :
       `${command.intent.kind.replaceAll('_', ' ')} · ${command.transcript}`;
     this.voicePhase = command.intent.kind === 'UNKNOWN' ? 'ERROR' : 'RESULT';
@@ -230,12 +256,18 @@ export class LensController {
   }
 
   async capturedVoice(pcm: Uint8Array, source: VoiceInputSource): Promise<void> {
-    if (!this.api.transcribeVoice) { this.voiceFailed('Transcription is not configured. Use the typed fallback.'); return; }
+    if (!this.api.transcribeVoice) {
+      pcm.fill(0);
+      this.voiceFailed('Transcription is not configured. Use the typed fallback.');
+      return;
+    }
     try {
       const result = await this.api.transcribeVoice(pcm, source);
-      await this.acceptVoice(voiceCommand(result.text, result.source, [result.evidenceId]));
+      await this.acceptVoice(voiceCommand(result.text, result.source, [result.evidenceId]), result.provider);
     } catch (error) {
       this.voiceFailed(error instanceof Error ? error.message : 'Transcription failed safely.');
+    } finally {
+      pcm.fill(0);
     }
   }
   async prepareV2(input: { assignmentId: string; action: 'REDUCE_SHORT' | 'REDUCE_SPOT'; maxBookAgeMs: number;
@@ -288,6 +320,19 @@ export class LensController {
           this.portfolioError = error instanceof PlumbError ? error.message : 'Multi-hedge portfolio unavailable.';
         } finally {
           this.portfolioReadAt = Date.now();
+        }
+      }
+      if (generation === this.generation && status.mode === 'demo' && this.api.v3Risks &&
+          Date.now() - this.advancedReadAt >= 10_000 && status.configured && status.connection !== 'AUTH_ERROR') {
+        try {
+          this.advancedState = await this.api.v3Risks();
+          this.advancedError = this.advancedState.reports.length ? '' :
+            this.advancedState.unavailable[0]?.reason ?? 'Advanced risk observations are unavailable.';
+        } catch (error) {
+          this.advancedState = null;
+          this.advancedError = error instanceof PlumbError ? error.message : 'Advanced risk observations are unavailable.';
+        } finally {
+          this.advancedReadAt = Date.now();
         }
       }
       if (generation === this.generation && this.v2Execution && this.api.executionV2 &&

@@ -126,6 +126,7 @@ test('OKX Demo adapter pins simulation headers, signs exact paths and preserves 
   const reads = await venue.readAssignedHedges([hedge]);
   assert.equal(reads[0]?.observation.spotQty, '0.06');
   assert.equal(reads[0]?.observation.shortQty, '0.08');
+  assert.deepEqual(reads[0]?.contract, { basePerContract: '0.01', baseQuantityStep: '0.01' });
   const risk = await venue.readV3RiskObservation(hedge);
   assert.deepEqual({ ...risk,
     funding: risk.funding && { ...risk.funding, observedAt: now },

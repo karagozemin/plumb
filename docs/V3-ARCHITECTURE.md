@@ -7,8 +7,11 @@ flowchart LR
   EX[Venue adapters\nREST + optional streams] --> OBS[Typed observations\nsource · account · freshness]
   OBS --> RISK[Deterministic risk engine\ndirection · funding · basis · liquidation · stress]
   RISK --> UX[G2 + companion + Judge Mode]
-  MIC[G2 / simulator / browser audio] --> STT[Consent-bound transcription adapter]
-  STT --> INTENT[Constrained intent parser]
+  MIC[G2 / simulator / browser audio] --> STT{Transcription boundary}
+  STT --> LOCAL[Local whisper.cpp\nprivate temp WAV · delete]
+  STT --> REMOTE[Explicit-consent HTTPS provider]
+  LOCAL --> INTENT[Constrained intent parser]
+  REMOTE --> INTENT
   INTENT --> UX
   RISK --> OPT[Repair optimizer]
   OPT --> TICKET[Immutable expiring proposal]
@@ -62,7 +65,11 @@ Each leg has an independent venue, account, environment and instrument identity.
 
 Long press starts an explicit audio source, renders `LISTENING`, enforces maximum duration and always closes the microphone on release, timeout, cancellation, backgrounding or error. PCM is normalized as 16 kHz signed 16-bit little-endian. The simulator input is labeled `SIMULATOR_MIC`; browser fallback is labeled `BROWSER_MIC`; only actual SDK frames from a connected device may be labeled `G2_MIC`.
 
-Transcription providers receive consent and return text plus provider evidence. Raw audio is not retained by default. A typed fallback exercises the same intent parser.
+The preferred desktop path runs `whisper-cli` without a shell against an explicitly configured absolute model path. It writes one `0600` WAV inside a private temporary directory and removes the directory in `finally`. A remote provider is a separate HTTPS-only path that remains unavailable unless the operator supplies a key and enables explicit consent. Neither path silently falls back to the other. Both return text plus provider evidence; the browser zeroizes the PCM after the request. A typed fallback exercises the same intent parser.
+
+## Authenticated advanced-risk read
+
+The local `/api/demo/v3/risk` route groups registered assignments by verified adapter. It reads signed account quantities and synchronized venue market/funding/position context, constructs an ownership-scoped V3 relationship, and applies the same freshness/skew engine used in tests. An adapter without a verified V3 observation method is returned in `unavailable`; no Paper or public value is substituted. This route has no write method.
 
 ## Delivery sequence
 

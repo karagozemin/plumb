@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { KeyValueStore } from '../shared/adapter.ts';
 import { PlumbError } from '../shared/types.ts';
 import { D, decimal } from '../shared/hedge.ts';
+import type { V3RiskReport } from '../shared/v3-risk.ts';
 
 export type SentinelAlertType = 'HEDGE_DRIFT' | 'FUNDING_RISK' | 'LIQUIDATION_WARNING' | 'ACCOUNT_STALE' | 'EXECUTION_RECEIPT';
 
@@ -25,6 +26,40 @@ export interface SentinelPolicy {
 
 export interface SentinelTransport {
   send(recipientId: string, message: string): Promise<string>;
+}
+
+export interface SentinelRiskThresholds {
+  minAbsoluteFundingBps: string;
+  maxLiquidationDistancePct: string;
+}
+
+export function sentinelRiskAlerts(report: V3RiskReport, thresholds: SentinelRiskThresholds): SentinelAlert[] {
+  const rawEvidenceId = `risk:${report.relationshipId}:${report.observedAt}`;
+  const evidenceIds = [rawEvidenceId.length <= 120 ? rawEvidenceId :
+    `risk:${createHash('sha256').update(rawEvidenceId).digest('hex')}`];
+  const eventScope = `${report.relationshipId}:${report.observedAt}`;
+  const eventId = (kind: string) => {
+    const value = `${kind}:${eventScope}`;
+    return value.length <= 120 ? value : `${kind}:${createHash('sha256').update(value).digest('hex')}`;
+  };
+  const alerts: SentinelAlert[] = [];
+  const fundingBps = report.funding.status === 'AVAILABLE' && report.funding.rate !== null
+    ? new D(decimal(report.funding.rate, true)).abs().times(10_000) : null;
+  if (fundingBps && fundingBps.gte(new D(decimal(thresholds.minAbsoluteFundingBps)))) {
+    alerts.push({ id: eventId('funding'), type: 'FUNDING_RISK',
+      relationshipId: report.relationshipId, title: `PLUMB ${report.asset} funding risk`,
+      summary: `Current absolute funding is ${fundingBps.toFixed(4)} bps per ${report.funding.intervalHours ?? 'unknown'}h; short-leg estimate ${report.funding.estimatedPaymentQuote ?? 'unavailable'} quote.`,
+      observedAt: report.observedAt, evidenceIds });
+  }
+  const liquidation = report.liquidation.status === 'AVAILABLE' && report.liquidation.distancePct !== null
+    ? new D(decimal(report.liquidation.distancePct, true)).abs() : null;
+  if (liquidation && liquidation.lte(new D(decimal(thresholds.maxLiquidationDistancePct)))) {
+    alerts.push({ id: eventId('liquidation'), type: 'LIQUIDATION_WARNING',
+      relationshipId: report.relationshipId, title: `PLUMB ${report.asset} liquidation warning`,
+      summary: `Venue-provided ${report.liquidation.marginMode ?? 'unknown'} liquidation distance is ${liquidation.toFixed(4)}%.`,
+      observedAt: report.observedAt, evidenceIds });
+  }
+  return alerts;
 }
 
 type SentinelState = { sent: Record<string, number>; lastByScope: Record<string, number> };

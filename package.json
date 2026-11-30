@@ -15,7 +15,9 @@
     "build:site": "npm run typecheck && vite build --mode hosted --outDir dist-site && node scripts/site-assets.mjs",
     "simulate": "evenhub-simulator http://127.0.0.1:5173/",
     "pack": "npm run typecheck && vite build --mode package --outDir dist-even && evenhub pack app.json dist-even -o PLUMB.ehpk",
-    "audit:verify": "node scripts/verify-audit.mjs"
+    "audit:verify": "node scripts/verify-audit.mjs",
+    "sentinel:verify": "node --env-file-if-exists=.env scripts/sentinel-smoke.mjs",
+    "voice:verify": "node --env-file-if-exists=.env scripts/voice-smoke.mjs"
   },
   "dependencies": {
     "@evenrealities/even_hub_sdk": "0.0.16",
