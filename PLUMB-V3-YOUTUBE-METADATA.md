@@ -15,7 +15,7 @@ Every environment is labeled. Paper scenarios are not exchange executions. Histo
 - Product: https://plumb-g2.vercel.app/
 - Source and verification evidence: https://github.com/karagozemin/plumb
 
-PLUMB 3.0 is subsequent development distinct from the original competition submission. The video is release-ready; `v3.0.0` publication is not claimed until separately approved.
+PLUMB 3.0 builds on the original competition submission. The film was recorded during release-candidate verification. Get the tagged package and film assets from the [PLUMB 3.0 release](https://github.com/karagozemin/plumb/releases/tag/v3.0.0).
 
 ## Chapters
 

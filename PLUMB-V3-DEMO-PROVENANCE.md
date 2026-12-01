@@ -12,7 +12,7 @@ Status date 1 December 2026. The V1.1 archive documents the original competition
 | Bybit evidence | `ARCHIVED VERIFIED EXCHANGE EVIDENCE · V1.1` | `docs/evidence/bybit-run.json`, official simulator frames and `plumb-bybit-recap.mp4` | Historical Bybit Demo recovery; not presented as a fresh V3 execution |
 | OKX evidence | `ARCHIVED VERIFIED EXCHANGE EVIDENCE · V2.0` | Public `docs/evidence/okx-run.json` on GitHub main | Historical OKX Demo repair: order `4143910065639419905`, `0.004 ETH`, `1660.87 USDT`, final `0.996/0.996 ETH`; not a fresh V3 execution |
 | Engineering | `INDEPENDENTLY REPRODUCIBLE SOFTWARE EVIDENCE` | Main CI run `46546628789`, 112-test suite, ten Judge scenarios and independently verified eleven-entry SHA-256 chain | CI verifies software/package artifacts. The local hash chain is tamper-evident, not third-party attestation |
-| Closing | `SOURCE ON MAIN · RELEASE-READY ASSET` | Merge commit `0940757`, current emblem and verified Paper state | `v3.0.0` is not published; production deployment is not claimed |
+| Closing | `SOURCE ON MAIN · RELEASE-READY ASSET` | Merge commit `0940757`, current emblem and verified Paper state | The closing slate shows the release status at recording time. |
 
 ## Explicit non-claims
 
@@ -25,4 +25,4 @@ Status date 1 December 2026. The V1.1 archive documents the original competition
 
 ## Publication boundary
 
-The [finished MP4](docs/evidence/v3-film/plumb-v3-demo.mp4) accompanies the release candidate on `main`. The tagged `v3.0.0` release is pending. The public source is available at `github.com/karagozemin/plumb`, and `plumb-g2.vercel.app` hosts the credential-free Paper experience. See [production and playback verification](PLUMB-V3-DEMO-VERIFICATION.txt) for the final media checks.
+The [finished MP4](docs/evidence/v3-film/plumb-v3-demo.mp4) accompanies the [PLUMB 3.0 GitHub release](https://github.com/karagozemin/plumb/releases/tag/v3.0.0). The film documents the release candidate at commit `0940757`. The hosted site offers the credential-free Paper experience. See [production and playback verification](PLUMB-V3-DEMO-VERIFICATION.txt) for the final media checks.
