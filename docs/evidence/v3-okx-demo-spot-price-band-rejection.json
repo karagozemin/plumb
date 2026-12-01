@@ -1,0 +1,81 @@
+{
+  "sourceCommit": "746277f056d5bfb215de2bd0c0dc73efeae33ae7",
+  "environment": "AUTHENTICATED_DEMO",
+  "venue": "OKX Demo Trading",
+  "method": "cash IOC limit order",
+  "clientOrderId": "plumbv3sc5bfd416bf68b717cedf",
+  "request": {
+    "instId": "ETH-USDT",
+    "tdMode": "cash",
+    "clOrdId": "plumbv3sc5bfd416bf68b717cedf",
+    "side": "sell",
+    "ordType": "ioc",
+    "sz": "0.002",
+    "px": "1650.00"
+  },
+  "requestAt": 1796166620509,
+  "preflight": {
+    "hedge": {
+      "spotEth": "0.996",
+      "shortEth": "0.996"
+    },
+    "book": {
+      "observedAt": 1796166620201,
+      "bestBid": "1663.65",
+      "bestAsk": "1663.67",
+      "bestBidSizeEth": "2.705994"
+    },
+    "openOrders": {
+      "spot": 0,
+      "perpetual": 0
+    }
+  },
+  "response": {
+    "receivedAt": 1796166620861,
+    "ms": 344,
+    "http": 200,
+    "code": "1",
+    "order": [
+      {
+        "ordId": "",
+        "clOrdId": "plumbv3sc5bfd416bf68b717cedf",
+        "sCode": "51138",
+        "ts": "1796166620702"
+      }
+    ]
+  },
+  "result": "VENUE_REJECTED",
+  "reconciliation": {
+    "lookup": {
+      "found": false,
+      "http": 200,
+      "code": "51603"
+    },
+    "from": 1796166619509,
+    "to": 1796166687534,
+    "terminalOrderHistoryMatches": 0,
+    "spotFillsInWindow": 0,
+    "spotEth": "0.996",
+    "shortEth": "0.996",
+    "netEth": "0",
+    "openOrders": {
+      "spot": 0,
+      "perpetual": 0
+    },
+    "accountReadMs": 476,
+    "venuePriceBandAfterRejection": {
+      "buyLmt": "1672.58",
+      "enabled": true,
+      "instId": "ETH-USDT",
+      "instType": "MARGIN",
+      "sellLmt": "1655.93",
+      "ts": "1796166687891"
+    }
+  },
+  "portfolioState": "BALANCED",
+  "audit": {
+    "valid": true,
+    "head": "6a418719519410e398cd60648693eeb39212d72622a77c1cce3e6144060fd61f",
+    "count": 151
+  }
+}

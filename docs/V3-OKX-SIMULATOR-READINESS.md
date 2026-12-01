@@ -20,4 +20,10 @@ On 2 December 2026 at 01:51 Istanbul time, signed OKX Demo reads and PLUMB agree
 
 ![Official Even Hub Simulator showing the authenticated OKX Demo ETH hedge as balanced with 0.996 ETH on each leg](evidence/v3-okx-demo-simulator-ready.png)
 
-The controlled drift is pending explicit authorization. The existing 0.001 ETH drift threshold and 0.001 ETH perpetual lot make 0.002 ETH the smallest fully repairable disruption that triggers drift. Recovery and reconciliation will have separate execution evidence.
+## First authorized spot attempt
+
+The existing 0.001 ETH drift threshold and 0.001 ETH perpetual lot make 0.002 ETH the smallest fully repairable disruption that triggers drift. On 2 December 2026 at 02:10 Istanbul time, one authorized cash-only IOC limit sell of 0.002 ETH was sent to OKX Demo at 1,650.00 USDT. Fresh book depth and instrument filters passed preflight. That preflight omitted the exchange's dynamic sell-price band. OKX rejected the limit in 344 ms with code `51138` and returned no order ID. [OKX REST error codes](https://www.okx.com/docs-v5/en/#error-code-rest-api) · [Attempt and reconciliation evidence](evidence/v3-okx-demo-spot-price-band-rejection.json)
+
+The signed client-ID lookup returned `51603`. Separate order-history and fill-history queries found zero matching orders and zero spot fills. The signed account still held 0.996 ETH on each leg, with zero open orders and zero directional exposure. The PLUMB journal contained only the baseline event at this check, and the 151-entry read-only audit chain verified. [Signed reconciliation and audit head](evidence/v3-okx-demo-spot-price-band-rejection.json)
+
+The revised spot preflight checks the live exchange price band alongside signed balances, open orders, instrument filters and order-book depth. A new spot attempt requires separate authorization. Both PLUMB exchange write switches remain off and the temporary grants are absent.

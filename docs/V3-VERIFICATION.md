@@ -6,7 +6,7 @@ After this verification snapshot, the [v3.0.0 GitHub release](https://github.com
 
 On 2 December 2026, `main` verified a fresh authenticated OKX Demo ETH baseline and a 30-entry read-only audit export. The official simulator's glasses display remained at **Waiting for data** and **Repairs paused** while the companion showed the signed portfolio. The run stopped before the controlled disruption. [Follow-up report and continuous recording](V3-OKX-DEMO-VERIFICATION.md)
 
-The readiness fix subsequently verified the signed ETH baseline in the companion and official simulator, with 0.996 ETH on each leg. A new authenticated recovery is pending authorization. [Root cause, regression coverage and simulator capture](V3-OKX-SIMULATOR-READINESS.md)
+The readiness fix subsequently verified the signed ETH baseline in the companion and official simulator, with 0.996 ETH on each leg. OKX later rejected the first authorized controlled spot sale at the venue price band. Signed reads confirmed that the hedge stayed balanced with zero fills. [Root cause, regression coverage and signed reconciliation](V3-OKX-SIMULATOR-READINESS.md)
 
 ## Verified locally
 
