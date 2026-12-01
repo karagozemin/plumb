@@ -2,7 +2,6 @@
   <img src="public/plumb-emblem.png" alt="PLUMB precision balance emblem" width="176">
 </p>
 
-Watch the [PLUMB 3.0 product demo (2:55 MP4)](docs/evidence/v3-film/plumb-v3-demo.mp4), with [English subtitles](docs/evidence/v3-film/plumb-v3-demo.srt) and a [playback report](PLUMB-V3-DEMO-VERIFICATION.txt). This film covers the V3 release candidate on `main`. The [original competition demo MP4](https://github.com/karagozemin/plumb/releases/download/v1.1.0/plumb-demo.mp4) is available in the V1.1 archive.
 
 <h1 align="center">PLUMB</h1>
 
