@@ -10,7 +10,7 @@ import type { EvenHubEvent } from '@evenrealities/even_hub_sdk';
 import { createApi } from '../server/http.ts';
 import { PaperVenue } from '../shared/paper.ts';
 import { RepairService } from '../shared/repair.ts';
-import { PAIR } from '../shared/types.ts';
+import { PAIR, PlumbError } from '../shared/types.ts';
 import type { HedgeAssignment } from '../shared/registry.ts';
 import { portfolioOverview } from '../shared/portfolio.ts';
 import type { HedgeObservation, PortfolioPayload } from '../shared/portfolio.ts';
@@ -19,7 +19,7 @@ import type { V2ExecutionRecord } from '../shared/v2-execution.ts';
 import type { V2ExecutionVenue } from '../shared/v2-execution.ts';
 import type { AuthenticatedHedgeRead } from '../shared/portfolio.ts';
 import type { V3RiskPayload, V3VenueRiskObservation } from '../shared/v3-risk.ts';
-import type { Execution, HedgeStatus, Ticket } from '../shared/types.ts';
+import type { Execution, HedgeStatus, Mode, Ticket } from '../shared/types.ts';
 import { EmbeddedV2Venue, embeddedPaper } from '../src/client.ts';
 import type { AppClient } from '../src/client.ts';
 import { gestureOf, voiceGestureOf } from '../src/glasses.ts';
@@ -94,7 +94,9 @@ test('T16 HTTP enforces origin, exact payloads and attachment to the correct mod
     assert.equal((await request('demo/v2/hedges', { ...registration, extra: true }, demoToken)).status, 400);
     const registered = await request<HedgeAssignment[]>('demo/v2/hedges', undefined, demoToken);
     assert.deepEqual(registered.value.map(value => value.id), ['btc-primary']);
-    assert.equal((await request('demo/v2/portfolio', undefined, demoToken)).status, 503);
+    const unavailable = await request<PortfolioPayload>('demo/v2/portfolio', undefined, demoToken);
+    assert.equal(unavailable.status, 200);
+    assert.equal(unavailable.value.items[0]?.connection, 'OFFLINE');
     assert.deepEqual((await request<unknown[]>('demo/v2/events', undefined, demoToken)).value, []);
     const first = await request<{ id: string }>('paper/session', {});
     assert.equal(first.status, 201);
@@ -126,7 +128,7 @@ test('T16 HTTP enforces origin, exact payloads and attachment to the correct mod
   }
 });
 
-test('V2 HTTP routes one portfolio across independently bound Demo venues', async () => {
+test('V2 HTTP routes one portfolio across independently bound Demo venues and isolates venue loss', async t => {
   const directory = mkdtempSync(join(tmpdir(), 'plumb-multivenue-'));
   let api: ReturnType<typeof createApi> | undefined;
   const server = createServer((req, res) => { void api?.handle(req, res, req.url ?? '/'); });
@@ -135,10 +137,19 @@ test('V2 HTTP routes one portfolio across independently bound Demo venues', asyn
   assert.ok(address && typeof address === 'object');
   const base = `http://127.0.0.1:${address.port}`;
   const token = 'portfolio-local-code-32-characters-long';
+  let at = Date.now();
+  t.mock.method(Date, 'now', () => at);
+  const bybit = portfolioFixture('bybit-identity', '0.006', '0.010');
+  const bybitRead = bybit.readAssignedHedges.bind(bybit);
+  let bybitUnavailable = false;
+  bybit.readAssignedHedges = async assignments => {
+    if (bybitUnavailable) throw new PlumbError('AUTH_ERROR', 'Bybit fixture credentials were rejected.');
+    return bybitRead(assignments);
+  };
   api = createApi({
     port: address.port, dataDir: directory, env: { PLUMB_DEMO_ACCESS_TOKEN: token },
     testV2Venues: {
-      'bybit-demo': portfolioFixture('bybit-identity', '0.006', '0.010'),
+      'bybit-demo': bybit,
       'okx-demo': portfolioFixture('okx-identity', '0.020', '0.020', true),
     },
   });
@@ -159,8 +170,10 @@ test('V2 HTTP routes one portfolio across independently bound Demo venues', asyn
     assert.equal((await register('okx-btc', 'okx-demo')).status, 201);
     const status = await request<HedgeStatus>('demo/status');
     assert.equal(status.value.configured, true);
+    assert.equal(status.value.connection, 'FRESH');
     const portfolio = await request<PortfolioPayload>('demo/v2/portfolio');
     assert.equal(portfolio.status, 200);
+    assert.deepEqual(portfolio.value.venues, { 'bybit-demo': 'FRESH', 'okx-demo': 'FRESH' });
     assert.deepEqual(portfolio.value.items.map(item => [item.assignmentId, item.state, item.netQuantity]), [
       ['bybit-btc', 'SHORT_EXCESS', '-0.004'], ['okx-btc', 'BALANCED', '0'],
     ]);
@@ -174,12 +187,84 @@ test('V2 HTTP routes one portfolio across independently bound Demo venues', asyn
     ]);
     const audit = await request<{ entries: Array<{ evidenceId: string }> }>('demo/v3/audit');
     assert.ok(audit.value.entries.some(entry => entry.evidenceId.startsWith('v3-risk:okx-btc:')));
+    bybitUnavailable = true;
+    at += 2_001;
+    const partial = await request<PortfolioPayload>('demo/v2/portfolio');
+    assert.deepEqual(partial.value.venues, { 'bybit-demo': 'AUTH_ERROR', 'okx-demo': 'FRESH' });
+    assert.deepEqual(partial.value.items.map(item => [item.venue, item.connection, item.netQuantity]), [
+      ['bybit-demo', 'AUTH_ERROR', null], ['okx-demo', 'FRESH', '0'],
+    ]);
+    assert.equal((await request<HedgeStatus>('demo/status')).value.portfolioConnection, 'FRESH');
+    bybitUnavailable = false;
+    at += 2_001;
+    assert.deepEqual((await request<PortfolioPayload>('demo/v2/portfolio')).value.venues,
+      { 'bybit-demo': 'FRESH', 'okx-demo': 'FRESH' });
   } finally {
     api.close();
     await new Promise<void>(resolve => server.close(() => resolve()));
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+for (const venue of ['okx-demo', 'bybit-demo']) {
+  test(`V2 ${venue} alone follows signed observations through startup, staleness and reconnection`, async t => {
+    const directory = mkdtempSync(join(tmpdir(), 'plumb-single-venue-'));
+    let api: ReturnType<typeof createApi> | undefined;
+    const server = createServer((req, res) => { void api?.handle(req, res, req.url ?? '/'); });
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    assert.ok(address && typeof address === 'object');
+    const origin = `http://127.0.0.1:${address.port}`;
+    const token = 'single-venue-local-code-32-characters-long';
+    let at = Date.now();
+    t.mock.method(Date, 'now', () => at);
+    const adapter = portfolioFixture(venue, '0.996', '0.996');
+    const read = adapter.readAssignedHedges.bind(adapter);
+    let state = 'FRESH';
+    let requests = 0;
+    adapter.readAssignedHedges = async assignments => {
+      requests++;
+      if (state === 'OFFLINE') throw new PlumbError('OFFLINE', 'Fixture disconnected.');
+      const reads = await read(assignments);
+      if (state === 'STALE') reads[0]!.observation.spotObservedAt -= 11_000;
+      return reads;
+    };
+    api = createApi({ port: address.port, dataDir: directory, env: { PLUMB_DEMO_ACCESS_TOKEN: token },
+      testV2Venues: { [venue]: adapter } });
+    const request = async <T>(route: string, payload?: object): Promise<T> => {
+      const response = await fetch(origin + '/api/demo/' + route, { method: payload ? 'POST' : 'GET',
+        headers: { Origin: origin, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: payload ? JSON.stringify(payload) : undefined });
+      assert.ok(response.ok);
+      return response.json() as Promise<T>;
+    };
+    try {
+      assert.equal((await request<HedgeStatus>('status')).connection, 'CONNECTING');
+      assert.equal(requests, 0);
+      await request('v2/hedges', { id: 'eth-primary', pairId: 'eth-spot-ethusdt-short', venue, targetRatio: '1',
+        toleranceQty: '0', driftThresholdQty: '0.001', reservedSpotQty: '0', ownsBothLegs: true });
+      const [status, portfolio] = await Promise.all([request<HedgeStatus>('status'), request<PortfolioPayload>('v2/portfolio')]);
+      assert.equal(requests, 1);
+      assert.equal(status.connection, 'FRESH');
+      assert.equal(status.registered, true);
+      assert.equal(status.snapshot, null);
+      assert.deepEqual(portfolio.venues, { [venue]: 'FRESH' });
+      assert.equal(portfolio.items[0]?.matchedPct, '100.000000');
+      for (const connection of ['STALE', 'OFFLINE', 'FRESH']) {
+        state = connection;
+        at += 2_001;
+        assert.equal((await request<HedgeStatus>('status')).connection, connection);
+        const latest = await request<PortfolioPayload>('v2/portfolio');
+        assert.equal(latest.venues?.[venue], connection);
+        assert.equal(latest.items[0]?.spotQty, connection === 'FRESH' ? '0.996' : null);
+      }
+    } finally {
+      api.close();
+      await new Promise<void>(resolve => server.close(() => resolve()));
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+}
 
 test('hosted Paper V2 runs book-aware approval, fill evidence and refreshed portfolio end to end', async () => {
   const api = embeddedPaper(true);
@@ -311,7 +396,9 @@ test('T18 large values remain compact and lose financial classification on offli
   assert.equal(lens.status.risk.netUsdt, null);
 });
 
-test('v2 G2 Risk Radar ranks pairs, cycles with swipe and opens pair inspection', async () => {
+test('V2 companion and G2 render the signed portfolio independently of legacy status and disarm on data loss', async t => {
+  let wallTime = Date.now();
+  t.mock.method(Date, 'now', () => wallTime);
   const demo = new FixtureVenue();
   const repair = new RepairService(demo, memory(), { ...options, now: () => demo.at });
   await repair.register();
@@ -333,8 +420,13 @@ test('v2 G2 Risk Radar ranks pairs, cycles with swipe and opens pair inspection'
   const portfolio: PortfolioPayload = { ...overview, instruments: {} };
   let confirmations = 0;
   let lensPreview: V2RepairPreview;
+  let offline = false;
   const api: AppClient = {
-    mode: 'demo', status: () => repair.status(), portfolio: async () => portfolio,
+    mode: 'demo', status: async () => {
+      if (offline) throw new PlumbError('OFFLINE', 'Local Demo service unavailable.');
+      return { ...await repair.status(), connection: 'AUTH_ERROR', registered: false };
+    },
+    portfolio: async () => portfolio,
     preview: () => repair.preview(PAIR), confirm: id => repair.confirm(id), cancel: id => repair.cancel(id),
     scenario: async () => {}, register: async () => repair.status(),
     confirmV2: async () => {
@@ -347,8 +439,10 @@ test('v2 G2 Risk Radar ranks pairs, cycles with swipe and opens pair inspection'
     },
   };
   const lens = new LensController(api, () => assert.fail('Unexpected exit'));
+  assert.equal(lens.frame().code, 'offline');
   await lens.refresh();
   assert.equal(lens.frame().code, 'risk-radar');
+  assert.equal(lens.portfolio?.items[0]?.connection, 'FRESH');
   assert.match(lens.frame().primary, /^BTC/);
   await lens.input('down');
   assert.match(lens.frame().primary, /^ETH/);
@@ -378,7 +472,49 @@ test('v2 G2 Risk Radar ranks pairs, cycles with swipe and opens pair inspection'
   await lens.input('tap');
   await lens.input('down');
   assert.equal(lens.frame().code, 'v2-armed');
+  assert.match(lens.frame().secondary, /60060 USDT/);
+  wallTime += 10_001;
+  assert.equal(lens.portfolio?.items[0]?.connection, 'STALE');
+  assert.equal(lens.frame().code, 'v2-blocked');
+  await lens.input('tap');
+  assert.equal(confirmations, 0);
+  assert.equal(lens.canPrepareV2(btcAssignment.id), false);
+  offline = true;
+  await lens.refresh();
+  assert.equal(Boolean(lens.portfolio), false);
+  assert.equal(lens.frame().code, 'offline');
+  offline = false;
+  await lens.refresh();
+  assert.equal(lens.portfolio?.items[0]?.connection, 'FRESH');
+  lens.reviewV2(lensPreview);
+  await lens.input('tap');
+  assert.equal(lens.frame().code, 'v2-confirm');
+  await lens.input('down');
   await lens.input('tap');
   assert.equal(confirmations, 1);
   assert.equal(lens.frame().code, 'v2-receipt');
+});
+
+test('an authenticated portfolio response cannot repopulate the companion or G2 after switching mode', async () => {
+  let startRead!: () => void;
+  let finishRead!: (value: PortfolioPayload) => void;
+  const started = new Promise<void>(resolve => { startRead = resolve; });
+  const pending = new Promise<PortfolioPayload>(resolve => { finishRead = resolve; });
+  const paper = embeddedPaper();
+  let mode: Mode = 'demo';
+  const api: AppClient = { ...paper, get mode() { return mode; },
+    status: async () => ({ ...await paper.status(), mode }),
+    portfolio: () => { startRead(); return pending; },
+  };
+  const lens = new LensController(api, () => {});
+  const refresh = lens.refresh();
+  await started;
+  mode = 'paper';
+  lens.resetView();
+  finishRead({ ...portfolioOverview([]), instruments: {}, venues: { 'okx-demo': 'FRESH' } });
+  await refresh;
+  await lens.refresh();
+  assert.equal(lens.status.mode, 'paper');
+  assert.equal(lens.portfolio, null);
+  assert.equal(lens.frame().mode, 'PAPER DEMO');
 });

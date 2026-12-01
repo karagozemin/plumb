@@ -22,9 +22,9 @@ const preview: V2RepairPreview = {
     instrumentObservedAt: now, connection: 'FRESH', supported: true,
   },
   risk: {
-    assignmentId: 'btc-primary', pairId: 'btc-spot-btcusdt-short', asset: 'BTC', environment: 'AUTHENTICATED_DEMO',
+    assignmentId: 'btc-primary', pairId: 'btc-spot-btcusdt-short', asset: 'BTC', venue: 'bybit-demo', environment: 'AUTHENTICATED_DEMO',
     connection: 'FRESH', state: 'SHORT_EXCESS', netQuantity: '-0.004', netUsdt: '-240', targetShortQty: '0.006',
-    targetMismatchQty: '0.004', matchedPct: '60', mismatchPct: '40', drifted: true, observedAt: now, ageMs: 0,
+    targetMismatchQty: '0.004', matchedPct: '60', mismatchPct: '40', drifted: true, observedAt: now, ageMs: 0, freshUntil: now + 10_000,
     stress: [], reason: null, spotQty: '0.006', shortQty: '0.01', refPrice: '60000',
   },
   instrument: { step: '0.001', minQty: '0.001', maxMarketQty: '10', minNotional: '5', trading: true },
@@ -230,11 +230,26 @@ test('v2 rejects fill evidence outside the approved absolute price and labels ev
   partialVenue.evidenceState = 'CANCELLED';
   partialVenue.filled = '0.002';
   const partial = executionSetup(partialVenue);
-  const tolerantAssignment = { ...assignment, toleranceQty: '0.01', driftThresholdQty: '0' };
+  const tolerantAssignment = { ...assignment, toleranceQty: '0.003', driftThresholdQty: '0' };
   const result = await partial.service.confirm(preview.id, tolerantAssignment);
   assert.equal(result.afterRisk?.state, 'BALANCED');
   assert.equal(result.state, 'RESIDUAL_EXPOSURE');
   assert.equal(partialVenue.submits, 1);
+});
+
+test('V2 approval rejects stale signed preflight even when the quote still matches', async () => {
+  class UnreadyVenue extends ExecutionVenue {
+    override async repairQuote() {
+      const result = await super.repairQuote();
+      result.read.observation.spotObservedAt = now - 11_000;
+      return result;
+    }
+  }
+  const venue = new UnreadyVenue();
+  const setup = executionSetup(venue);
+  await assert.rejects(setup.service.confirm(preview.id, assignment), { code: 'STALE_DATA' });
+  assert.equal(venue.submits, 0);
+  assert.deepEqual(setup.service.list(), []);
 });
 
 test('v2 spot execution requires a distinct grant and verifies wallet decrease without changing the short', async () => {
@@ -252,8 +267,11 @@ test('v2 spot execution requires a distinct grant and verifies wallet decrease w
     },
   };
   class SpotVenue extends ExecutionVenue {
+    connected = false;
     override async spotRepairQuote() {
-      return { read: { observation: spotPreview.observation, instrument: spotPreview.instrument },
+      const observation: AuthenticatedHedgeRead['observation'] = { ...spotPreview.observation,
+        connection: this.connected ? 'FRESH' : 'OFFLINE' };
+      return { read: { observation, instrument: spotPreview.instrument },
         instrument: spotPreview.instrument, quote: spotPreview.quote as ReduceSpotQuote };
     }
     override async submitAssignedSpotReduction(): Promise<string> { this.submits++; return 'spot-order'; }
@@ -274,6 +292,10 @@ test('v2 spot execution requires a distinct grant and verifies wallet decrease w
     writable: true, feeBps: '5.5', now: () => now + 100, uuid: () => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
     grant: { id: 'spot-grant', assignmentId: assignment.id, qty: '0.004', action: 'REDUCE_SPOT' },
   });
+  await assert.rejects(service.confirm(spotPreview.id, assignment), { code: 'STALE_DATA' });
+  assert.equal(venue.submits, 0);
+  assert.deepEqual(service.list(), []);
+  venue.connected = true;
   const result = await service.confirm(spotPreview.id, assignment);
   assert.equal(result.state, 'VERIFIED');
   assert.equal(result.after?.spotQty, '0.006');

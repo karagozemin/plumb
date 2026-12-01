@@ -106,7 +106,7 @@ export interface Execution {
   note: string;
 }
 
-export function unresolved(record: Execution | null): boolean {
+export function unresolved(record: Pick<Execution, 'state'> | null): boolean {
   return record !== null && ['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(record.state);
 }
 
@@ -116,6 +116,7 @@ export interface HedgeStatus {
   canWrite: boolean;
   registered: boolean;
   connection: Connection;
+  portfolioConnection?: Connection;
   risk: Risk;
   snapshot: Snapshot | null;
   snapshotAgeMs: number | null;

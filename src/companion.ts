@@ -73,6 +73,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
             <p class="muted" id="quote-message">Select a registered short-excess hedge.</p>
             <dl class="quote-result" id="quote-result" hidden>
               <div><dt>Reduce-only order</dt><dd id="quote-order"></dd></div>
+              <div><dt>Limit price</dt><dd id="quote-limit"></dd></div>
               <div><dt>Book walk</dt><dd id="quote-fill"></dd></div>
               <div><dt>Spread / slippage</dt><dd id="quote-cost"></dd></div>
               <div><dt>Estimated fee</dt><dd id="quote-estimated-fee"></dd></div>
@@ -81,7 +82,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
             </dl>
           </details>
         </section>
-        <section class="instrument" aria-labelledby="instrument-title">
+        <section class="instrument" id="legacy-instrument" aria-labelledby="instrument-title">
           <header class="instrument-head">
             <div>
               <div class="eyebrow instrument-label" id="pair-label">REGISTERED PAIR</div>
@@ -108,7 +109,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
             <div><span class="eyebrow">5% ADVERSE MOVE</span><strong id="stress">—</strong></div>
           </footer>
         </section>
-        <section class="positions" aria-labelledby="positions-title">
+        <section class="positions" id="legacy-positions" aria-labelledby="positions-title">
           <div class="section-head"><h2 id="positions-title">Hedge legs</h2><span class="eyebrow" id="tolerance">1:1 BTC TARGET</span></div>
           <div class="leg">
             <div><strong>Spot BTC</strong><span>Assigned wallet balance</span></div>
@@ -253,6 +254,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
   let registryBusy = false;
   let riskEvents: RiskEvent[] = [];
   let activeV2Preview: V2RepairPreview | null = null;
+  let quoting = false;
   const browserVoice = new BrowserVoiceCapture();
   let voiceBusy = false;
 
@@ -261,6 +263,8 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     hide('quote-result', !preview);
     if (!preview) return;
     text('quote-order', `${preview.quote.side} ${preview.quote.qty} ${preview.risk.asset} · ${preview.action === 'REDUCE_SHORT' ? 'reduce-only' : 'owned inventory only'}`);
+    const quote = preview.quote;
+    text('quote-limit', `${'priceBound' in quote ? `Max ${quote.priceBound}` : `Min ${quote.priceFloor}`} USDT`);
     text('quote-fill', `${number(preview.quote.averageFillPrice)} avg · ${number(preview.quote.worstFillPrice)} worst · ${preview.quote.levelsConsumed} levels`);
     text('quote-cost', `${preview.quote.spreadBps} / ${preview.quote.slippageBps} bps`);
     text('quote-estimated-fee', `${preview.quote.estimatedFeeUsdt} USDT`);
@@ -320,7 +324,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     });
     el<HTMLSelectElement>('quote-assignment').replaceChildren(...options);
     disable('registry-add', registryBusy || !el<HTMLInputElement>('registry-owns').checked);
-    disable('quote-create', !assignments.length);
+    disable('quote-create', quoting || !lens.canPrepareV2(el<HTMLSelectElement>('quote-assignment').value));
   }
 
   async function refreshRegistry() {
@@ -358,7 +362,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     const portfolio = lens.portfolio;
     hide('risk-radar', paper && !hosted);
     if (paper && !hosted) return;
-    const key = JSON.stringify(portfolio?.items.map(item => [item.assignmentId, item.observedAt, item.state, item.netUsdt]) ?? []);
+    const key = JSON.stringify(portfolio?.items.map(item => [item.assignmentId, item.observedAt, item.state, item.connection, item.netUsdt]) ?? []);
     if (key !== radarKey) {
       radarKey = key;
       el('radar-strip').replaceChildren(...(portfolio?.items.map(radarCard) ?? []));
@@ -370,9 +374,9 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
           return option;
         });
         el<HTMLSelectElement>('quote-assignment').replaceChildren(...options);
-        disable('quote-create', !options.length);
       }
     }
+    disable('quote-create', quoting || !lens.canPrepareV2(el<HTMLSelectElement>('quote-assignment').value));
     text('radar-summary', portfolio ? `${portfolio.drifted} DRIFT · ${portfolio.unavailable} UNAVAILABLE` : 'AWAITING DATA');
     text('radar-note', lens.portfolioIssue || (portfolio?.items.length ?
       'Risk-ranked authenticated assignments. Directional stress is an estimate, not liquidation or total portfolio risk.' :
@@ -464,6 +468,9 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     setPressed('demo-tab', !paper);
     hide('demo-tab', !remote);
     hide('setup', paper);
+    const portfolioOnly = !paper && demoVenues.length > 0 && !demoVenues.includes('bybit-demo');
+    hide('legacy-instrument', portfolioOnly);
+    hide('legacy-positions', portfolioOnly);
     hide('scenario', !paper);
     hide('sim-help', !remote);
     text('bridge', connected ? 'EVEN HUB CONNECTED' : 'BROWSER PREVIEW');
@@ -533,7 +540,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
         ? `${number(advanced.liquidation.distancePct, 2, true)}% · ${advanced.liquidation.marginMode}` : 'Venue did not provide a usable value');
       text('advanced-risk-note', advanced.liquidation.reason ??
         `Signed quantities and exchange observations refreshed ${age(Math.max(0, Date.now() - advanced.observedAt))} ago.`);
-    } else if (advancedIssue) {
+    } else {
       text('advanced-risk-source', 'UNAVAILABLE');
       text('advanced-basis', '—'); text('advanced-funding', '—'); text('advanced-payment', '—'); text('advanced-liquidation', '—');
       text('advanced-risk-note', advancedIssue);
@@ -608,6 +615,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
   const history = el<HTMLDetailsElement>('execution-history');
   history.addEventListener('toggle', () => { if (history.open) void renderHistory(); });
   async function prepareV2Quote() {
+    quoting = true;
     disable('quote-create', true);
     activeV2Preview = null;
     renderV2Preview();
@@ -626,9 +634,11 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     } catch (error) {
       text('quote-message', error instanceof Error ? error.message : 'Repair quote unavailable.');
     } finally {
-      disable('quote-create', hosted ? !(lens.portfolio?.items.length) : !assignments.length);
+      quoting = false;
+      render();
     }
   }
+  el('quote-assignment').addEventListener('change', render);
   if (hosted) el('quote-create').addEventListener('click', () => { void prepareV2Quote(); });
 
   if (remote) {

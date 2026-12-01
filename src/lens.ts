@@ -2,7 +2,8 @@ import { blankRisk } from '../shared/hedge.ts';
 import { PlumbError, STALE_MS, unresolved } from '../shared/types.ts';
 import type { HedgeStatus, Mode, Ticket } from '../shared/types.ts';
 import type { AppClient } from './client.ts';
-import type { PortfolioPayload } from '../shared/portfolio.ts';
+import { currentPortfolio, hedgeReady } from '../shared/portfolio.ts';
+import type { AssignedHedgeRisk, PortfolioPayload } from '../shared/portfolio.ts';
 import type { V2RepairPreview } from '../shared/v2-repair.ts';
 import type { V2ExecutionRecord } from '../shared/v2-execution.ts';
 import { modeLabel } from './client.ts';
@@ -90,7 +91,12 @@ export class LensController {
     if (this.pollId !== null) return;
     void this.refresh();
     this.pollId = setInterval(() => { void this.refresh(); }, 1_200);
-    this.tickId = setInterval(() => { if (this.ticket || this.feedback) this.emit(); }, 250);
+    this.tickId = setInterval(() => {
+      if (this.v2Preview && !this.canReviewV2(this.v2Preview)) {
+        this.discardV2Preview();
+        this.emit();
+      } else if (this.ticket || this.feedback || this.v2Preview) this.emit();
+    }, 250);
   }
 
   stop(): void {
@@ -98,11 +104,15 @@ export class LensController {
     if (this.tickId !== null) clearInterval(this.tickId);
     this.pollId = this.tickId = null;
     this.disarm();
+    this.discardV2Preview();
   }
 
   setDeviceOnline(value: boolean): void {
     this.deviceOnline = value;
-    if (!value) this.disarm();
+    if (!value) {
+      this.disarm();
+      this.discardV2Preview();
+    }
     this.emit();
   }
 
@@ -138,15 +148,19 @@ export class LensController {
   get activeTicket(): Ticket | null { return this.ticket; }
   get selectedConfirm(): boolean { return this.armed; }
   get pending(): boolean { return this.busy || unresolved(this.state.execution); }
-  get portfolio(): PortfolioPayload | null { return this.portfolioState; }
+  get portfolio(): PortfolioPayload | null {
+    return this.portfolioState && currentPortfolio(this.portfolioState, Date.now() + this.clockSkew);
+  }
   get portfolioIssue(): string { return this.portfolioError; }
   get latestV2Execution(): V2ExecutionRecord | null { return this.v2Execution; }
   get voiceState() { return { phase: this.voicePhase, source: this.voiceSource, message: this.voiceMessage,
     transcript: this.voiceTranscript, provider: this.voiceProvider }; }
   get selectedAdvancedRisk(): V3RiskReport | null {
-    const assignment = this.portfolioState?.items[this.selectedHedge]?.assignmentId;
-    return this.advancedState?.reports.find(report => report.relationshipId === assignment) ??
-      this.advancedState?.reports[0] ?? null;
+    const selected = this.portfolio?.items[this.selectedHedge];
+    if (selected && !hedgeReady(selected)) return null;
+    const reports = this.advancedState?.reports ?? [];
+    const report = selected ? reports.find(item => item.relationshipId === selected.assignmentId) : reports[0];
+    return report && Date.now() + this.clockSkew - report.observedAt <= STALE_MS ? report : null;
   }
   get advancedIssue(): string { return this.advancedError; }
 
@@ -168,7 +182,8 @@ export class LensController {
   }
 
   private async applyVoiceIntent(intent: VoiceIntent): Promise<void> {
-    const items = this.portfolioState?.items ?? [];
+    const portfolio = this.portfolio;
+    const items = portfolio?.items ?? [];
     if (intent.kind === 'CANCEL') { this.clearVoice(); return; }
     if (intent.kind === 'BIGGEST_RISK') {
       this.selectedHedge = 0; this.page = 'home';
@@ -179,7 +194,7 @@ export class LensController {
     } else if (intent.kind === 'SHOW_PORTFOLIO') {
       this.page = 'home';
       this.voiceMessage = items.length
-        ? `${items.length} hedges · ${this.portfolioState!.drifted} drifted · ${compact(this.portfolioState!.totalAbsoluteNetUsdt)} USDT absolute net`
+        ? `${items.length} hedges · ${portfolio!.drifted} drifted · ${compact(portfolio!.totalAbsoluteNetUsdt)} USDT absolute net`
         : `One BTC hedge · ${this.status.risk.state.replaceAll('_', ' ')}`;
     } else if (intent.kind === 'SHOW_HEDGE') {
       const index = items.findIndex(item => item.asset === intent.asset);
@@ -273,7 +288,12 @@ export class LensController {
   async prepareV2(input: { assignmentId: string; action: 'REDUCE_SHORT' | 'REDUCE_SPOT'; maxBookAgeMs: number;
     maxSlippageBps: string; maxFeeBps: string; maxNotionalUsdt: string }): Promise<V2RepairPreview> {
     if (!this.api.previewV2) throw new PlumbError('UNAVAILABLE', 'V2 repair previews are unavailable.');
+    if (!this.canPrepareV2(input.assignmentId)) throw new PlumbError('STALE_DATA', 'Fresh assigned hedge data is required.');
+    const generation = this.generation;
     const preview = await this.api.previewV2(input);
+    if (generation !== this.generation || !this.canReviewV2(preview)) {
+      throw new PlumbError('CHANGED_SNAPSHOT', 'The assigned hedge changed while preparing the quote.');
+    }
     this.reviewV2(preview);
     return preview;
   }
@@ -287,6 +307,39 @@ export class LensController {
   get notice(): string { return Date.now() < this.feedbackUntil ? this.feedback : ''; }
   get seconds(): number {
     return this.ticket ? Math.max(0, Math.ceil((this.ticket.expiresAt - (Date.now() + this.clockSkew)) / 1_000)) : 0;
+  }
+
+  canPrepareV2(assignmentId: string): boolean {
+    const item = this.portfolio?.items.find(hedge => hedge.assignmentId === assignmentId);
+    return !!item && hedgeReady(item) && !this.legacyExecutionBlocks(item);
+  }
+
+  private legacyExecutionBlocks(item?: AssignedHedgeRisk): boolean {
+    return (!item || item.venue === 'bybit-demo') && unresolved(this.state.execution);
+  }
+
+  private canReviewV2(preview: V2RepairPreview): boolean {
+    const risk = this.portfolio?.items.find(item => item.assignmentId === preview.assignmentId);
+    return this.deviceOnline && !!risk && hedgeReady(risk) && risk.drifted && !this.legacyExecutionBlocks(risk) &&
+      risk.environment === preview.environment && risk.spotQty !== null && risk.shortQty !== null &&
+      new D(risk.spotQty).eq(preview.observation.spotQty) && new D(risk.shortQty).eq(preview.observation.shortQty) &&
+      preview.expiresAt > Date.now() + this.clockSkew;
+  }
+
+  private discardV2Preview(): void {
+    this.v2Preview = null;
+    this.v2Armed = false;
+    if (this.page === 'v2-preview' || this.page === 'v2-confirm') this.page = 'radar-detail';
+  }
+
+  private radarItems(status: HedgeStatus): AssignedHedgeRisk[] {
+    if (status.mode !== 'demo' && !this.api.portfolioMode) return [];
+    if (status.mode === 'paper' && ['SHORT_EXCESS', 'SPOT_EXCESS'].includes(status.risk.state)) return [];
+    const items = this.portfolio?.items ?? [];
+    const execution = status.execution;
+    if ((status.mode === 'paper' || items[this.selectedHedge]?.venue === 'bybit-demo') && execution &&
+      execution.id !== this.resultSeen && ['VERIFIED', 'RESIDUAL_EXPOSURE', 'REJECTED', 'CANCELLED'].includes(execution.state)) return [];
+    return items;
   }
 
   private disarm(): void {
@@ -309,37 +362,53 @@ export class LensController {
     const generation = this.generation;
     this.request = this.api.status().then(async status => {
       if (generation === this.generation && status.mode === this.api.mode) this.apply(status);
-      if (generation === this.generation && (status.mode === 'demo' || this.api.portfolioMode === true) && this.api.portfolio &&
-          Date.now() - this.portfolioReadAt >= 3_000 && status.configured && status.connection !== 'AUTH_ERROR') {
+      if (generation !== this.generation) return;
+      if (!status.configured) {
+        this.portfolioState = null;
+        this.advancedState = null;
+      }
+      if ((status.mode === 'demo' || this.api.portfolioMode === true) && this.api.portfolio &&
+          Date.now() - this.portfolioReadAt >= 3_000 && status.configured) {
         try {
-          this.portfolioState = await this.api.portfolio();
+          const result = await this.api.portfolio();
+          if (generation !== this.generation) return;
+          const selectedId = this.portfolioState?.items[this.selectedHedge]?.assignmentId;
+          const selectedIndex = result.items.findIndex(item => item.assignmentId === selectedId);
+          this.selectedHedge = selectedIndex >= 0 ? selectedIndex : Math.max(0, result.items.findIndex(hedgeReady));
+          this.portfolioState = result;
           this.portfolioError = '';
-          if (this.selectedHedge >= this.portfolioState.items.length) this.selectedHedge = 0;
         } catch (error) {
+          if (generation !== this.generation) return;
           this.portfolioState = null;
           this.portfolioError = error instanceof PlumbError ? error.message : 'Multi-hedge portfolio unavailable.';
         } finally {
-          this.portfolioReadAt = Date.now();
+          if (generation === this.generation) this.portfolioReadAt = Date.now();
         }
+        if (this.v2Preview && !this.canReviewV2(this.v2Preview)) this.discardV2Preview();
       }
-      if (generation === this.generation && status.mode === 'demo' && this.api.v3Risks &&
-          Date.now() - this.advancedReadAt >= 10_000 && status.configured && status.connection !== 'AUTH_ERROR') {
+      if (status.mode === 'demo' && this.api.v3Risks &&
+          Date.now() - this.advancedReadAt >= 10_000 && status.configured) {
         try {
-          this.advancedState = await this.api.v3Risks();
-          this.advancedError = this.advancedState.reports.length ? '' :
-            this.advancedState.unavailable[0]?.reason ?? 'Advanced risk observations are unavailable.';
+          const result = await this.api.v3Risks();
+          if (generation !== this.generation) return;
+          this.advancedState = result;
+          this.advancedError = result.reports.length ? '' :
+            result.unavailable[0]?.reason ?? 'Advanced risk observation is unavailable.';
         } catch (error) {
+          if (generation !== this.generation) return;
           this.advancedState = null;
           this.advancedError = error instanceof PlumbError ? error.message : 'Advanced risk observations are unavailable.';
         } finally {
-          this.advancedReadAt = Date.now();
+          if (generation === this.generation) this.advancedReadAt = Date.now();
         }
       }
       if (generation === this.generation && this.v2Execution && this.api.executionV2 &&
           ['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(this.v2Execution.state)) {
         try {
-          this.v2Execution = await this.api.executionV2(this.v2Execution.id);
-          if (!['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(this.v2Execution.state)) {
+          const execution = await this.api.executionV2(this.v2Execution.id);
+          if (generation !== this.generation) return;
+          this.v2Execution = execution;
+          if (!unresolved(execution)) {
             this.page = 'v2-receipt';
           }
         } catch { /* Keep the V2 execution unresolved without degrading the independent v1 status. */ }
@@ -350,6 +419,12 @@ export class LensController {
       this.state = { ...this.status, mode: this.api.mode, risk: blankRisk(), stable: false, connection:
         error instanceof PlumbError && error.status === 401 ? 'AUTH_ERROR' : 'OFFLINE', reason: message };
       this.readAt = Date.now();
+      this.portfolioState = null;
+      this.portfolioError = message;
+      this.portfolioReadAt = 0;
+      this.advancedState = null;
+      this.advancedReadAt = 0;
+      this.discardV2Preview();
       this.disarm();
     }).finally(() => {
       this.request = null;
@@ -417,7 +492,14 @@ export class LensController {
       if (gesture === 'tap' || gesture === 'back') this.clearVoice();
       return;
     }
-    if (unresolved(status.execution)) return;
+    const radarItems = this.radarItems(status);
+    const radar = radarItems[this.selectedHedge];
+    if (this.legacyExecutionBlocks(radar) && !this.v2Preview) return;
+    if (this.v2Preview && !this.canReviewV2(this.v2Preview)) {
+      this.discardV2Preview();
+      this.emit();
+      return;
+    }
     if (this.ticket && (status.connection !== 'FRESH' || !this.seconds)) {
       this.disarm();
       this.emit();
@@ -447,14 +529,16 @@ export class LensController {
         this.emit();
       } else if (gesture === 'tap') {
         if (!this.v2Armed || !this.v2Preview || !this.api.confirmV2) {
-          this.v2Preview = null;
-          this.v2Armed = false;
-          this.page = 'radar-detail';
+          this.discardV2Preview();
           this.emit();
           return;
         }
         const preview = this.v2Preview;
         await this.action('SUBMITTING ONCE', async () => {
+          if (this.v2Preview?.id !== preview.id || !this.canReviewV2(preview)) {
+            throw new PlumbError('STALE_DATA', 'The assigned hedge or repair approval is no longer current.');
+          }
+          this.discardV2Preview();
           this.v2Execution = await this.api.confirmV2!(preview.id);
           this.page = 'v2-receipt';
         });
@@ -466,14 +550,9 @@ export class LensController {
       return;
     }
     if (this.page === 'v2-receipt') {
-      if (gesture === 'tap') { this.v2Preview = null; this.page = 'home'; this.emit(); }
+      if (gesture === 'tap' && !unresolved(this.v2Execution)) { this.page = 'home'; this.emit(); }
       return;
     }
-    const classicPaperDrift = status.mode === 'paper' && (status.risk.state === 'SHORT_EXCESS' || status.risk.state === 'SPOT_EXCESS');
-    const terminalResultPending = !!status.execution && status.execution.id !== this.resultSeen &&
-      ['VERIFIED', 'RESIDUAL_EXPOSURE', 'REJECTED', 'CANCELLED'].includes(status.execution.state);
-    const radarItems = !classicPaperDrift && !terminalResultPending &&
-      (status.mode === 'demo' || this.api.portfolioMode === true) ? this.portfolioState?.items ?? [] : [];
     if (this.page === 'home' && radarItems.length && (gesture === 'up' || gesture === 'down')) {
       const direction = gesture === 'down' ? 1 : -1;
       this.selectedHedge = (this.selectedHedge + direction + radarItems.length) % radarItems.length;
@@ -486,15 +565,12 @@ export class LensController {
       return;
     }
     if (this.page === 'radar-detail') {
-      const radar = radarItems[this.selectedHedge];
       if (gesture === 'tap' && radar?.drifted && this.api.previewV2 &&
           (radar.state === 'SHORT_EXCESS' || radar.state === 'SPOT_EXCESS')) {
         await this.action('PREPARING BOUNDED QUOTE', async () => {
-          this.v2Preview = await this.api.previewV2!({ assignmentId: radar.assignmentId,
+          await this.prepareV2({ assignmentId: radar.assignmentId,
             action: radar.state === 'SHORT_EXCESS' ? 'REDUCE_SHORT' : 'REDUCE_SPOT',
             maxBookAgeMs: 2_000, maxSlippageBps: '10', maxFeeBps: '10', maxNotionalUsdt: '5000' });
-          this.v2Armed = false;
-          this.page = 'v2-preview';
         });
       }
       return;
@@ -551,6 +627,8 @@ export class LensController {
     const make = (code: string, title: string, primary: string, secondary: string, footer: string): LensFrame =>
       ({ code, mode, title, primary, secondary, footer });
     const fill = s.execution;
+    const radarItems = this.radarItems(s);
+    const radar = radarItems[this.selectedHedge];
     if (!this.deviceOnline) return make('device-offline', 'GLASSES OFFLINE', 'Reconnect in Even Hub', '', '');
     if (this.busy) return make('busy', this.workingLabel, 'Please wait', '', '');
     if (this.voicePhase === 'LISTENING') return make('voice-listening', 'PLUMB VOICE · LISTENING',
@@ -560,7 +638,7 @@ export class LensController {
     if (this.voicePhase === 'RESULT' || this.voicePhase === 'ERROR') return make('voice-result',
       this.voicePhase === 'ERROR' ? 'VOICE COMMAND BLOCKED' : 'VOICE INSPECTION', short(this.voiceMessage),
       'Voice never authorizes a trade', 'Tap return  /  Double-tap back');
-    if (fill && unresolved(fill)) {
+    if (fill && this.legacyExecutionBlocks(radar) && !this.v2Preview) {
       const labels: Record<string, string> = {
         SUBMITTING: 'SUBMITTING', ACCEPTED: 'ORDER ACCEPTED', VERIFYING: 'VERIFYING ORDER',
         PARTIAL: 'PARTIAL FILL', UNKNOWN_OUTCOME: 'OUTCOME UNKNOWN',
@@ -568,6 +646,53 @@ export class LensController {
       return make('execution-' + fill.state, labels[fill.state]!, btc(fill.filledQty) + ' BTC filled',
         fill.state === 'UNKNOWN_OUTCOME' ? 'New repairs locked' : 'Checking order and account',
         fill.state === 'UNKNOWN_OUTCOME' ? 'See companion for status' : 'One submission');
+    }
+    if (this.notice) return make('notice', 'ACTION BLOCKED', short(this.notice), 'Review current account state', 'See companion for details');
+    if (this.v2Execution && unresolved(this.v2Execution)) {
+      return make('v2-pending', this.v2Execution.state.replace('_', ' '), `${btc(this.v2Execution.filledQty)} filled`,
+        this.v2Execution.note, 'One submission · verification pending');
+    }
+    if (this.v2Preview && !this.canReviewV2(this.v2Preview)) {
+      return make('v2-blocked', 'REPAIR PAUSED', 'Quote or hedge data expired', 'Prepare a fresh quote', 'Double-tap back');
+    }
+    if (this.v2Preview && this.page === 'v2-preview') {
+      return make('v2-preview', this.v2Preview.action.replace('_', ' '),
+        `${this.v2Preview.quote.side} ${btc(this.v2Preview.quote.qty)} ${this.v2Preview.risk.asset}`,
+        `${this.v2Preview.quote.slippageBps} bps slip · ${this.v2Preview.quote.estimatedFeeUsdt} fee`,
+        'Tap approval  /  Double-tap back');
+    }
+    if (this.v2Preview && this.page === 'v2-confirm') {
+      const environment = this.v2Preview.environment === 'PAPER' ? 'PAPER' : 'DEMO';
+      const quote = this.v2Preview.quote;
+      const limit = 'priceBound' in quote ? `Max ${quote.priceBound}` : `Min ${quote.priceFloor}`;
+      const seconds = Math.ceil((this.v2Preview.expiresAt - Date.now() - this.clockSkew) / 1_000);
+      return make(this.v2Armed ? 'v2-armed' : 'v2-confirm', this.v2Armed ? `> CONFIRM ${environment} REPAIR` : '> CANCEL',
+        `${quote.side} ${quote.qty} ${this.v2Preview.risk.asset}`, `${limit} USDT · ${seconds}s`,
+        this.v2Armed ? 'Tap submit  /  Swipe cancel' : 'Swipe confirm  /  Tap cancel');
+    }
+    if (this.v2Execution && this.page === 'v2-receipt') {
+      return make('v2-receipt', this.v2Execution.state.replace('_', ' '),
+        `${btc(this.v2Execution.filledQty)} / ${btc(this.v2Execution.preview.quote.qty)} filled`,
+        this.v2Execution.note, 'Tap return  /  See companion');
+    }
+    if (radar && this.page === 'radar-detail') {
+      const title = !hedgeReady(radar) ? radar.asset + ' DATA UNAVAILABLE' :
+        radar.asset + ' ' + radar.state.replace('_', ' ');
+      const primary = radar.spotQty === null || radar.shortQty === null ? 'Account quantities unknown' :
+        `SPOT +${btc(radar.spotQty)} / SHORT −${btc(radar.shortQty)}`;
+      const shock = radar.stress[0];
+      return make('radar-detail', title, primary,
+        shock ? `${shock.shockPct}% directional estimate  ${compact(shock.estimatedDirectionalPnlUsdt)} USDT` :
+          short(radar.reason ?? 'No stress estimate'),
+        hedgeReady(radar) && radar.drifted && this.api.previewV2 ? 'Tap bounded quote  /  Double-tap back' : 'Double-tap back  /  See companion');
+    }
+    if (radar && this.page === 'home') {
+      const total = this.portfolioState?.items.length ?? 0;
+      const primary = radar.netUsdt === null ? radar.asset + ' unavailable' :
+        radar.drifted ? `${radar.asset}  ${compact(radar.netUsdt)} USDT` : `${radar.asset}  ${percent(radar.matchedPct)} MATCHED`;
+      return make('risk-radar', `RISK RADAR  ${this.selectedHedge + 1}/${total}`, primary,
+        radar.connection === 'FRESH' ? radar.state.replace('_', ' ') : radar.connection,
+        'Tap inspect  /  Swipe next');
     }
     if (s.connection !== 'FRESH') {
       const labels = { CONNECTING: 'WAITING FOR DATA', STALE: 'DATA STALE', AUTH_ERROR: 'ACCOUNT LOCKED', OFFLINE: 'CONNECTION LOST' };
@@ -597,28 +722,6 @@ export class LensController {
         btc(fill.filledQty) + ' / ' + btc(fill.ticket.qty) + ' BTC filled',
         'Residual ' + compact(fill.afterRisk?.netUsdt ?? null) + ' USDT', 'Tap to return');
     }
-    if (this.notice) return make('notice', 'ACTION BLOCKED', short(this.notice), 'Review current account state', 'See companion for details');
-    if (this.v2Execution && ['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(this.v2Execution.state)) {
-      return make('v2-pending', this.v2Execution.state.replace('_', ' '), `${btc(this.v2Execution.filledQty)} filled`,
-        this.v2Execution.note, 'One submission · verification pending');
-    }
-    if (this.v2Preview && this.page === 'v2-preview') {
-      return make('v2-preview', this.v2Preview.action.replace('_', ' '),
-        `${this.v2Preview.quote.side} ${btc(this.v2Preview.quote.qty)} ${this.v2Preview.risk.asset}`,
-        `${this.v2Preview.quote.slippageBps} bps slip · ${this.v2Preview.quote.estimatedFeeUsdt} fee`,
-        'Tap approval  /  Double-tap back');
-    }
-    if (this.v2Preview && this.page === 'v2-confirm') {
-      const environment = this.v2Preview.environment === 'PAPER' ? 'PAPER' : 'DEMO';
-      return make(this.v2Armed ? 'v2-armed' : 'v2-confirm', this.v2Armed ? `> CONFIRM ${environment} REPAIR` : '> CANCEL',
-        `${this.v2Preview.quote.side} ${btc(this.v2Preview.quote.qty)} ${this.v2Preview.risk.asset}`,
-        'One-use approval · expires soon', this.v2Armed ? 'Tap submit  /  Swipe cancel' : 'Swipe confirm  /  Tap cancel');
-    }
-    if (this.v2Execution && this.page === 'v2-receipt') {
-      return make('v2-receipt', this.v2Execution.state.replace('_', ' '),
-        `${btc(this.v2Execution.filledQty)} / ${btc(this.v2Execution.preview.quote.qty)} filled`,
-        this.v2Execution.note, 'Tap return  /  See companion');
-    }
     if (this.isRestored(s) && fill?.id !== this.resultSeen) {
       return make('verified', 'HEDGE RESTORED', percent(risk.matchedPct) + ' QUANTITY MATCH',
         btc(fill?.filledQty) + ' BTC fill verified', 'Tap receipt');
@@ -630,28 +733,6 @@ export class LensController {
     if (fill?.state === 'RESIDUAL_EXPOSURE' && fill.id !== this.resultSeen) {
       return make('residual', 'RESIDUAL EXPOSURE', compact(risk.netUsdt) + ' USDT',
         btc(fill.filledQty) + ' BTC filled', 'Tap details  /  See companion');
-    }
-    const classicPaperDrift = s.mode === 'paper' && (risk.state === 'SHORT_EXCESS' || risk.state === 'SPOT_EXCESS');
-    const radarItems = !classicPaperDrift && (s.mode === 'demo' || this.api.portfolioMode === true) ? this.portfolioState?.items ?? [] : [];
-    const radar = radarItems[this.selectedHedge];
-    if (radar && this.page === 'radar-detail') {
-      const title = radar.connection !== 'FRESH' ? radar.asset + ' DATA UNAVAILABLE' :
-        radar.asset + ' ' + radar.state.replace('_', ' ');
-      const primary = radar.spotQty === null || radar.shortQty === null ? 'Account quantities unknown' :
-        `SPOT +${btc(radar.spotQty)} / SHORT −${btc(radar.shortQty)}`;
-      const shock = radar.stress[0];
-      return make('radar-detail', title, primary,
-        shock ? `${shock.shockPct}% directional estimate  ${compact(shock.estimatedDirectionalPnlUsdt)} USDT` :
-          short(radar.reason ?? 'No stress estimate'),
-        radar.drifted && this.api.previewV2 ? 'Tap bounded quote  /  Double-tap back' : 'Double-tap back  /  See companion');
-    }
-    if (radar && this.page === 'home') {
-      const total = this.portfolioState?.items.length ?? 0;
-      const primary = radar.netUsdt === null ? radar.asset + ' unavailable' :
-        radar.drifted ? `${radar.asset}  ${compact(radar.netUsdt)} USDT` : `${radar.asset}  ${percent(radar.matchedPct)} MATCHED`;
-      return make('risk-radar', `RISK RADAR  ${this.selectedHedge + 1}/${total}`, primary,
-        radar.connection === 'FRESH' ? radar.state.replace('_', ' ') : radar.connection,
-        'Tap inspect  /  Swipe next');
     }
     if (this.page === 'detail' && s.snapshot) {
       const direction = risk.state === 'SHORT_EXCESS' ? 'NET SHORT' : risk.state === 'SPOT_EXCESS' ? 'NET LONG' : 'BTC HEDGE';

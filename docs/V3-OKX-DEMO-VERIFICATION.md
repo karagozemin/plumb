@@ -2,6 +2,8 @@
 
 On 2 December 2026 in Istanbul, the current `main` implementation at `d51b2a7` verified the authenticated ETH hedge baseline. The official Even Hub Simulator 0.9.5 showed **Waiting for data** and **Repairs paused** even though its companion showed the signed ETH portfolio. The run stopped before the controlled disruption. No exchange order was submitted. [Machine-readable evidence](evidence/v3-okx-demo-readonly-verification.json) · [Continuous read-only recording](evidence/v3-okx-demo-readonly-capture.mp4)
 
+The follow-up build fixed the simulator readiness issue and displayed the signed ETH quantities in the official simulator. The results below describe the original blocked run. [Readiness fix and signed baseline](V3-OKX-SIMULATOR-READINESS.md)
+
 ## Signed account and risk
 
 | Observation | Initial signed read | Final signed read |

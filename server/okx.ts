@@ -210,6 +210,7 @@ export class OkxDemo implements V2ExecutionVenue {
     try {
       response = await this.transport(OKX_DEMO_HOST + requestPath, {
         method: body ? 'POST' : 'GET', headers, body: body ? rawBody : undefined, redirect: 'error',
+        signal: body ? undefined : AbortSignal.timeout(2_800),
       });
     } catch {
       throw new PlumbError('AMBIGUOUS_TRANSPORT', 'OKX request outcome is unknown.', 502);

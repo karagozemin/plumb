@@ -5,11 +5,11 @@ import { blankRisk, decimal, positive } from '../shared/hedge.ts';
 import { PaperVenue } from '../shared/paper.ts';
 import { RepairService } from '../shared/repair.ts';
 import { definition, HedgeRegistryStore } from '../shared/registry.ts';
-import type { HedgePairId } from '../shared/registry.ts';
-import { measureAssignedHedge, portfolioOverview } from '../shared/portfolio.ts';
-import type { PortfolioPayload } from '../shared/portfolio.ts';
+import type { HedgeAssignment, HedgePairId } from '../shared/registry.ts';
+import { currentPortfolio, measureAssignedHedge, portfolioConnection, portfolioOverview } from '../shared/portfolio.ts';
+import type { AuthenticatedHedgeRead, PortfolioPayload } from '../shared/portfolio.ts';
 import { PAIR, PlumbError, unresolved } from '../shared/types.ts';
-import type { Execution, HedgeStatus } from '../shared/types.ts';
+import type { Connection, Execution, HedgeStatus } from '../shared/types.ts';
 import type { VenueAdapter } from '../shared/adapter.ts';
 import type { KeyValueStore } from '../shared/adapter.ts';
 import { BybitDemo, publicTicker } from './bybit.ts';
@@ -290,12 +290,117 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues, testTra
     };
   }
 
-  function portfolioOnlyStatus(): HedgeStatus {
+  type PortfolioEntry = { assignment: HedgeAssignment; read?: AuthenticatedHedgeRead;
+    failure?: { connection: Connection; reason: string } };
+  let pendingPortfolio: Promise<void> | null = null;
+  let lastPortfolio: { key: string; value: PortfolioPayload } | null = null;
+
+  async function readPortfolio(assignments: HedgeAssignment[]): Promise<PortfolioPayload> {
+    const grouped = new Map<string, HedgeAssignment[]>();
+    for (const assignment of assignments) {
+      const group = grouped.get(assignment.venue);
+      if (group) group.push(assignment);
+      else grouped.set(assignment.venue, [assignment]);
+    }
+    const entries = (await Promise.all([...grouped].map(async ([venueId, group]): Promise<PortfolioEntry[]> => {
+      const runtime = v2Runtimes.get(venueId);
+      if (!runtime) return group.map(assignment => ({ assignment, failure: {
+        connection: 'OFFLINE', reason: `${venueId} is not configured for this local session.`,
+      } }));
+      try {
+        const reads = await runtime.venue.readAssignedHedges(group);
+        if (reads.length !== group.length || reads.some(({ observation }, index) =>
+          observation.assignmentId !== group[index]!.id || observation.environment !== group[index]!.environment)) {
+          throw new PlumbError('INCOMPLETE_DATA', 'A venue returned incomplete or mismatched portfolio data.', 502);
+        }
+        return group.map((assignment, index) => ({ assignment, read: reads[index]! }));
+      } catch (error) {
+        const code = error instanceof PlumbError ? error.code : '';
+        const connection = code === 'AUTH_ERROR' ? 'AUTH_ERROR' : code === 'STALE_DATA' ? 'STALE' :
+          code === 'UNSUPPORTED_ACCOUNT' ? 'FRESH' : 'OFFLINE';
+        const reason = error instanceof PlumbError ? error.message : 'The venue could not be reached.';
+        return group.map(assignment => ({ assignment, failure: { connection, reason } }));
+      }
+    }))).flat();
+    const now = Date.now();
+    const overview = portfolioOverview(entries.map(({ assignment, read, failure }) => ({
+      assignment, observation: read?.observation ?? null, ...(failure && { failure }),
+    })), undefined, now);
+
+    const previous = demoPortfolioStore.get<Record<string, HedgeObservation>>('portfolio-observations-v2') ?? {};
+    const recorded = new Set(demoEvents.list().map(event => event.id));
+    const next: Record<string, HedgeObservation> = {};
+    const ready = new Set(overview.items.filter(item => item.freshUntil !== null).map(item => item.assignmentId));
+    for (const { assignment, read } of entries) {
+      const before = previous[assignment.id] ?? null;
+      if (before) next[assignment.id] = before;
+      const observation = read?.observation;
+      if (!observation) continue;
+      let evidence: AccountExecutionEvidence[] = [];
+      if (ready.has(assignment.id) && before &&
+          (before.spotQty !== observation.spotQty || before.shortQty !== observation.shortQty)) {
+        const connector = v2Runtimes.get(assignment.venue)?.venue;
+        if (connector?.executionEvidence) {
+          evidence = await connector.executionEvidence(assignment, Math.max(0, observationTime(before) - 5_000))
+            .catch(() => []);
+        }
+      }
+      const event = deriveRiskEvent({
+        id: `${assignment.id}:${observationTime(observation)}`, assignment, before, after: observation,
+        evidence, now, correlationWindowMs: 30_000,
+      });
+      if (event && !recorded.has(event.id)) {
+        demoEvents.append(event);
+        demoAudit.appendOnce(event.type === 'BASELINE' ? 'RISK_OBSERVATION' : 'DRIFT_EVIDENCE', event.id,
+          { assignmentId: event.assignmentId, type: event.type, cause: event.cause, occurredAt: event.occurredAt,
+            evidenceIds: event.evidenceIds, afterRisk: event.afterRisk }, event.recordedAt);
+        recorded.add(event.id);
+        if (sentinel && event.type !== 'BASELINE') {
+          const alertType = event.type === 'STALE' || event.type === 'DISCONNECTED' ? 'ACCOUNT_STALE' : 'HEDGE_DRIFT';
+          void sentinel.notify({ id: event.id, type: alertType, relationshipId: event.assignmentId,
+            title: alertType === 'ACCOUNT_STALE' ? 'PLUMB account data warning' : 'PLUMB hedge drift',
+            summary: event.explanation, observedAt: event.recordedAt,
+            exposureQuote: event.afterRisk.netUsdt ?? undefined, evidenceIds: event.evidenceIds }).catch(() => undefined);
+        }
+      }
+      if (ready.has(assignment.id)) next[assignment.id] = observation;
+    }
+    demoPortfolioStore.set('portfolio-observations-v2', next);
+    return { ...overview,
+      venues: Object.fromEntries([...v2Runtimes.keys()].map(venue => [venue,
+        portfolioConnection(overview.items.filter(item => item.venue === venue))])),
+      instruments: Object.fromEntries(entries.flatMap(({ assignment, read }) =>
+        read && ready.has(assignment.id) ? [[assignment.id, read.instrument]] : [])),
+    };
+  }
+
+  async function demoPortfolio(): Promise<PortfolioPayload> {
+    const assignments = demoRegistry.list();
+    const key = JSON.stringify(assignments);
+    const now = Date.now();
+    if (lastPortfolio?.key === key && now - lastPortfolio.value.generatedAt < 2_000) {
+      return currentPortfolio(lastPortfolio.value, now);
+    }
+    if (pendingPortfolio) {
+      await pendingPortfolio;
+      if (lastPortfolio?.key === key) return currentPortfolio(lastPortfolio.value, Date.now());
+      return demoPortfolio();
+    }
+    pendingPortfolio = readPortfolio(assignments).then(value => { lastPortfolio = { key, value }; })
+      .finally(() => { pendingPortfolio = null; });
+    await pendingPortfolio;
+    return currentPortfolio(lastPortfolio!.value, Date.now());
+  }
+
+  function portfolioOnlyStatus(portfolio: PortfolioPayload): HedgeStatus {
+    const connection = portfolioConnection(portfolio.items);
+    const registered = portfolio.items.length > 0;
     return {
-      mode: 'demo', configured: true, canWrite: false, registered: false, connection: 'CONNECTING',
+      mode: 'demo', configured: true, canWrite: false, registered, connection, portfolioConnection: connection,
       risk: blankRisk(), snapshot: null, snapshotAgeMs: null,
-      reason: 'V2 Demo portfolio connected. Select a registered assignment in Risk Radar.', repairBlock: null,
-      incident: null, stable: false, execution: null, preview: null, tolerance, cap, serverTime: Date.now(),
+      reason: registered ? null : 'Register a Demo hedge assignment to start monitoring.',
+      incident: null, stable: connection === 'FRESH', execution: null, preview: null, tolerance, cap, serverTime: Date.now(),
+      repairBlock: null,
     };
   }
 
@@ -433,66 +538,12 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues, testTra
           if (!preview) throw new PlumbError('NOT_FOUND', 'V2 repair preview not found.', 404);
           return json(res, preview);
         }
-        if (route === '/v2/portfolio' && !paperVenue) {
-          const assignments = demoRegistry.list();
-          const readsById = new Map<string, Awaited<ReturnType<PortfolioVenue['readAssignedHedges']>>[number]>();
-          const groupedAssignments = new Map<string, typeof assignments>();
-          for (const assignment of assignments) {
-            const grouped = groupedAssignments.get(assignment.venue) ?? [];
-            grouped.push(assignment);
-            groupedAssignments.set(assignment.venue, grouped);
-          }
-          for (const [venueId, grouped] of groupedAssignments) {
-            const runtime = v2Runtimes.get(venueId);
-            if (!runtime) throw new PlumbError('PORTFOLIO_UNAVAILABLE', `${venueId} is not configured for this local session.`, 503);
-            const venueReads = await runtime.venue.readAssignedHedges(grouped);
-            if (venueReads.length !== grouped.length) throw new PlumbError('INCOMPLETE_DATA', 'A venue returned an incomplete portfolio.', 502);
-            grouped.forEach((assignment, index) => readsById.set(assignment.id, venueReads[index]!));
-          }
-          const reads = assignments.map(assignment => readsById.get(assignment.id)!);
-          const previous = demoPortfolioStore.get<Record<string, HedgeObservation>>('portfolio-observations-v2') ?? {};
-          const recorded = new Set(demoEvents.list().map(event => event.id));
-          const next: Record<string, HedgeObservation> = {};
-          for (let index = 0; index < assignments.length; index++) {
-            const assignment = assignments[index]!;
-            const observation = reads[index]!.observation;
-            const before = previous[assignment.id] ?? null;
-            let evidence: AccountExecutionEvidence[] = [];
-            if (before && (before.spotQty !== observation.spotQty || before.shortQty !== observation.shortQty)) {
-              const evidenceReader = v2Runtimes.get(assignment.venue)?.venue.executionEvidence;
-              if (evidenceReader) evidence = await evidenceReader.call(v2Runtimes.get(assignment.venue)!.venue,
-                assignment, Math.max(0, observationTime(before) - 5_000)).catch(() => []);
-            }
-            const event = deriveRiskEvent({
-              id: `${assignment.id}:${observationTime(observation)}`,
-              assignment, before, after: observation, evidence, now: Date.now(), correlationWindowMs: 30_000,
-            });
-            if (event && !recorded.has(event.id)) {
-              demoEvents.append(event);
-              demoAudit.appendOnce(event.type === 'BASELINE' ? 'RISK_OBSERVATION' : 'DRIFT_EVIDENCE', event.id,
-                { assignmentId: event.assignmentId, type: event.type, cause: event.cause, occurredAt: event.occurredAt,
-                  evidenceIds: event.evidenceIds, afterRisk: event.afterRisk }, event.recordedAt);
-              recorded.add(event.id);
-              if (sentinel && event.type !== 'BASELINE') {
-                const alertType = event.type === 'STALE' || event.type === 'DISCONNECTED' ? 'ACCOUNT_STALE' : 'HEDGE_DRIFT';
-                void sentinel.notify({ id: event.id, type: alertType, relationshipId: event.assignmentId,
-                  title: alertType === 'ACCOUNT_STALE' ? 'PLUMB account data warning' : 'PLUMB hedge drift',
-                  summary: event.explanation, observedAt: event.recordedAt,
-                  exposureQuote: event.afterRisk.netUsdt ?? undefined, evidenceIds: event.evidenceIds }).catch(() => undefined);
-              }
-            }
-            next[assignment.id] = observation;
-          }
-          demoPortfolioStore.set('portfolio-observations-v2', next);
-          const overview = portfolioOverview(assignments.map((assignment, index) => ({
-            assignment, observation: reads[index]?.observation ?? null,
-          })));
-          const payload: PortfolioPayload = { ...overview, instruments: Object.fromEntries(reads.map((read, index) =>
-            [assignments[index]!.id, read.instrument])) };
-          return json(res, payload);
-        }
+        if (route === '/v2/portfolio' && !paperVenue) return json(res, await demoPortfolio());
         if (route === '/status' || route === '/hedge') {
-          return json(res, selected ? await selected.status() : portfolioOnlyStatus());
+          if (paperVenue) return json(res, await selected!.status());
+          const [legacy, portfolio] = await Promise.all([selected?.status(), demoPortfolio()]);
+          return json(res, legacy ? { ...legacy, portfolioConnection: portfolioConnection(portfolio.items) } :
+            portfolioOnlyStatus(portfolio));
         }
         if (route === '/history') return json(res, selected!.recentExecutions());
         if (route?.startsWith('/execution/')) {
@@ -561,11 +612,16 @@ export function createApi({ dataDir, port, env, testVenue, testV2Venues, testTra
             : await runtime.venue.spotRepairQuote(assignment, bounds, runtime.feeBps);
           const { read, quote } = result;
           const createdAt = Date.now();
+          const risk = measureAssignedHedge(assignment, read.observation, [], createdAt);
+          if (risk.connection !== 'FRESH') throw new PlumbError('STALE_DATA', 'Fresh assigned hedge data is required.');
+          if (risk.state !== (action === 'REDUCE_SHORT' ? 'SHORT_EXCESS' : 'SPOT_EXCESS')) {
+            throw new PlumbError('NO_REPAIR', 'This action cannot repair the observed hedge.');
+          }
           const preview = demoPreviews.save({
             id: randomUUID(), assignmentId: assignment.id, pairId: assignment.pairId,
             environment: assignment.environment, action, createdAt, expiresAt: createdAt + 20_000,
             observation: read.observation,
-            risk: measureAssignedHedge(assignment, read.observation, [], createdAt),
+            risk,
             instrument: 'instrument' in result ? result.instrument : read.instrument, bounds, quote,
           });
           demoAudit.appendOnce('REPAIR_PREVIEW', `preview:${preview.id}`, {

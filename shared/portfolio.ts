@@ -28,6 +28,7 @@ export interface AssignedHedgeRisk {
   assignmentId: string;
   pairId: HedgeAssignment['pairId'];
   asset: string;
+  venue: string;
   environment: HedgeEnvironment;
   connection: Connection;
   state: FinancialState;
@@ -40,6 +41,7 @@ export interface AssignedHedgeRisk {
   drifted: boolean;
   observedAt: number | null;
   ageMs: number | null;
+  freshUntil: number | null;
   stress: DirectionalStress[];
   reason: string | null;
   spotQty: string | null;
@@ -57,6 +59,7 @@ export interface PortfolioOverview {
 
 export interface PortfolioPayload extends PortfolioOverview {
   instruments: Record<string, Instrument>;
+  venues?: Record<string, Connection>;
 }
 
 export interface AuthenticatedHedgeRead {
@@ -65,18 +68,23 @@ export interface AuthenticatedHedgeRead {
   contract?: { basePerContract: string; baseQuantityStep: string };
 }
 
-function unknown(assignment: HedgeAssignment, connection: Connection, reason: string): AssignedHedgeRisk {
-  const pair = definition(assignment.pairId);
+type RiskIdentity = Pick<AssignedHedgeRisk, 'assignmentId' | 'pairId' | 'asset' | 'venue' | 'environment'>;
+
+function unavailable(identity: RiskIdentity, connection: Connection, reason: string): AssignedHedgeRisk {
   return {
-    assignmentId: assignment.id, pairId: assignment.pairId, asset: pair.asset,
-    environment: assignment.environment, connection, state: connection === 'FRESH' ? 'UNSUPPORTED' : 'UNKNOWN',
+    ...identity, connection, state: connection === 'FRESH' ? 'UNSUPPORTED' : 'UNKNOWN',
     netQuantity: null, netUsdt: null, targetShortQty: null, targetMismatchQty: null,
-    matchedPct: null, mismatchPct: null, drifted: false, observedAt: null, ageMs: null, stress: [], reason,
+    matchedPct: null, mismatchPct: null, drifted: false, observedAt: null, ageMs: null, freshUntil: null, stress: [], reason,
     spotQty: null, shortQty: null, refPrice: null,
   };
 }
 
-function observationAge(observation: HedgeObservation, now: number): { fresh: boolean; observedAt: number; ageMs: number } {
+export function unavailableHedge(assignment: HedgeAssignment, connection: Connection, reason: string): AssignedHedgeRisk {
+  return unavailable({ assignmentId: assignment.id, pairId: assignment.pairId, asset: definition(assignment.pairId).asset,
+    venue: assignment.venue, environment: assignment.environment }, connection, reason);
+}
+
+function observationAge(observation: HedgeObservation, now: number) {
   const times = [observation.spotObservedAt, observation.shortObservedAt,
     observation.priceObservedAt, observation.instrumentObservedAt];
   const oldest = Math.min(...times);
@@ -86,20 +94,21 @@ function observationAge(observation: HedgeObservation, now: number): { fresh: bo
       now - oldest <= STALE_MS && newest - oldest <= SKEW_MS,
     observedAt: newest,
     ageMs: Math.max(0, now - newest),
+    freshUntil: oldest + STALE_MS,
   };
 }
 
 export function measureAssignedHedge(assignment: HedgeAssignment, observation: HedgeObservation | null,
   shockPcts: readonly string[], now: number): AssignedHedgeRisk {
   const pair = definition(assignment.pairId);
-  if (!observation) return unknown(assignment, 'CONNECTING', 'No authenticated observation is available.');
+  if (!observation) return unavailableHedge(assignment, 'CONNECTING', 'No authenticated observation is available.');
   if (observation.assignmentId !== assignment.id || observation.environment !== assignment.environment) {
     throw new PlumbError('SOURCE_MISMATCH', 'The observation does not belong to this hedge assignment and environment.');
   }
-  if (!observation.supported) return unknown(assignment, 'FRESH', 'The observed instrument or account structure is unsupported.');
-  if (observation.connection !== 'FRESH') return unknown(assignment, observation.connection, 'The venue connection is not fresh.');
+  if (observation.connection !== 'FRESH') return unavailableHedge(assignment, observation.connection, 'The venue connection is not fresh.');
+  if (!observation.supported) return unavailableHedge(assignment, 'FRESH', 'The observed instrument or account structure is unsupported.');
   const age = observationAge(observation, now);
-  if (!age.fresh) return unknown(assignment, 'STALE', 'The pair observation is stale or incoherent.');
+  if (!age.fresh) return unavailableHedge(assignment, 'STALE', 'The pair observation is stale or incoherent.');
 
   const spot = new D(decimal(observation.spotQty));
   const short = new D(decimal(observation.shortQty));
@@ -120,13 +129,13 @@ export function measureAssignedHedge(assignment: HedgeAssignment, observation: H
   });
   return {
     assignmentId: assignment.id, pairId: assignment.pairId, asset: pair.asset,
-    environment: assignment.environment, connection: 'FRESH', state,
+    venue: assignment.venue, environment: assignment.environment, connection: 'FRESH', state,
     netQuantity: net.toFixed(), netUsdt: net.times(price).toFixed(),
     targetShortQty: target.toFixed(), targetMismatchQty: targetMismatch.toFixed(),
     matchedPct: matched?.toFixed(6) ?? null,
     mismatchPct: matched ? new D(100).minus(matched).toFixed(6) : null,
     drifted: state === 'SHORT_EXCESS' || state === 'SPOT_EXCESS',
-    observedAt: age.observedAt, ageMs: age.ageMs, stress, reason: null,
+    observedAt: age.observedAt, ageMs: age.ageMs, freshUntil: age.freshUntil, stress, reason: null,
     spotQty: spot.toFixed(), shortQty: short.toFixed(), refPrice: price.toFixed(),
   };
 }
@@ -139,13 +148,15 @@ function priority(item: AssignedHedgeRisk): number {
   return 1;
 }
 
-export function portfolioOverview(entries: readonly { assignment: HedgeAssignment; observation: HedgeObservation | null }[],
+export function portfolioOverview(entries: readonly { assignment: HedgeAssignment; observation: HedgeObservation | null;
+  failure?: { connection: Connection; reason: string } }[],
   shockPcts: readonly string[] = ['-5', '5'], now = Date.now()): PortfolioOverview {
   const seen = new Set<string>();
-  const items = entries.map(({ assignment, observation }) => {
+  const items = entries.map(({ assignment, observation, failure }) => {
     if (seen.has(assignment.id)) throw new PlumbError('DUPLICATE_ASSIGNMENT', 'Portfolio entries must be unique.');
     seen.add(assignment.id);
-    return measureAssignedHedge(assignment, observation, shockPcts, now);
+    return failure ? unavailableHedge(assignment, failure.connection, failure.reason) :
+      measureAssignedHedge(assignment, observation, shockPcts, now);
   }).sort((a, b) => {
     const byPriority = priority(b) - priority(a);
     if (byPriority) return byPriority;
@@ -153,10 +164,38 @@ export function portfolioOverview(entries: readonly { assignment: HedgeAssignmen
     const right = new D(b.netUsdt ?? 0).abs();
     return right.comparedTo(left) || a.assignmentId.localeCompare(b.assignmentId);
   });
+  return { generatedAt: now, items, ...portfolioTotals(items) };
+}
+
+export function hedgeReady(item: AssignedHedgeRisk): boolean {
+  return item.connection === 'FRESH' && item.state !== 'UNSUPPORTED' && item.state !== 'UNKNOWN';
+}
+
+export function portfolioConnection(items: readonly AssignedHedgeRisk[]): Connection {
+  if (items.some(hedgeReady)) return 'FRESH';
+  for (const connection of ['STALE', 'AUTH_ERROR', 'OFFLINE'] as const) {
+    if (items.some(item => item.connection === connection)) return connection;
+  }
+  return items.length ? 'OFFLINE' : 'CONNECTING';
+}
+
+function portfolioTotals(items: AssignedHedgeRisk[]) {
   return {
-    generatedAt: now, items,
     drifted: items.filter(item => item.drifted).length,
-    unavailable: items.filter(item => item.connection !== 'FRESH' || ['UNKNOWN', 'UNSUPPORTED'].includes(item.state)).length,
+    unavailable: items.filter(item => !hedgeReady(item)).length,
     totalAbsoluteNetUsdt: items.reduce((total, item) => total.plus(new D(item.netUsdt ?? 0).abs()), new D(0)).toFixed(),
   };
+}
+
+export function currentPortfolio(portfolio: PortfolioPayload, now: number): PortfolioPayload {
+  const items = portfolio.items.map(item => {
+    if (!hedgeReady(item) || (item.freshUntil !== null && item.freshUntil >= now)) return item;
+    const { assignmentId, pairId, asset, venue, environment } = item;
+    return unavailable({ assignmentId, pairId, asset, venue, environment }, 'STALE', 'The pair observation expired.');
+  });
+  if (items.every((item, index) => item === portfolio.items[index])) return portfolio;
+  return { ...portfolio, items, ...portfolioTotals(items), ...(portfolio.venues && {
+    venues: Object.fromEntries(Object.keys(portfolio.venues).map(venue => [venue,
+      portfolioConnection(items.filter(item => item.venue === venue))])),
+  }) };
 }

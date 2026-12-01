@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/karagozemin/plumb/actions/workflows/verify.yml"><img alt="Verify PLUMB on GitHub Actions" src="https://github.com/karagozemin/plumb/actions/workflows/verify.yml/badge.svg?branch=main"></a>
-  <a href="docs/V3-VERIFICATION.md"><img alt="112 passing tests" src="https://img.shields.io/badge/tests-112%20passing-25332d"></a>
+  <a href="docs/V3-VERIFICATION.md"><img alt="116 passing tests" src="https://img.shields.io/badge/tests-116%20passing-25332d"></a>
   <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-25332d">
   <img alt="Even Hub SDK 0.0.16" src="https://img.shields.io/badge/Even%20Hub%20SDK-0.0.16-c5fb84">
   <img alt="Paper and Demo execution" src="https://img.shields.io/badge/execution-Paper%20%2F%20Demo-c5fb84">
@@ -173,7 +173,7 @@ Ask “What is my biggest risk?”, “Why did my hedge break?” or “Show fun
 | **Automated** | **112 tests**, strict TypeScript, production and hosted builds, Even Hub package and a clean dependency audit. [Release CI](https://github.com/karagozemin/plumb/actions/runs/46672858878) · [Audit](docs/V3-FINAL-AUDIT.md) | Packaged app and hosted Paper build are credential-free. |
 | **Browser and official simulator** | Desktop/mobile Paper regression, deliberate Cancel/Confirm, verified receipt and exit. [Browser captures](docs/evidence/v3-rc-browser/) · [Simulator record](docs/evidence/v3-rc-simulator/paper-run.json) | Physical G2 hardware and end-to-end simulator microphone input remain unverified. |
 | **Local speech** | Five genuine MacBook commands through local whisper.cpp. [Voice evidence](docs/evidence/v3-voice-run.json) | Speech runs inspection and preparation intents only. |
-| **Authenticated exchange** | A signed **OKX Demo** ETH baseline was 100% matched before and after the run. The 30-entry read-only audit chain verified. [Report and recording](docs/V3-OKX-DEMO-VERIFICATION.md) | The OKX-only simulator approval screen was blocked by the connection state. The run stopped before any exchange order. Fresh cross-venue authentication remains outstanding. |
+| **Authenticated exchange** | The official simulator now displays the signed **OKX Demo** ETH baseline, with 0.996 ETH on each leg and a 100% match. [Readiness fix and evidence](docs/V3-OKX-SIMULATOR-READINESS.md) | A new authenticated recovery is pending authorization. Fresh cross-venue authentication remains outstanding. |
 | **Implemented and tested** | Cross-venue ownership, repair comparison, durable reconciliation and opt-in Sentinel. [Verification ledger](docs/V3-VERIFICATION.md) | Cross-venue UX is reproducible in Paper. External Telegram delivery is outstanding. |
 
 [V3.0.0 release](https://github.com/karagozemin/plumb/releases/tag/v3.0.0) · [Film provenance](PLUMB-V3-DEMO-PROVENANCE.md) · [Playback and checksum report](PLUMB-V3-DEMO-VERIFICATION.txt) · [V3 verification record](docs/V3-VERIFICATION.md)

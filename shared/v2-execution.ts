@@ -151,11 +151,14 @@ export class V2ExecutionService {
       const current = preview.action === 'REDUCE_SHORT'
         ? await this.venue.repairQuote(assignment, preview.bounds, this.options.feeBps)
         : await this.venue.spotRepairQuote(assignment, preview.bounds, this.options.feeBps);
-      if (this.now() >= preview.expiresAt) throw new PlumbError('EXPIRED_TICKET', 'The preview expired during preflight.');
-      if (!this.samePreflight(preview, current)) {
+      const startedAt = this.now();
+      if (startedAt >= preview.expiresAt) throw new PlumbError('EXPIRED_TICKET', 'The preview expired during preflight.');
+      const risk = measureAssignedHedge(assignment, current.read.observation, [], startedAt);
+      if (risk.connection !== 'FRESH') throw new PlumbError('STALE_DATA', 'Fresh assigned hedge data is required.');
+      if (risk.state !== (preview.action === 'REDUCE_SHORT' ? 'SHORT_EXCESS' : 'SPOT_EXCESS') ||
+          !this.samePreflight(preview, current)) {
         throw new PlumbError('CHANGED_SNAPSHOT', 'Account, instrument or bounded book terms changed. Open a new preview.');
       }
-      const startedAt = this.now();
       const execution: V2ExecutionRecord = {
         id, assignment: structuredClone(assignment), preview, linkId: 'plumb2-' + this.uuid().replaceAll('-', '').slice(0, 29),
         orderId: null, state: 'SUBMITTING', exchangeStatus: null, fills: [], filledQty: '0', startedAt,

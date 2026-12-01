@@ -80,7 +80,7 @@ Canonical SHA-256 chaining makes mutation detectable. It does not convert a loca
 | Physical G2 voice | Unavailable for verification | Hardware run required |
 | Cross-venue authenticated V3 read | Partially supported | Core and Paper scenario complete; fresh rotated credentials required |
 | Bybit and OKX Demo V2 recovery | Externally verified | Preserved redacted V2 evidence |
-| OKX-only authenticated V3 recovery | Signed baseline verified, simulator approval blocked | The companion showed a balanced ETH hedge, but the glasses display remained at **Repairs paused**. The run stopped before any exchange order. [Verification report and recording](V3-OKX-DEMO-VERIFICATION.md) |
+| OKX-only authenticated V3 recovery | Official simulator baseline verified | Risk Radar and the detail screen displayed a 100% match and 0.996 ETH on each leg. The controlled drift is pending authorization. [Readiness fix and simulator capture](V3-OKX-SIMULATOR-READINESS.md) |
 | Telegram Sentinel | Implemented and tested | Opt-in runtime binding and delivery smoke tool; actual delivery requires operator configuration |
 | Binance, Coinbase and IBKR | Investigated, unavailable at runtime | Official-source review only |
 
