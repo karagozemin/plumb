@@ -9,7 +9,7 @@ Legend: `[x]` verified, `[~]` implemented but not externally verified, `[ ]` una
 - [x] Inspect installed SDK/simulator audio and gesture contracts.
 - [x] Audit Sōba, EYELINE and Glask without copying code or identity.
 - [x] Document architecture, audit and dependency order.
-- [ ] Bybit rotation check failed closed: key and secret still match the recorded exposure fingerprints. Unlock token is rotated and all write gates/grants remain disabled.
+- [ ] Bybit rotation check failed closed: key and secret still match the recorded exposure fingerprints. The operator deferred this connector gate from main consolidation on 1 December 2026; unlock token is rotated and all write gates/grants remain disabled.
 
 ## 1. Shared correctness primitives
 
@@ -49,6 +49,6 @@ Legend: `[x]` verified, `[~]` implemented but not externally verified, `[ ]` una
 ## 5. External verification and release
 
 - [ ] Physical G2 microphone and gesture test — remains unverified until performed.
-- [ ] Explicitly authorized Demo write using rotated credentials.
-- [~] Historical OKX fill/account records were migrated into and independently verified through the V3 audit chain; a new V3 execution still requires authorization.
-- [~] Professional V3 walkthrough and technical documentation are complete; a final video, authenticated V3 evidence and release promotion remain gated.
+- [ ] A new V3 authenticated Demo repair was deliberately not executed; the operator deferred this evidence gate from main consolidation on 1 December 2026.
+- [~] Historical OKX fill/account records were migrated into and independently verified through the V3 audit chain; no new V3 execution is claimed.
+- [x] Professional V3 walkthrough, technical documentation and independently testable software deliverables are complete for main consolidation. Tagging and production deployment remain separate decisions.

@@ -1,6 +1,6 @@
 # PLUMB 3.0 verification record
 
-Status date: 2026-12-01. Branch: `v3-development`. This record describes post-submission development and does not alter the stable `v2.0.0`, `main`, or `v1.1.0` releases.
+Status date: 2026-12-01. Prepared on `v3-development` before the authorized source consolidation into `main`. The stable `v1.1.0` and `v2.0.0` tags and their historical evidence remain preserved; no `v3.0.0` release or production promotion is claimed.
 
 ## Verified locally
 
@@ -41,13 +41,14 @@ An end-to-end simulator microphone attempt did not produce reliable audio input 
 - Audit entries use canonical append-only SHA-256 chaining with an independent verifier and idempotently project risk, drift, previews, authorization, durable submission identity, exchange state, fills and final account observations.
 - Telegram Sentinel is notification/inspection only and has no execution authorization path.
 
-## External gates still open
+## Deferred external verification
 
 1. Rotate the still-matching Bybit Demo credentials before any authenticated Bybit operation.
 2. Perform a physical G2 microphone/gesture run and record the source honestly as `G2_MIC`.
 3. If another authenticated Demo repair is desired, obtain explicit user authorization for that exact order immediately before submission.
 4. Independently reconcile its terminal order, unique fills and refreshed account state, then export the audit chain.
-5. Promote from development only after those external gates and remote CI pass.
+
+The operator explicitly deferred items 1, 3 and 4 from main consolidation on 1 December 2026. This waiver permits a source merge only; it does not change their verification status and does not authorize tagging, deployment or an exchange write.
 
 No Demo exchange write was submitted while producing this verification record.
 
@@ -59,7 +60,7 @@ OKX Demo credentials were not part of that exposure record. An authenticated rea
 
 Three measured local-to-OKX read-only runs took 596, 332 and 1,025 ms. Instrumented transport counted nine REST requests per run; portfolio and risk requests were parallelized within each run. These measurements are not order-detection or hardware-latency claims.
 
-The independent verifier accepted a non-empty nine-entry hash chain with head `bd1d3209c35836b0a72af71e5152948404a3d041d8000db3685ce4a2e2416aee`; the latest entries are signed V3 risk observations. The redacted machine-readable record is [v3-final-readonly.json](evidence/v3-final-readonly.json).
+The independent verifier accepted a non-empty eleven-entry hash chain with head `33e893553017762b42a7e87d783ad39b56b0274c2198d36378b9934abf86b3cb`; the latest entries are signed V3 risk observations. The redacted machine-readable record is [v3-final-readonly.json](evidence/v3-final-readonly.json).
 
 The browser microphone path captured a real signal from `Default - MacBook Air Microphone (Built-in)` at 48 kHz and retained no raw audio. Chrome's own `en-US` model remained unavailable, so PLUMB supports an installed local `whisper.cpp` model instead of silently using a remote service. A subsequent live verification used `MacBook Air Mikrofonu` through AVFoundation at 16 kHz mono: all five required spoken commands were transcribed exactly and mapped to `BIGGEST_RISK`, `WHY_BROKEN`, `FUNDING_COSTS`, `COMPARE_REPAIRS` and `PREPARE_REPAIR`. Raw WAV files were deleted after each request; no remote provider, authorization or exchange write was used. [Sanitized voice evidence](evidence/v3-voice-run.json). Physical G2 voice remains unverified.
 

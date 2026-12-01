@@ -39,7 +39,7 @@
 
 PLUMB keeps assigned spot/perpetual relationships visible across BTC, ETH and SOL. When a leg changes, it ranks the resulting risk, explains the mismatch on the G2 display, walks a fresh venue book, and prepares the smallest inventory-safe repair inside explicit price, fee, age and notional bounds.
 
-PLUMB 3.0 adds a constrained push-to-talk risk interface, independent venue/account ownership per hedge leg, typed directional/funding/basis/liquidation/stress observations, explicit repair comparison, ordered stream reconciliation, notification-only Sentinel primitives, a tamper-evident audit chain, and ten credential-free Judge Mode scenarios. These features remain clearly separated from the stable V2 release until the V3 verification ledger is complete.
+PLUMB 3.0 adds a constrained push-to-talk risk interface, independent venue/account ownership per hedge leg, typed directional/funding/basis/liquidation/stress observations, explicit repair comparison, ordered stream reconciliation, notification-only Sentinel primitives, a tamper-evident audit chain, and ten credential-free Judge Mode scenarios. Its verification ledger keeps authenticated, simulator-only and unavailable-hardware claims explicitly separated.
 
 Approval is the beginning of verification. PLUMB records a durable intent before submission, uses one immutable client identity, independently reads terminal orders and unique fills, refreshes the assigned account quantities, and reports **Verified** only when every piece of evidence agrees. Ambiguous outcomes remain locked for reconciliation; terminal partial fills expose their residual and never trigger an automatic follow-up.
 
@@ -182,7 +182,7 @@ The browser receives normalized account state and the independent unlock code. T
 | [`docs/V3-ARCHITECTURE.md`](docs/V3-ARCHITECTURE.md) | Voice boundary, cross-venue ownership, typed risk, audit and execution trust zones. |
 | [`docs/V3-VERIFICATION.md`](docs/V3-VERIFICATION.md) | Exact V3 gates, package hash, simulator evidence and honest external limitations. |
 | [`docs/V3-WALKTHROUGH.md`](docs/V3-WALKTHROUGH.md) | Judge path, G2 flow, capability classification and complete reproduction commands. |
-| [`docs/V3-FINAL-AUDIT.md`](docs/V3-FINAL-AUDIT.md) | Final security, financial, performance and UX audit with exact promotion blockers. |
+| [`docs/V3-FINAL-AUDIT.md`](docs/V3-FINAL-AUDIT.md) | Final security, financial, performance and UX audit with exact scope decisions and promotion boundaries. |
 | [`docs/V3-DEMO-RUNBOOK.md`](docs/V3-DEMO-RUNBOOK.md) | Continuous authenticated OKX Demo recording sequence and exact authorization boundaries. |
 | [`docs/SENTINEL.md`](docs/SENTINEL.md) | Telegram recipient isolation, delivery setup and synthetic notification-path verification. |
 | [`docs/evidence/v3-voice-run.json`](docs/evidence/v3-voice-run.json) | Sanitized five-command MacBook Air microphone and local Whisper verification. |

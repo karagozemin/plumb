@@ -1,8 +1,8 @@
 # PLUMB 3.0 release-candidate audit
 
-Audit date: 1 December 2026. Scope: post-submission `v3-development`. Result: **release candidate prepared, production promotion blocked by explicit external gates**.
+Audit date: 1 December 2026. Scope: post-submission `v3-development`. Result: **release candidate prepared for main consolidation; tagging and production deployment remain blocked**.
 
-No Demo order was submitted during this audit. `main`, `v1.1.0`, `v2.0.0` and historical evidence were not changed.
+No Demo order was submitted during this audit. Before the subsequently authorized source consolidation, `main` was unchanged; `v1.1.0`, `v2.0.0`, their tags and historical evidence remain preserved.
 
 ## Gate summary
 
@@ -18,11 +18,11 @@ No Demo order was submitted during this audit. `main`, `v1.1.0`, `v2.0.0` and hi
 | Local speech stack | **Passed** | Five genuine commands from the MacBook Air microphone were transcribed locally and mapped to the expected read/prepare intents; raw audio was deleted. |
 | Physical G2 voice | **Unverified** | No physical glasses are owned. This does not block software packaging. |
 | Telegram Sentinel | **Unavailable** | Disabled and no bot/recipient/deep-link configuration exists; no delivery claim. |
-| Cryptographic audit | **Passed** | Independent verification of a non-empty nine-entry SHA-256 chain including signed V3 risk observations. |
+| Cryptographic audit | **Passed** | Independent verification of a non-empty eleven-entry SHA-256 chain including signed V3 risk observations. |
 | Tests and dependency security | **Passed** | 112/112 deterministic tests; `npm audit` reports zero vulnerabilities. |
 | Hosted UX | **Passed** | Full browser recovery, all-ten-scenario discovery, reset, desktop/mobile and reduced-motion regression. |
 | Official simulator | **Passed for non-voice flow** | Monitor, drift, detail, preview, default Cancel, deliberate confirmation, verified receipt and exit. |
-| Continuous authenticated V3 recording | **Blocked** | Voice is verified; the remaining recording gates are a fresh controlled OKX Demo drift and exact corrective-order authorization. Bybit rotation remains a separate blocked connector gate. |
+| Continuous authenticated V3 recording | **Operator-deferred** | Voice is verified. The operator explicitly excluded a new OKX Demo drift/repair and the blocked Bybit connector gate from main consolidation on 1 December 2026. No new execution claim is made. |
 
 ## Financial correctness
 
@@ -59,13 +59,8 @@ The controlled spot sale and subsequent reduce-only repair are two separate exch
 
 ## Release decision
 
-The software and credential-free artifacts form a testable PLUMB 3.0 release candidate. Do **not** publish `v3.0.0`, deploy it to production or merge it to `main` until:
+The software and credential-free artifacts form an independently testable PLUMB 3.0 release candidate. On 1 December 2026 the operator explicitly authorized consolidation into `main` while deferring the blocked Bybit authenticated gate and a new OKX authenticated recovery. Those items remain visible limitations and are not reclassified as passed. Physical G2 and Telegram delivery also remain explicitly unverified.
 
-1. Bybit Demo credentials are rotated and authenticated reads succeed.
-2. A compatible actual cross-venue relationship is observed or the capability remains explicitly partial.
-3. The controlled Demo drift exists and the exact repair quote is reviewed.
-4. The user explicitly authorizes that exact Demo order.
-5. Independent order, fill, refreshed account and audit-chain evidence agree.
-6. The continuous simulator recording is captured without credential exposure.
+Main consolidation does not authorize an exchange write, a `v3.0.0` tag, a GitHub release or production deployment. Any later Demo execution still requires a fresh immutable proposal and explicit order-specific authorization. Production promotion must separately review the deferred evidence gates.
 
 Machine-readable read-only evidence: [v3-final-readonly.json](evidence/v3-final-readonly.json). Full verification record: [V3-VERIFICATION.md](V3-VERIFICATION.md).

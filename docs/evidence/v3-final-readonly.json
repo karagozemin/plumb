@@ -59,8 +59,8 @@
   },
   "auditChain": {
     "valid": true,
-    "count": 9,
-    "head": "bd1d3209c35836b0a72af71e5152948404a3d041d8000db3685ce4a2e2416aee",
+    "count": 11,
+    "head": "33e893553017762b42a7e87d783ad39b56b0274c2198d36378b9934abf86b3cb",
     "independentCliVerification": true,
     "kinds": [
       "RISK_OBSERVATION",
