@@ -354,8 +354,8 @@ export class OkxDemo implements V2ExecutionVenue {
     }
     const spec = await this.contract(pair);
     const scopes = [
-      { instType: 'SPOT', instId: okxSpot(pair), market: 'SPOT' as const },
-      { instType: 'SWAP', instId: okxSwap(pair), market: 'LINEAR_PERPETUAL' as const },
+      { instType: 'SPOT', instId: okxSpot(pair), market: 'SPOT' as const, symbol: pair.spotSymbol },
+      { instType: 'SWAP', instId: okxSwap(pair), market: 'LINEAR_PERPETUAL' as const, symbol: pair.shortSymbol },
     ];
     const wires = await Promise.all(scopes.map(scope => this.request('/api/v5/trade/fills-history', {
       instType: scope.instType, instId: scope.instId, begin: String(startedAt), end: String(endedAt), limit: '100',
@@ -376,7 +376,7 @@ export class OkxDemo implements V2ExecutionVenue {
         const raw = positive(row.fillSz);
         return {
           id: evidenceId, environment: assignment.environment, venue: assignment.venue,
-          accountId: assignment.accountId, market: scope.market, symbol: scope.instId,
+          accountId: assignment.accountId, market: scope.market, symbol: scope.symbol,
           side: text(row.side) === 'buy' ? 'Buy' as const : 'Sell' as const,
           status: 'FILLED' as const,
           filledQty: scope.instType === 'SWAP' ? new D(raw).times(spec.face).toFixed() : raw,

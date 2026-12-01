@@ -5,6 +5,7 @@ import { OKX_DEMO_HOST, OkxDemo, okxBook, okxContractInstrument, okxContractOrde
   okxShortPosition, okxWallet } from '../server/okx.ts';
 import { HEDGE_DEFINITIONS } from '../shared/registry.ts';
 import type { HedgeAssignment } from '../shared/registry.ts';
+import { deriveRiskEvent } from '../shared/events.ts';
 
 const pair = HEDGE_DEFINITIONS['btc-spot-btcusdt-short'];
 const contract = {
@@ -113,7 +114,9 @@ test('OKX Demo adapter pins simulation headers, signs exact paths and preserves 
         }
         break;
       }
-      case '/api/v5/trade/fills-history': data = [
+      case '/api/v5/trade/fills-history': data = url.searchParams.get('instType') === 'SPOT' ? [{
+        instId: 'BTC-USDT', ordId: '123456788', side: 'sell', tradeId: '9870', fillSz: '0.02', fillPx: '60000', ts: String(now),
+      }] : [
         { instId: 'BTC-USDT-SWAP', ordId: '123456789', side: 'buy', tradeId: '9871', fillSz: '1', fillPx: '60002', ts: String(now) },
         { instId: 'BTC-USDT-SWAP', ordId: '123456789', side: 'buy', tradeId: '9872', fillSz: '1', fillPx: '60003', ts: String(now) },
       ]; break;
@@ -127,6 +130,16 @@ test('OKX Demo adapter pins simulation headers, signs exact paths and preserves 
   assert.equal(reads[0]?.observation.spotQty, '0.06');
   assert.equal(reads[0]?.observation.shortQty, '0.08');
   assert.deepEqual(reads[0]?.contract, { basePerContract: '0.01', baseQuantityStep: '0.01' });
+  const observed = reads[0]!.observation;
+  const fills = await venue.executionEvidence(hedge, now - 1_000, Date.now());
+  const spotChange = deriveRiskEvent({ id: 'okx-spot-drift', assignment: hedge, before: { ...observed, spotQty: '0.08' },
+    after: observed, evidence: fills, now: Date.now() });
+  assert.equal(spotChange?.cause, 'VERIFIED_SPOT_EXECUTION');
+  assert.deepEqual(spotChange?.evidenceIds, ['spot-9870']);
+  const shortChange = deriveRiskEvent({ id: 'okx-short-repair', assignment: hedge, before: observed,
+    after: { ...observed, shortQty: '0.06' }, evidence: fills, now: Date.now() });
+  assert.equal(shortChange?.cause, 'VERIFIED_DERIVATIVE_EXECUTION');
+  assert.deepEqual(shortChange?.evidenceIds, ['swap-9871', 'swap-9872']);
   const risk = await venue.readV3RiskObservation(hedge);
   assert.deepEqual({ ...risk,
     funding: risk.funding && { ...risk.funding, observedAt: now },
