@@ -35,17 +35,33 @@
   <a href="https://github.com/karagozemin/plumb/releases/download/v3.0.0/plumb-v3-demo.mp4"><img src="docs/evidence/v3-film/plumb-v3-demo-thumbnail.png" alt="Play the PLUMB 3.0 film featuring the current Risk Radar and official Even Hub Simulator" width="720"></a>
 </p>
 
+## Judge Quick Start
+
+The hosted Paper experience requires no API keys, exchange accounts, installation or physical glasses.
+
+| Step | Experience | Time |
+| --- | --- | --- |
+| 01 | [Launch the interactive Paper demo](https://plumb-g2.vercel.app/) | About 60 sec |
+| 02 | [Watch the product demonstration](https://github.com/karagozemin/plumb/releases/download/v3.0.0/plumb-v3-demo.mp4) | 2:55 |
+| 03 | [Inspect technical verification](#verification) | Optional |
+| 04 | [Download the Even Hub package](https://github.com/karagozemin/plumb/releases/download/v3.0.0/PLUMB.ehpk) | Optional |
+
+**Recommended scenario.** Choose **Sell 0.040 paper BTC**, inspect the net short, explicitly confirm the Paper repair and open the verified receipt. The hedge goes from **60% matched** back to **100%**. [Step-by-step walkthrough](#try-plumb-in-60-seconds)
+
+For competition-specific evaluation, see the [PLUMB v1.1.0 release](https://github.com/karagozemin/plumb/releases/tag/v1.1.0).
+
 ## Engineering at a glance
 
-| Capability | What the evidence shows |
-| --- | --- |
-| Exchange execution | Authenticated, reconciled recoveries on **Bybit Demo (BTC)** and **OKX Demo (ETH)**. [Execution records](#authenticated-demo-recovery-milestones) |
-| Official Even Hub Simulator | Glance, tap, swipe, default Cancel, deliberate confirmation and a verified Paper receipt. [Simulator record](docs/evidence/v3-rc-simulator/paper-run.json) |
-| Local voice recognition | **Five spoken commands** from a MacBook Air microphone, transcribed with whisper.cpp. [Voice record](docs/evidence/v3-voice-run.json) |
-| Risk and execution engine | **112 passing tests** across the software, including risk calculations and execution safeguards. [Release CI](https://github.com/karagozemin/plumb/actions/runs/46672858878) |
-| Cross-venue modeling | Bybit spot and OKX perpetual legs modeled together in Paper Mode. [Cross-venue scenario](docs/evidence/v3-gallery/cross-venue.webp) |
-| Interactive Judge Mode | **Ten Paper scenarios** covering risk, repair and failure handling. [Try PLUMB](https://plumb-g2.vercel.app/) |
-| Audit integrity | An independent CLI check verified an **eleven-entry SHA-256 chain**. [Read-only verification record](docs/evidence/v3-final-readonly.json) |
+| Capability | Release and environment | What the evidence shows |
+| --- | --- | --- |
+| Exchange execution | **V1.1 · Bybit Demo**, **V2.0 · OKX Demo** | Authenticated, reconciled BTC and ETH recoveries. [Execution records](#authenticated-demo-recovery-milestones) |
+| Official Even Hub Simulator | **V3.0 · Paper** | Drift alert, tap and swipe navigation, default Cancel, deliberate confirmation and a verified receipt. [Simulator record](docs/evidence/v3-rc-simulator/paper-run.json) |
+| Local voice recognition | **V3.0 · MacBook Air microphone** | **Five spoken commands** transcribed with local whisper.cpp. [Voice record](docs/evidence/v3-voice-run.json) |
+| Financial risk observations | **V3.0 · OKX Demo, read-only** | Signed account observations with funding, basis and venue-provided liquidation context. [Read-only record](docs/evidence/v3-final-readonly.json) |
+| Risk and execution engine | **V3.0 · GitHub Actions** | **112 passing tests**, including risk calculations and execution safeguards. [Release CI](https://github.com/karagozemin/plumb/actions/runs/46672858878) |
+| Cross-venue modeling | **V3.0 · Paper** | Bybit spot and OKX perpetual legs modeled together. [Cross-venue scenario](docs/evidence/v3-gallery/cross-venue.webp) |
+| Interactive Judge Mode | **V3.0 · Hosted Paper** | **Ten scenarios** covering risk, repair and failure handling. [Try PLUMB](https://plumb-g2.vercel.app/) |
+| Audit integrity | **V3.0 · Local CLI** | Independent verification of an **eleven-entry SHA-256 chain**. [Audit record](docs/evidence/v3-final-readonly.json) |
 
 ## A flat price can hide a broken hedge
 
@@ -64,6 +80,21 @@ flowchart TD
   C --> D["Human confirms one bounded order"]
   D --> E["Submit and verify orders, fills and balances"]
 ```
+
+## Beyond Market Monitoring
+
+PLUMB uses market data to value the hedge and account data to detect changes in exposure. It brings the decision to G2 while keeping order terms and verification evidence available in the companion.
+
+| Financial workflow | PLUMB |
+| --- | --- |
+| Market movement | Use fresh reference prices to value exposure. |
+| Hidden exposure | Detect changes in spot and short quantities even when prices stay flat. |
+| Risk diagnosis | Correlate position changes with available execution evidence. |
+| Financial intelligence | Report directional exposure, funding, basis and liquidation context. |
+| Corrective decisions | Compare bounded repairs against liquidity, costs and residual exposure. |
+| Human control | Require deliberate authorization before submitting an order. |
+| Verified outcomes | Reconcile orders, fills and refreshed account observations. |
+| Accountability | Keep a tamper-evident record of proposals, decisions and execution. |
 
 ## Why Even Realities G2?
 
@@ -131,8 +162,8 @@ Ask “What is my biggest risk?”, “Why did my hedge break?” or “Show fun
 
 | Release | Approval and fill | Refreshed account |
 | --- | --- | --- |
-| **Bybit Demo · V1.1** | The official simulator companion submitted a **0.004 BTC** reduce-only buy. A separate **0.004 BTC** spot sale had dropped the match from 100% to 60%. | From **0.010 BTC** per leg at baseline to **0.006 BTC** per leg after repair. Signed read showed **100% match**, zero net and no open orders. [Record](docs/evidence/bybit-run.json) · [Recap](https://github.com/karagozemin/plumb/releases/download/v1.1.0/plumb-bybit-recap.mp4) |
-| **OKX Demo · V2.0** | Deliberate official Even Hub Simulator approval for a **0.004 ETH** reduce-only IOC on `ETH-USDT-SWAP`. Order `4143910065639419905` filled at **1,660.87 USDT**. | Reconciled to **0.996 ETH** spot and **0.996 ETH** short, **100% match** and zero net. [Record](docs/evidence/okx-run.json) |
+| **Bybit Demo · [V1.1](https://github.com/karagozemin/plumb/releases/tag/v1.1.0)** | The official simulator companion submitted a **0.004 BTC** reduce-only buy. A separate **0.004 BTC** spot sale had dropped the match from 100% to 60%. | From **0.010 BTC** per leg at baseline to **0.006 BTC** per leg after repair. Signed read showed **100% match**, zero net and no open orders. [Record](docs/evidence/bybit-run.json) · [Recap](https://github.com/karagozemin/plumb/releases/download/v1.1.0/plumb-bybit-recap.mp4) |
+| **OKX Demo · [V2.0](https://github.com/karagozemin/plumb/releases/tag/v2.0.0)** | Deliberate official Even Hub Simulator approval for a **0.004 ETH** reduce-only IOC on `ETH-USDT-SWAP`. Order `4143910065639419905` filled at **1,660.87 USDT**. | Reconciled to **0.996 ETH** spot and **0.996 ETH** short, **100% match** and zero net. [Record](docs/evidence/okx-run.json) |
 
 ### PLUMB 3.0 evidence
 
@@ -144,7 +175,7 @@ Ask “What is my biggest risk?”, “Why did my hedge break?” or “Show fun
 | **Authenticated exchange** | V3 signed **OKX Demo read-only** risk observations and an independently checked eleven-entry audit chain. [Read-only record](docs/evidence/v3-final-readonly.json) | Fresh cross-venue authentication and a new V3 Demo write remain outstanding. |
 | **Implemented and tested** | Cross-venue ownership, repair comparison, durable reconciliation and opt-in Sentinel. [Verification ledger](docs/V3-VERIFICATION.md) | Cross-venue UX is reproducible in Paper. External Telegram delivery is outstanding. |
 
-[Film provenance](PLUMB-V3-DEMO-PROVENANCE.md) · [Playback and checksum report](PLUMB-V3-DEMO-VERIFICATION.txt) · [V3 verification record](docs/V3-VERIFICATION.md)
+[V3.0.0 release](https://github.com/karagozemin/plumb/releases/tag/v3.0.0) · [Film provenance](PLUMB-V3-DEMO-PROVENANCE.md) · [Playback and checksum report](PLUMB-V3-DEMO-VERIFICATION.txt) · [V3 verification record](docs/V3-VERIFICATION.md)
 
 ## Architecture
 
@@ -204,7 +235,6 @@ Open [127.0.0.1:5173](http://127.0.0.1:5173). With the app still running, use `n
 
 ## Release history and license
 
-- [V1.1.0](https://github.com/karagozemin/plumb/releases/tag/v1.1.0) includes the core app, Even Hub integration and verified Bybit Demo recovery. [Heads Up Even Realities Hackathon entry](docs/DORAHACKS.md)
 - [V2.0.0](https://github.com/karagozemin/plumb/releases/tag/v2.0.0) adds multi-hedge monitoring, bounded bidirectional repair and the documented OKX Demo recovery.
 - [V3.0.0](https://github.com/karagozemin/plumb/releases/tag/v3.0.0) adds voice inspection, cross-venue ownership and risk views, repair comparison, audit history and ten Judge Mode scenarios. The release contains the verified film, offline Even Hub package and checksums.
 
