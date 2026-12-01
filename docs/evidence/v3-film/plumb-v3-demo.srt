@@ -1,0 +1,111 @@
+1
+00:00:00,500 --> 00:00:03,020
+The market hasn't moved. But your risk has.
+
+2
+00:00:03,900 --> 00:00:07,815
+One position change can turn a balanced hedge into directional exposure.
+
+3
+00:00:10,300 --> 00:00:14,129
+PLUMB brings financial risk intelligence to Even Realities G2.
+
+4
+00:00:15,900 --> 00:00:22,683
+Swipe through BTC, ETH and SOL hedges. Tap to inspect
+both legs and the directional stress estimate.
+
+5
+00:00:22,900 --> 00:00:28,180
+Paper scenarios show how PLUMB models separate
+venues and accounts, and checks data freshness.
+
+6
+00:00:30,400 --> 00:00:35,067
+Two questions, spoken into the MacBook
+Air microphone and transcribed locally.
+
+7
+00:00:36,980 --> 00:00:39,230
+What is my biggest risk?
+
+8
+00:00:44,880 --> 00:00:47,140
+Show funding costs.
+
+9
+00:00:49,900 --> 00:00:54,130
+Voice can inspect risk and prepare a repair. Approval is always manual.
+
+10
+00:00:55,400 --> 00:01:00,727
+These authenticated OKX Demo positions are
+fully matched. Carry and margin still matter.
+
+11
+00:01:02,100 --> 00:01:08,379
+PLUMB shows the spread between spot and perpetual prices,
+alongside current funding and its estimated payment.
+
+12
+00:01:08,500 --> 00:01:13,427
+Liquidation distance comes from the exchange.
+Directional stress measures a different risk.
+
+13
+00:01:15,500 --> 00:01:20,872
+In Paper Mode, the spot balance falls while the
+perpetual short and reference price stay fixed.
+
+14
+00:01:24,400 --> 00:01:32,432
+PLUMB surfaces the resulting short exposure and identifies the changed
+leg. If the evidence cannot establish a cause, it stays unknown.
+
+15
+00:01:35,300 --> 00:01:41,548
+Smart Repair checks inventory, market depth, costs
+and residual exposure before offering a correction.
+
+16
+00:01:42,400 --> 00:01:51,143
+The proposal expires. Approval opens on Cancel. After cancelling,
+we review a fresh quote, swipe to Confirm, and tap to submit.
+
+17
+00:01:54,300 --> 00:01:59,093
+PLUMB reconciles the paper fill and refreshed
+positions before reporting the hedge restored.
+
+18
+00:02:00,600 --> 00:02:03,460
+Both legs match again, with zero net exposure.
+
+19
+00:02:06,200 --> 00:02:14,174
+This archived Bybit Demo repair restored the Bitcoin hedge from sixty to
+one hundred percent match. It was recorded for version one point one.
+
+20
+00:02:17,300 --> 00:02:29,127
+In version two, simulator approval preceded a reduce-only OKX Demo fill of
+0.004 ETH. An independent account read confirmed 0.996 ETH on each leg.
+
+21
+00:02:30,400 --> 00:02:34,905
+The main branch passed 112 behavioral
+tests and the published build checks.
+
+22
+00:02:37,700 --> 00:02:43,842
+Ten Paper scenarios cover cases like partial fills and
+uncertain outcomes. The audit trail is hash-linked.
+
+23
+00:02:45,300 --> 00:02:49,821
+Market alerts tell you when prices change.
+PLUMB tells you when your risk changes.
+
+24
+00:02:51,400 --> 00:02:53,218
+Nothing moved. Your risk did.

@@ -1,0 +1,39 @@
+PLUMB 3.0 production and playback verification
+1 December 2026 · PLUMB release candidate at main commit 0940757
+
+Final master
+  File                  plumb-v3-demo.mp4
+  Duration              00:02:55.000
+  Picture               H.264, 1920 × 1080, 16:9, 30 FPS, 5,250 frames
+  Sound                 AAC stereo, 48 kHz
+  Size                  7,581,670 bytes
+  SHA-256               49a2b5629451d0c69252341528240716e89c885cdc2f71a1a1ca311ae64e07bf
+
+Verification performed
+  FFprobe confirmed the media streams. FFmpeg decoded the complete master through EOF
+  with error escalation enabled. A full scan found no black interval of 150 ms or
+  longer and no audio interval below −42 dB lasting four seconds or longer. The
+  measured audio peak was −4.5 dBFS. The English SRT contains 24 ordered,
+  non-overlapping cues. The same cues are burned into the picture.
+
+  The visual review covered 29 representative frames across all chapters,
+  including the official simulator controls, both transcripts and application
+  responses, the archived fills, and the final availability slate. The sampled
+  frames passed the sensitive-text OCR check. See plumb-v3-demo-contact-sheet.png.
+
+  Local Whisper re-transcribed the two operator utterances extracted directly
+  from the finished AAC soundtrack. Both matched the original commands and the
+  recorded BIGGEST_RISK and FUNDING_COSTS intents. The storyboard and provenance
+  distinguish the original MacBook Air speech from generated English narration
+  and identify the separate Paper replays and archived Demo exchange records.
+
+  The original Bybit V1.1 and OKX V2.0 execution evidence was cross-checked
+  against docs/evidence/bybit-run.json and docs/evidence/okx-run.json. Current
+  authenticated OKX footage is read-only. The local software test suite passed
+  112 of 112 tests. The main CI run is 46546628789.
+
+Publication
+  Release-ready master at docs/evidence/v3-film/plumb-v3-demo.mp4. The latest
+  tagged GitHub release was v2.0.0 at verification time. Physical G2 hardware and external Telegram delivery remain
+  unverified. Only the final master includes the operator voice excerpts. The
+  unedited WAVs and local capture intermediates are private production files.

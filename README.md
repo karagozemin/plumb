@@ -2,7 +2,9 @@
   <img src="public/plumb-emblem.png" alt="PLUMB precision balance emblem" width="176">
 </p>
 
-> **PLUMB 3.0 post-submission development:** wearable risk intelligence work lives only on `v3-development`. Stable [`v2.0.0`](https://github.com/karagozemin/plumb/releases/tag/v2.0.0), `main`, `v1.1.0`, and their evidence remain unchanged. Start with the [V3 architecture](docs/V3-ARCHITECTURE.md), [independent audit](docs/V3-AUDIT.md), [venue review](docs/V3-VENUES.md), and [implementation ledger](V3-TASKS.md).
+> **PLUMB 3.0 post-submission development:** the V3 release candidate is on `main`. Published releases and their evidence are available under [GitHub Releases](https://github.com/karagozemin/plumb/releases). See the [V3 architecture](docs/V3-ARCHITECTURE.md), [verification record](docs/V3-VERIFICATION.md), and [product film provenance](PLUMB-V3-DEMO-PROVENANCE.md). The hosted site offers the public Paper demo.
+
+Watch the [PLUMB 3.0 product demo (2:55 MP4)](docs/evidence/v3-film/plumb-v3-demo.mp4), with [English subtitles](docs/evidence/v3-film/plumb-v3-demo.srt) and a [playback report](PLUMB-V3-DEMO-VERIFICATION.txt). This film covers the V3 release candidate on `main`. The [original competition demo MP4](https://github.com/karagozemin/plumb/releases/download/v1.1.0/plumb-demo.mp4) is available in the V1.1 archive.
 
 <h1 align="center">PLUMB</h1>
 
