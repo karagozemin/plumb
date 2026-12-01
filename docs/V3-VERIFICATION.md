@@ -2,6 +2,8 @@
 
 Status date: 2026-12-01. Prepared on `v3-development` before the authorized source consolidation into `main`. The stable `v1.1.0` and `v2.0.0` tags and their historical evidence remain preserved; no `v3.0.0` release or production promotion is claimed.
 
+After this verification snapshot, the [v3.0.0 GitHub release](https://github.com/karagozemin/plumb/releases/tag/v3.0.0) published the offline Even Hub package and film. The external verification limits below still apply.
+
 ## Verified locally
 
 | Gate | Result |

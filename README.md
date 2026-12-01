@@ -1,203 +1,178 @@
 <p align="center">
-  <img src="public/plumb-emblem.png" alt="PLUMB precision balance emblem" width="176">
+  <img src="public/plumb-emblem.png" alt="PLUMB balance emblem" width="120">
 </p>
 
-
-<h1 align="center">PLUMB</h1>
+<h1 align="center">PLUMB 3.0</h1>
 
 <p align="center">
-  <strong>Bitcoin risk, in your lens.</strong><br>
-  Multi-hedge integrity monitoring, bounded human approval, and independently verified Demo recovery for Even Realities G2.
+  <strong>Nothing moved. Your risk did.</strong><br>
+  Voice-enabled wearable risk intelligence for Even Realities G2.
 </p>
 
 <p align="center">
-  <a href="https://github.com/karagozemin/plumb/actions/workflows/verify.yml"><img alt="Verification workflow" src="https://github.com/karagozemin/plumb/actions/workflows/verify.yml/badge.svg"></a>
-  <img alt="Node 24" src="https://img.shields.io/badge/Node-24-25332d">
+  Monitor spot and perpetual hedges across venues, explain changing exposure, compare bounded repairs, and reconcile human-approved Demo executions.
+</p>
+
+<p align="center">
+  <a href="https://github.com/karagozemin/plumb/actions/workflows/verify.yml"><img alt="Verify PLUMB on GitHub Actions" src="https://github.com/karagozemin/plumb/actions/workflows/verify.yml/badge.svg?branch=main"></a>
+  <a href="docs/V3-VERIFICATION.md"><img alt="112 passing tests" src="https://img.shields.io/badge/tests-112%20passing-25332d"></a>
   <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-25332d">
-  <img alt="Even Hub SDK 0.0.16" src="https://img.shields.io/badge/Even_Hub_SDK-0.0.16-c5fb84">
-  <img alt="Demo and paper execution only" src="https://img.shields.io/badge/execution-Demo_%2F_Paper-c5fb84">
+  <img alt="Even Hub SDK 0.0.16" src="https://img.shields.io/badge/Even%20Hub%20SDK-0.0.16-c5fb84">
+  <img alt="Paper and Demo execution" src="https://img.shields.io/badge/execution-Paper%20%2F%20Demo-c5fb84">
+  <a href="https://github.com/karagozemin/plumb/releases/tag/v3.0.0"><img alt="PLUMB v3.0.0 release" src="https://img.shields.io/badge/release-v3.0.0-25332d"></a>
 </p>
 
 <p align="center">
-  <a href="https://plumb-g2.vercel.app/"><strong>Launch the Paper Demo</strong></a>
-  &nbsp;·&nbsp;
-  <a href="docs/V3-ARCHITECTURE.md">PLUMB 3.0 architecture</a>
-  &nbsp;·&nbsp;
-  <a href="docs/V3-VERIFICATION.md">V3 verification</a>
-  &nbsp;·&nbsp;
-  <a href="docs/V3-WALKTHROUGH.md">V3 walkthrough</a>
-  &nbsp;·&nbsp;
-  <a href="docs/V3-FINAL-AUDIT.md">V3 RC audit</a>
-  &nbsp;·&nbsp;
-  <a href="docs/ARCHITECTURE.md"><strong>Architecture</strong></a>
-  &nbsp;·&nbsp;
-  <a href="docs/DEMO-PROOF.md">Verification evidence</a>
+  <a href="https://plumb-g2.vercel.app/"><strong>Try PLUMB</strong></a> ·
+  <a href="https://github.com/karagozemin/plumb/releases/download/v3.0.0/plumb-v3-demo.mp4"><strong>Watch the 2:55 demo</strong></a> ·
+  <a href="https://github.com/karagozemin/plumb/releases/download/v3.0.0/PLUMB.ehpk"><strong>Download Even Hub package</strong></a><br>
+  <a href="docs/V3-ARCHITECTURE.md">Technical architecture</a> ·
+  <a href="#verification">Verification evidence</a> ·
+  <a href="docs/V3-WALKTHROUGH.md#product-gallery">Product gallery</a>
 </p>
 
-[![PLUMB showing the live paper hedge and in-lens status](docs/evidence/hosted-cover.jpg)](https://plumb-g2.vercel.app/)
+<p align="center">
+  <a href="https://github.com/karagozemin/plumb/releases/download/v3.0.0/plumb-v3-demo.mp4"><img src="docs/evidence/v3-film/plumb-v3-demo-thumbnail.png" alt="Play the PLUMB 3.0 film featuring the current Risk Radar and official Even Hub Simulator" width="720"></a>
+</p>
 
-PLUMB keeps assigned spot/perpetual relationships visible across BTC, ETH and SOL. When a leg changes, it ranks the resulting risk, explains the mismatch on the G2 display, walks a fresh venue book, and prepares the smallest inventory-safe repair inside explicit price, fee, age and notional bounds.
+**BTC · ETH · SOL** on **Bybit Demo and OKX Demo** · **10 Paper scenarios** · **Local whisper.cpp speech recognition**
 
-PLUMB 3.0 adds a constrained push-to-talk risk interface, independent venue/account ownership per hedge leg, typed directional/funding/basis/liquidation/stress observations, explicit repair comparison, ordered stream reconciliation, notification-only Sentinel primitives, a tamper-evident audit chain, and ten credential-free Judge Mode scenarios. Its verification ledger keeps authenticated, simulator-only and unavailable-hardware claims explicitly separated.
+## A flat price can hide a broken hedge
 
-Approval is the beginning of verification. PLUMB records a durable intent before submission, uses one immutable client identity, independently reads terminal orders and unique fills, refreshes the assigned account quantities, and reports **Verified** only when every piece of evidence agrees. Ambiguous outcomes remain locked for reconciliation; terminal partial fills expose their residual and never trigger an automatic follow-up.
+In Paper Mode, sell **0.040 BTC** from a hedge that starts with **0.100 BTC spot** and an equal short. The reference stays at **100,000 USDT**. The hedge is now **60% matched** and **−4,000 USDT net short**. A price alert alone has no wallet or position data to identify that change.
 
-Built for the **Exchanges & Stocks** track of the Heads Up Even Realities Hackathon.
+![Paper browser preview reporting a spot sale, 60% quantity match and a 4,000 USDT net short](docs/evidence/v3-gallery/paper-drift.webp)
 
-## Build provenance
+PLUMB identifies the changed spot leg, previews a **0.040 BTC** reduce-only buy, and opens approval on **Cancel**. After deliberate confirmation, it checks the Paper fill and refreshed balances. Both legs settle at **0.060 BTC** with zero net exposure. [Official simulator receipt](docs/evidence/v3-gallery/g2-receipt.webp)
 
-PLUMB's application code, product design, Even Hub integration, Bybit Demo adapter, tests and verification evidence were built during the 23–29 November 2026 hackathon build week. The project uses pre-existing open-source dependencies including the Even Hub SDK, TypeScript, Vite, `decimal.js` and Node.js. No exchange SDK or proprietary trading engine was brought into the submission.
+## Try PLUMB in 60 seconds
 
-## The experience in 60 seconds
+1. Open the [hosted Paper demo](https://plumb-g2.vercel.app/) and choose **Try the demo**. It runs in the browser without accounts, API keys or glasses.
+2. Expand **Explore all 10 risk scenarios** and select a card. These deterministic examples use their own Paper fixtures.
+3. In the guided flow, click **Sell 0.040 paper BTC**, then **Inspect the alert** → **Preview the repair** → **Review approval**.
+4. Check that **Cancel** is selected. Choose **Select confirm**, then **Submit paper repair** and **Open fill receipt**.
 
-| Moment | What the trader sees | What PLUMB does |
-|---|---|---|
-| **Balanced** | `+0.100 BTC spot` and `−0.100 BTC short` | Establishes a coherent 1:1 baseline from two fresh observations. |
-| **Drift** | `−4,000 USDT net short` and `60% matched` | Identifies which leg changed while keeping the reference price fixed in Judge Mode. |
-| **Decision** | An exact `0.040 BTC` reduce-only buy | Starts on **Cancel**, shows the expected exposure, and keeps the approval valid for 20 seconds. |
-| **Verification** | A fill receipt and `100% matched` | Corroborates order state, unique fills, and a fresh `+0.060 / −0.060 BTC` account snapshot. |
+<details>
+<summary>All ten Judge Mode scenarios</summary>
 
-The hosted demo turns these stages into a guided interaction. Every button names the next action. Submission exposes order acknowledgement and fill verification as separate states, so the user can feel the transaction moving through the system.
+| Scenario | What to inspect |
+| --- | --- |
+| Hidden directional exposure | Spot sale, unchanged short and 60% match |
+| Multi-asset Risk Radar | ETH liquidation priority, BTC drift and stale SOL |
+| Cross-exchange hedge | Bybit spot, OKX short, independent accounts and observation skew |
+| Funding deterioration | Changing carry at 100% quantity match |
+| Liquidation distance | Venue-provided cross-margin distance |
+| Voice-driven inspection | Typed fallback through the constrained intent grammar |
+| Repair comparison | An executable alternative and a blocked one |
+| Partial execution | Terminal fill with residual exposure |
+| Ambiguous order response | Durable client identity and reconciliation lock |
+| Verified recovery | Agreement between fill evidence and refreshed quantities |
 
-## Try PLUMB
+</details>
 
-### Hosted Paper Demo
+## What PLUMB 3.0 does
 
-Open [plumb-g2.vercel.app](https://plumb-g2.vercel.app/) and select **Try the demo**. It needs no account, API key, installation, or physical glasses.
+### Risk Radar and financial context
 
-The hosted build is deliberately Paper-only. It runs the same V2 bounded quote, one-use approval, durable browser-session evidence and fresh-state verification flow without exchange credentials or server routes. Vercel environment variables therefore remain empty.
+Rank BTC, ETH and SOL relationships by severity, freshness and signed exposure. PLUMB tracks spot and short ownership by venue, account and instrument to protect against double allocation. The cross-venue example pairs Bybit spot with an OKX short in Paper Mode. Fresh authenticated cross-venue verification remains open.
 
-### Local Judge Mode
+![Current Paper Risk Radar with BTC short excess, SOL spot excess and a balanced ETH hedge](docs/evidence/v3-gallery/risk-radar.webp)
 
-Use Node.js 24.10 or later.
+A quantity match still leaves carry and margin risk. PLUMB reports **funding, spot/perpetual basis, venue-provided liquidation context and directional stress** separately. It uses timestamp and source checks before combining observations. The [signed OKX Demo record](docs/evidence/v3-final-readonly.json) contains the values and source qualifications for the ETH read-only verification.
+
+### Voice inspection on a glanceable display
+
+The active Even Hub app puts exceptions on a **576 × 288** lens. Swipe through assigned hedges and tap to inspect an alert or review a proposal. The companion handles configuration, the order book and detailed receipts.
+
+Ask “What is my biggest risk?”, “Why did my hedge break?” or “Show funding costs.” The local Whisper run verified five commands from a MacBook Air microphone, including repair comparison and preparation. The typed fallback uses the same constrained intents. Voice can inspect and prepare proposals. Approval requires a separate deliberate human action. [Voice transcripts and intent evidence](docs/evidence/v3-voice-run.json)
+
+### Evidence, repair and recovery
+
+- **Drift Intelligence** correlates quantity changes with available execution evidence and records an unknown cause when evidence is missing.
+- **Smart Repair Optimizer** compares eligible inventory-safe alternatives by book depth, spread, fees, slippage and expected residual exposure. It presents a choice for human review.
+- **Durable execution** persists intent and a single client identity before submission. It reconciles partial fills and ambiguous responses without a blind retry.
+- **Audit history** uses canonical SHA-256 chaining to detect changes to exported entries. Run the local verifier with `npm run audit:verify -- path/to/plumb-audit.json`.
+- **Sentinel** can send opt-in Telegram notifications for qualifying risk changes and terminal receipts. Delivery to an external Telegram account remains unverified. [Sentinel setup](docs/SENTINEL.md)
+
+[See the current app and official simulator gallery](docs/V3-WALKTHROUGH.md#product-gallery) for the cross-venue scenario, signed carry and margin panel, voice evidence, repair alternatives and verified recovery.
+
+## Verification
+
+### Authenticated Demo recovery milestones
+
+| Release | Approval and fill | Refreshed account |
+| --- | --- | --- |
+| **Bybit Demo · V1.1** | The official simulator companion submitted a **0.004 BTC** reduce-only buy. A separate **0.004 BTC** spot sale had dropped the match from 100% to 60%. | From **0.010 BTC** per leg at baseline to **0.006 BTC** per leg after repair. Signed read showed **100% match**, zero net and no open orders. [Record](docs/evidence/bybit-run.json) · [Recap](https://github.com/karagozemin/plumb/releases/download/v1.1.0/plumb-bybit-recap.mp4) |
+| **OKX Demo · V2.0** | Deliberate official Even Hub Simulator approval for a **0.004 ETH** reduce-only IOC on `ETH-USDT-SWAP`. Order `4143910065639419905` filled at **1,660.87 USDT**. | Reconciled to **0.996 ETH** spot and **0.996 ETH** short, **100% match** and zero net. [Record](docs/evidence/okx-run.json) |
+
+### PLUMB 3.0 evidence
+
+| Scope | Verified | Boundary |
+| --- | --- | --- |
+| **Automated** | **112 tests**, strict TypeScript, production and hosted builds, Even Hub package and a clean dependency audit. [Release CI](https://github.com/karagozemin/plumb/actions/runs/46672858878) · [Audit](docs/V3-FINAL-AUDIT.md) | Packaged app and hosted Paper build are credential-free. |
+| **Browser and official simulator** | Desktop/mobile Paper regression, deliberate Cancel/Confirm, verified receipt and exit. [Browser captures](docs/evidence/v3-rc-browser/) · [Simulator record](docs/evidence/v3-rc-simulator/paper-run.json) | Physical G2 hardware and end-to-end simulator microphone input remain unverified. |
+| **Local speech** | Five genuine MacBook commands through local whisper.cpp. [Voice evidence](docs/evidence/v3-voice-run.json) | Speech runs inspection and preparation intents only. |
+| **Authenticated exchange** | V3 signed **OKX Demo read-only** risk observations and an independently checked eleven-entry audit chain. [Read-only record](docs/evidence/v3-final-readonly.json) | Fresh cross-venue authentication and a new V3 Demo write remain outstanding. |
+| **Implemented and tested** | Cross-venue ownership, repair comparison, durable reconciliation and opt-in Sentinel. [Verification ledger](docs/V3-VERIFICATION.md) | Cross-venue UX is reproducible in Paper. External Telegram delivery is outstanding. |
+
+[Film provenance](PLUMB-V3-DEMO-PROVENANCE.md) · [Playback and checksum report](PLUMB-V3-DEMO-VERIFICATION.txt) · [V3 verification record](docs/V3-VERIFICATION.md)
+
+## Architecture
+
+```mermaid
+flowchart TD
+  V["Bybit and OKX Demo adapters"] --> O["Ownership registry and fresh observations"]
+  O --> R["Typed financial risk engine"]
+  R --> C["Companion and G2 via Even Hub bridge"]
+  C --> M["Voice capture and transcription"]
+  M --> I["Constrained intent routing"]
+  I --> R
+  R --> P["Repair comparison and expiring proposal"]
+  C --> H["Deliberate human authorization"]
+  P --> H
+  H --> E["Durable execution"]
+  E --> V
+  V --> F["Order, fill and account reconciliation"]
+  F --> E
+  R --> A["SHA-256 audit journal"]
+  E --> A
+  R --> S["Sentinel notifications"]
+  E --> S
+```
+
+This diagram shows the local Demo path. Hosted Paper and the offline Even Hub package use Paper state and the same risk and approval principles. [V3 architecture](docs/V3-ARCHITECTURE.md) · [Execution and trust boundaries](docs/ARCHITECTURE.md)
+
+### Execution safeguards
+
+Paper and Demo venues are isolated. Authenticated writes require the appropriate venue switch, an exact one-use grant and a deliberate confirmation on a server-owned ticket. **Cancel** is the default. Tickets expire after 20 seconds and revalidation checks fresh account state, ownership, precision, price and costs. The server writes intent before submission. Terminal partial fills keep their residual, and an ambiguous result keeps the write locked pending reconciliation. An acknowledgement alone cannot mark a repair verified. [Safety model](docs/SAFETY.md)
+
+## Run locally
+
+Use **Node.js 24.10 or later**. A keyless Paper session works without `.env`.
 
 ```sh
 git clone https://github.com/karagozemin/plumb.git
 cd plumb
 npm ci
-npm start
+npm run dev
 ```
 
-Open [http://127.0.0.1:5173](http://127.0.0.1:5173) and follow the highlighted action.
+Open [127.0.0.1:5173](http://127.0.0.1:5173). With the app still running, use `npm run simulate` in a second terminal to open the official Even Hub Simulator. The companion also provides a command for sharing a specific Paper session.
 
-1. Sell `0.040 BTC` in the isolated paper account.
-2. Inspect the G2 alert and preview the proposed repair.
-3. Confirm that **Cancel** is selected by default.
-4. Review again, select confirm, and submit the paper repair.
-5. Open the receipt after PLUMB verifies the fill and refreshed hedge.
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Behavioral regressions |
+| `npm run typecheck` | Strict TypeScript |
+| `npm run build` | Local production assets in `dist/`, served by `npm start` |
+| `npm run build:site` | Keyless Paper site in `dist-site/` |
+| `npm run pack` | Official offline `PLUMB.ehpk` package |
 
-For the official Even Hub simulator, expand **Open in the official simulator** and copy the generated command. A fresh default session can also be opened with `npm run simulate` while the local app is running.
+[Local Demo, Whisper and Sentinel configuration](docs/DEMO-SETUP.md) · [Reproduce the browser and simulator checks](docs/V3-WALKTHROUGH.md#reproduce-the-gates)
 
-The self-contained [PLUMB.ehpk](PLUMB.ehpk) runs the Paper Demo offline. Its manifest requests no network permission and includes no Demo authentication path.
+## Release history and license
 
-## Verified Bybit Demo recovery
+- [V1.1.0](https://github.com/karagozemin/plumb/releases/tag/v1.1.0) preserves the original **Heads Up Even Realities Hackathon** submission for the Exchanges & Stocks track. The core app, Even Hub integration and Bybit Demo proof were built during the 23–29 November 2026 build week. [Submission copy](docs/DORAHACKS.md)
+- [V2.0.0](https://github.com/karagozemin/plumb/releases/tag/v2.0.0) adds multi-hedge monitoring, bounded bidirectional repair and the documented OKX Demo recovery.
+- [V3.0.0](https://github.com/karagozemin/plumb/releases/tag/v3.0.0) adds voice inspection, cross-venue ownership and risk views, repair comparison, audit history and ten Judge Mode scenarios. The release contains the verified film, offline Even Hub package and checksums.
 
-PLUMB has completed the same lifecycle against an authenticated Bybit Demo account.
-
-| Stage | Authenticated result |
-|---|---|
-| Baseline | `0.010 BTC` spot and `0.010 BTC` short, with zero net exposure. |
-| Controlled break | A separate `0.004 BTC` spot sale left `0.006 BTC` spot against a `0.010 BTC` short. |
-| Human approval | The user approved one `0.004 BTC` reduce-only buy from the official simulator companion. |
-| Venue fill | Bybit Demo reported one fill at `59,904.7 USDT`. |
-| Independent read | A fresh signed read returned `0.006 BTC` on both legs, zero net exposure, and no open orders. |
-
-[Watch the 32-second exchange recap](docs/evidence/plumb-bybit-recap.mp4) · [Inspect the redacted run record](docs/evidence/bybit-run.json) · [Read the complete proof](docs/DEMO-PROOF.md#authenticated-bybit-demo)
-
-## Safety is part of the execution model
-
-- **Demo Trading and Paper Demo only.** Bybit is pinned to `api-demo.bybit.com`; OKX requires the official `x-simulated-trading: 1` header on every request.
-- **Human approval is scoped and expiring.** The client submits a ticket identity and approval flag. Quantity, side, symbol, and reduce-only terms come from the server-owned ticket.
-- **Cancel is the default.** A deliberate selection and a separate submit gesture are required.
-- **One durable intent, one submission identity.** Duplicate confirmation returns the persisted execution. An uncertain outcome is reconciled by client order ID and is never blindly resubmitted.
-- **Freshness is mandatory.** Stale, incoherent, materially changed, or unsupported account data invalidates a repair.
-- **Evidence precedes success.** An acknowledgement or a balanced-looking account cannot prove a fill by itself.
-- **Both directions are inventory-safe.** Short excess uses a reduce-only perpetual buy. Spot excess sells only explicitly assigned, unfrozen spot inventory with borrowing disabled and a reserved-balance floor.
-
-The full threat model and operational boundaries live in [Safety](docs/SAFETY.md). The component boundaries, state machine, persistence model, and verification protocol live in [Architecture](docs/ARCHITECTURE.md).
-
-> [Read the architecture deep dive →](docs/ARCHITECTURE.md)
-
-## Local Demo venue setup
-
-Copy the template and keep the values on your machine.
-
-```sh
-cp .env.example .env
-openssl rand -hex 32
-```
-
-| Variable | Purpose |
-|---|---|
-| `BYBIT_DEMO_API_KEY` | API key created while switched into Bybit Demo Trading. |
-| `BYBIT_DEMO_API_SECRET` | Matching Demo secret. It stays in the local server process. |
-| `PLUMB_DEMO_ACCESS_TOKEN` | Independent local unlock code generated by you. |
-| `BYBIT_DEMO_WRITES_ENABLED` | Defaults to `false`. Enable only for an explicitly authorized Demo operation. |
-| `PLUMB_V2_DEMO_GRANT` | Optional one-use `id:assignment:action:quantity` grant; leave empty except for one explicitly authorized V2 Demo repair. |
-| `BYBIT_TAKER_FEE_BPS` | Account-specific taker-fee estimate displayed and bounded in V2 previews. |
-| `BYBIT_DEMO_WS` | Optional private notification hint. Signed REST remains authoritative. |
-| `OKX_DEMO_API_KEY` | API key created inside OKX Demo Trading. |
-| `OKX_DEMO_API_SECRET` | Matching OKX Demo secret, kept only in the local server. |
-| `OKX_DEMO_API_PASSPHRASE` | Matching local OKX Demo passphrase. |
-| `OKX_DEMO_WRITES_ENABLED` | Independent OKX write gate; defaults to `false`. |
-| `PLUMB_OKX_V2_DEMO_GRANT` | Independent one-use OKX `id:assignment:action:quantity` authorization. |
-| `OKX_TAKER_FEE_BPS` | Account-specific OKX taker-fee estimate used in bounded previews. |
-| `MAX_REPAIR_NOTIONAL_USDT` | Conservative repair cap. The default is `5000`. |
-| `HEDGE_TOLERANCE_BTC` | Quantity tolerance. The default is exact matching. |
-| `PAPER_PUBLIC_PRICE` | Optional public index quote for local Paper Demo. The reproducible default is `false`. |
-| `ALLOWED_ORIGIN` | Optional additional exact origin for a local integration. |
-| `PLUMB_LOCAL_WHISPER_MODEL` | Preferred absolute path to a local whisper.cpp model. Temporary WAV input is private and deleted after every command. |
-| `PLUMB_LOCAL_WHISPER_BINARY` | Optional `whisper-cli` path; defaults to the command on `PATH`. |
-| `PLUMB_STT_ENDPOINT` / `PLUMB_STT_API_KEY` | Optional HTTPS transcription provider; disabled unless explicit remote-transcription consent is also true. |
-| `PLUMB_SENTINEL_ENABLED` | Opt-in Telegram drift, stale-data and terminal-receipt notifications; defaults to `false` and has no authorization route. |
-| `TELEGRAM_BOT_TOKEN` / `TELEGRAM_RECIPIENT_ID` | Server-only Sentinel delivery identity; never exposed to the browser or audit export. |
-| `PLUMB_SENTINEL_COMPANION_URL` | Exact HTTPS inspection deep link used in notifications. |
-
-Restart the server, select **Demo Portfolio**, unlock the local session, and register each owned pair against Bybit Demo or OKX Demo. PLUMB supports assigned BTC, ETH and SOL spot balances against normal one-way/net linear perpetual shorts. Borrowing, collateral or portfolio use, frozen inventory, conflicting orders, unsupported position modes, stale data and ambiguous observations block repair.
-
-The browser receives normalized account state and the independent unlock code. The exchange key and secret stay on the server.
-
-## Build targets
-
-| Command | Output |
-|---|---|
-| `npm test` | Domain, adapter, HTTP, recovery, stream, and input-gate regression suite. |
-| `npm run typecheck` | Strict TypeScript validation. |
-| `npm run build` | Local companion and G2 application in `dist/`. |
-| `npm run build:site` | Credential-free hosted Paper Demo in `dist-site/`. |
-| `npm run pack` | Official Even Hub package at `PLUMB.ehpk`. |
-| `npm run dev` | Local server with Vite development middleware. |
-
-## Repository map
-
-| Path | Responsibility |
-|---|---|
-| [`shared/`](shared) | Decimal risk math, repair protocol, paper venue, shared contracts, and Hedge Lab model. |
-| [`server/`](server) | Loopback HTTP boundary, Bybit/OKX Demo adapters, SQLite journals, and optional private stream. |
-| [`src/`](src) | Companion UI, guided hosted experience, lens state, and official Even Hub bridge. |
-| [`tests/`](tests) | Regression fixtures for stale data, concurrency, restart recovery, partial fills, and API isolation. |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System topology, trust boundaries, state machine, and design decisions. |
-| [`docs/V2-ARCHITECTURE.md`](docs/V2-ARCHITECTURE.md) | Post-submission multi-hedge ownership, portfolio, and evidence-event design. |
-| [`docs/V3-ARCHITECTURE.md`](docs/V3-ARCHITECTURE.md) | Voice boundary, cross-venue ownership, typed risk, audit and execution trust zones. |
-| [`docs/V3-VERIFICATION.md`](docs/V3-VERIFICATION.md) | Exact V3 gates, package hash, simulator evidence and honest external limitations. |
-| [`docs/V3-WALKTHROUGH.md`](docs/V3-WALKTHROUGH.md) | Judge path, G2 flow, capability classification and complete reproduction commands. |
-| [`docs/V3-FINAL-AUDIT.md`](docs/V3-FINAL-AUDIT.md) | Final security, financial, performance and UX audit with exact scope decisions and promotion boundaries. |
-| [`docs/V3-DEMO-RUNBOOK.md`](docs/V3-DEMO-RUNBOOK.md) | Continuous authenticated OKX Demo recording sequence and exact authorization boundaries. |
-| [`docs/SENTINEL.md`](docs/SENTINEL.md) | Telegram recipient isolation, delivery setup and synthetic notification-path verification. |
-| [`docs/evidence/v3-voice-run.json`](docs/evidence/v3-voice-run.json) | Sanitized five-command MacBook Air microphone and local Whisper verification. |
-| [`docs/DEMO-PROOF.md`](docs/DEMO-PROOF.md) | Simulator frames, authenticated Demo evidence, and reproduction instructions. |
-
-## Evidence and scope
-
-- [Verification log](VERIFICATION.md)
-- [PLUMB 3.0 verification](docs/V3-VERIFICATION.md)
-- [PLUMB 3.0 technical walkthrough](docs/V3-WALKTHROUGH.md)
-- [Architecture deep dive](docs/ARCHITECTURE.md)
-- [Safety model](docs/SAFETY.md)
-- [Demo proof](docs/DEMO-PROOF.md)
-- [Recording guide](docs/DEMO-RECORDING.md)
-- [DoraHacks submission copy](docs/DORAHACKS.md)
-
-The preserved v1.1.0 suite contains 36 passing tests. PLUMB 2.0 has 78 deterministic behavioral tests plus strict type checking, production/hosted packaging, a real-browser Paper V2 regression, and official Even Hub Simulator input runs. Both Bybit Demo and OKX Demo have authenticated, independently reconciled recovery evidence. The [redacted OKX run](docs/evidence/okx-run.json) records a real Demo drift, bounded reduce-only fill and refreshed 100% matched account without credentials.
-
-PLUMB 3.0 development currently passes 112 deterministic tests and adds a signed OKX Demo risk surface, typed basis, funding, venue-provided liquidation context, local whisper.cpp transcription, browser PCM capture and scenario stress without collapsing unlike risks into one score. Physical G2 voice, actual Telegram delivery, and a newly authorized V3 Demo write remain outside the verified evidence set; the exact boundary is recorded in [V3 verification](docs/V3-VERIFICATION.md).
+No project-wide software license is declared. Bundled font notices are in [`public/licenses/`](public/licenses/).

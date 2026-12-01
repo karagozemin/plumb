@@ -1,17 +1,16 @@
 # PLUMB 3.0 technical walkthrough
 
-PLUMB 3.0 is post-submission development on `v3-development`. Stable V2 releases and their evidence remain unchanged. This walkthrough separates reproducible Paper behavior, implemented-but-unverified integrations and external evidence gates.
+This walkthrough covers the [PLUMB 3.0 release](https://github.com/karagozemin/plumb/releases/tag/v3.0.0) on `main`. It separates reproducible Paper behavior, verified integrations and external evidence gates.
 
 ## Fast judge path
 
 ```sh
-git switch v3-development
 npm ci
 npm run build:site
 npx vite preview --outDir dist-site --host 127.0.0.1 --port 5181
 ```
 
-Open `http://127.0.0.1:5181`, enter the Paper console and expand **PLUMB 3.0 Risk Intelligence scenarios**. The selector exposes ten deterministic scenarios with reset and reload persistence:
+Open `http://127.0.0.1:5181`, choose **Try the demo** and expand **Explore all 10 risk scenarios**. The selector exposes ten deterministic scenarios with reset and reload persistence:
 
 1. External spot sale creates hidden directional exposure.
 2. BTC, ETH and SOL relationships are ranked without a synthetic universal risk score.
@@ -85,6 +84,38 @@ Canonical SHA-256 chaining makes mutation detectable. It does not convert a loca
 | Telegram Sentinel | Implemented and tested | Opt-in runtime binding and delivery smoke tool; actual delivery requires operator configuration |
 | Binance, Coinbase and IBKR | Investigated, unavailable at runtime | Official-source review only |
 
+## Product gallery
+
+### Hosted Paper risk and repair
+
+![Paper browser Risk Radar with signed BTC, SOL and ETH exposures](evidence/v3-gallery/risk-radar.webp)
+
+*Paper Mode. The portfolio shows BTC short excess, SOL spot excess and balanced ETH. Each card includes quantities and match percentage.*
+
+![Paper demo scenario cards for cross-venue, funding, liquidation, voice and execution cases](evidence/v3-gallery/judge-scenarios.webp)
+
+*Paper Judge Mode. The [cross-venue example](evidence/v3-gallery/cross-venue.webp) pairs Bybit spot with an OKX short under separate account identities. The [repair comparison](evidence/v3-gallery/repair-comparison.webp) shows an eligible alternative and a blocked one.*
+
+![Hosted Paper drift alert following a controlled spot sale](evidence/v3-gallery/paper-drift.webp)
+
+*Hosted browser preview. A Paper spot sale at the unchanged reference price leaves a 4,000 USDT net short.*
+
+### Official Even Hub Simulator
+
+![Official simulator frame with Cancel selected for a 0.040 BTC Paper repair](evidence/v3-gallery/g2-cancel.webp)
+
+*Official Simulator, Paper Mode. [Drift alert](evidence/v3-gallery/g2-alert.webp), then default Cancel, [deliberate Confirm](evidence/v3-gallery/g2-armed.webp), and the [verified Paper receipt](evidence/v3-gallery/g2-receipt.webp).*
+
+### Authenticated read and local voice
+
+![Authenticated OKX Demo ETH carry and margin panel with funding, basis and cross-margin liquidation distance](evidence/v3-gallery/okx-carry-margin.webp)
+
+*Archived V3 film capture of a signed OKX Demo read. Market values reflect that recording. The [separate V3 read-only record](evidence/v3-final-readonly.json) documents its own observation and audit-chain head.*
+
+![Film evidence card showing Show funding costs parsed by local Whisper as FUNDING_COSTS](evidence/v3-gallery/macbook-voice.webp)
+
+*Evidence card from the released film. The command came from a MacBook Air microphone and the response used OKX Demo read-only context. [Five-command verification](evidence/v3-voice-run.json) · [Film provenance](../PLUMB-V3-DEMO-PROVENANCE.md)*
+
 ## Reproduce the gates
 
 ```sh
@@ -99,4 +130,4 @@ npm run voice:verify       # interactive; actual MacBook Air microphone + local 
 npm run sentinel:verify    # external Telegram write; only after operator configuration
 ```
 
-The browser smoke expects `dist-site` at port 5181. The simulator smoke expects the local development server at port 5173 and uses Paper state only. Exact current results and package hash live in [V3 verification](V3-VERIFICATION.md).
+The browser smoke expects `dist-site` at port 5181. The simulator smoke expects the local development server at port 5173 and uses Paper state only. Find the package hash in [V3 verification](V3-VERIFICATION.md) and authenticated configuration in [local Demo setup](DEMO-SETUP.md).

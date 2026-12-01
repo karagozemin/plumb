@@ -2,6 +2,8 @@
 
 Audit date: 1 December 2026. Scope: post-submission `v3-development`. Result: **release candidate prepared for main consolidation; tagging and production deployment remain blocked**.
 
+The [v3.0.0 GitHub release](https://github.com/karagozemin/plumb/releases/tag/v3.0.0) was authorized after this audit. It bundles the offline Even Hub package and film. The evidence classifications below describe the audited runs.
+
 No Demo order was submitted during this audit. Before the subsequently authorized source consolidation, `main` was unchanged; `v1.1.0`, `v2.0.0`, their tags and historical evidence remain preserved.
 
 ## Gate summary
