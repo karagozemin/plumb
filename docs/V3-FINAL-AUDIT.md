@@ -15,14 +15,14 @@ No Demo order was submitted during this audit. `main`, `v1.1.0`, `v2.0.0` and hi
 | Funding and basis | **Passed for OKX** | Current exchange funding observation, explicit eight-hour interval and synchronized spot/swap tickers. |
 | Liquidation | **Passed for OKX** | Exchange-provided cross-margin value with explicit qualification; no isolated recomputation. |
 | Browser microphone capture | **Passed** | Real built-in Mac microphone signal at 48 kHz; raw audio was not retained. |
-| Local speech stack | **Implemented and integration-tested** | Browser PCM capture and local whisper.cpp adapter are available; genuine five-command utterance proof still requires live operator speech. |
+| Local speech stack | **Passed** | Five genuine commands from the MacBook Air microphone were transcribed locally and mapped to the expected read/prepare intents; raw audio was deleted. |
 | Physical G2 voice | **Unverified** | No physical glasses are owned. This does not block software packaging. |
 | Telegram Sentinel | **Unavailable** | Disabled and no bot/recipient/deep-link configuration exists; no delivery claim. |
 | Cryptographic audit | **Passed** | Independent verification of a non-empty nine-entry SHA-256 chain including signed V3 risk observations. |
 | Tests and dependency security | **Passed** | 112/112 deterministic tests; `npm audit` reports zero vulnerabilities. |
 | Hosted UX | **Passed** | Full browser recovery, all-ten-scenario discovery, reset, desktop/mobile and reduced-motion regression. |
 | Official simulator | **Passed for non-voice flow** | Monitor, drift, detail, preview, default Cancel, deliberate confirmation, verified receipt and exit. |
-| Continuous authenticated V3 recording | **Blocked** | Requires live operator speech, a fresh controlled OKX Demo drift and exact order authorization. Bybit rotation remains a separate blocked connector gate. |
+| Continuous authenticated V3 recording | **Blocked** | Voice is verified; the remaining recording gates are a fresh controlled OKX Demo drift and exact corrective-order authorization. Bybit rotation remains a separate blocked connector gate. |
 
 ## Financial correctness
 

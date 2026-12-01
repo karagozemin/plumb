@@ -185,6 +185,7 @@ The browser receives normalized account state and the independent unlock code. T
 | [`docs/V3-FINAL-AUDIT.md`](docs/V3-FINAL-AUDIT.md) | Final security, financial, performance and UX audit with exact promotion blockers. |
 | [`docs/V3-DEMO-RUNBOOK.md`](docs/V3-DEMO-RUNBOOK.md) | Continuous authenticated OKX Demo recording sequence and exact authorization boundaries. |
 | [`docs/SENTINEL.md`](docs/SENTINEL.md) | Telegram recipient isolation, delivery setup and synthetic notification-path verification. |
+| [`docs/evidence/v3-voice-run.json`](docs/evidence/v3-voice-run.json) | Sanitized five-command MacBook Air microphone and local Whisper verification. |
 | [`docs/DEMO-PROOF.md`](docs/DEMO-PROOF.md) | Simulator frames, authenticated Demo evidence, and reproduction instructions. |
 
 ## Evidence and scope

@@ -79,8 +79,8 @@
     "browserMicrophoneSource": "Default - MacBook Air Microphone (Built-in)",
     "browserMicrophoneSampleRate": 48000,
     "rawAudioRetained": false,
-    "speechRecognitionVerified": false,
-    "speechRecognitionReason": "The installed local Whisper adapter and authenticated UI availability are verified; genuine spoken-command transcription is pending a live operator utterance. No remote fallback was used.",
+    "speechRecognitionVerified": true,
+    "speechRecognitionReason": "Five genuine commands from the MacBook Air microphone were transcribed exactly by whisper.cpp/local and mapped to the expected constrained intents. No remote fallback was used.",
     "telegramSentinelConfigured": false,
     "telegramDeliveryVerified": false,
     "physicalG2Verified": false

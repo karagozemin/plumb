@@ -23,7 +23,7 @@ Legend: `[x]` verified, `[~]` implemented but not externally verified, `[ ]` una
 ## 2. Integrated product slices
 
 - [~] G2 push-to-talk lifecycle with timeout, cleanup and visible state — SDK envelope routing and lifecycle are unit verified; end-to-end simulator microphone input and physical G2 remain unverified.
-- [~] Browser microphone capture, local whisper.cpp adapter, source/provider disclosure and typed fallback are verified; genuine live utterance transcription still requires operator speech.
+- [x] Browser microphone capture, local whisper.cpp, source/provider disclosure and five genuine MacBook Air microphone commands are verified; voice cannot authorize execution.
 - [~] Cross-exchange hedge detail and per-leg freshness — deterministic Paper scenario and core implemented; authenticated cross-venue read not yet verified.
 - [~] Funding, basis, liquidation and stress inspection cards — deterministic views plus authenticated OKX Demo observations verified; Bybit remains blocked by credential rotation.
 - [x] Executable repair alternatives with residual and failure outcomes.
@@ -44,7 +44,7 @@ Legend: `[x]` verified, `[~]` implemented but not externally verified, `[ ]` una
 - [x] Voice ambiguity and malicious-command tests.
 - [x] Hosted browser regression and official simulator regression.
 - [x] Local production, hosted and official Even Hub packages.
-- [x] GitHub CI passed tests, production/hosted builds, official package build and hosted secret scan on `v3-development` ([run 46513912076](https://github.com/karagozemin/plumb/actions/runs/46513912076)).
+- [x] GitHub CI passed tests, production/hosted builds, official package build and hosted secret scan on `v3-development` ([run 46539355410](https://github.com/karagozemin/plumb/actions/runs/46539355410)).
 
 ## 5. External verification and release
 

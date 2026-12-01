@@ -14,7 +14,7 @@ Status date: 2026-12-01. Branch: `v3-development`. This record describes post-su
 | Hosted browser regression | Passed at desktop and 320/390/768/1024 px layouts |
 | Official Even Hub Simulator regression | Passed monitor, drift, detail, preview, default-cancel, deliberate confirm, verified receipt and exit |
 | Diff whitespace validation | Passed |
-| GitHub Actions | Passed tests, builds, package and hosted secret scan ([run 46513912076](https://github.com/karagozemin/plumb/actions/runs/46513912076)) |
+| GitHub Actions | Passed tests, builds, package and hosted secret scan ([run 46539355410](https://github.com/karagozemin/plumb/actions/runs/46539355410)) |
 
 The official simulator run was Paper-only and used no exchange credential or write. The final release-candidate run measured 2,876 ms from the break gesture to the OCR-confirmed alert frame and 285 ms from approval to the OCR-confirmed restored frame. These are development-machine measurements that include input delay, polling, framebuffer capture and OCR; they are not physical-hardware performance claims.
 
@@ -61,7 +61,7 @@ Three measured local-to-OKX read-only runs took 596, 332 and 1,025 ms. Instrumen
 
 The independent verifier accepted a non-empty nine-entry hash chain with head `bd1d3209c35836b0a72af71e5152948404a3d041d8000db3685ce4a2e2416aee`; the latest entries are signed V3 risk observations. The redacted machine-readable record is [v3-final-readonly.json](evidence/v3-final-readonly.json).
 
-The browser microphone path captured a real signal from `Default - MacBook Air Microphone (Built-in)` at 48 kHz and retained no raw audio. Chrome's own `en-US` model remained unavailable, so PLUMB now supports an installed local `whisper.cpp` model instead of silently using a remote service. The configured local adapter and authenticated UI availability are verified; genuine spoken-command transcription is still pending a live operator utterance. Physical G2 voice remains unverified.
+The browser microphone path captured a real signal from `Default - MacBook Air Microphone (Built-in)` at 48 kHz and retained no raw audio. Chrome's own `en-US` model remained unavailable, so PLUMB supports an installed local `whisper.cpp` model instead of silently using a remote service. A subsequent live verification used `MacBook Air Mikrofonu` through AVFoundation at 16 kHz mono: all five required spoken commands were transcribed exactly and mapped to `BIGGEST_RISK`, `WHY_BROKEN`, `FUNDING_COSTS`, `COMPARE_REPAIRS` and `PREPARE_REPAIR`. Raw WAV files were deleted after each request; no remote provider, authorization or exchange write was used. [Sanitized voice evidence](evidence/v3-voice-run.json). Physical G2 voice remains unverified.
 
 The integrated signed `/api/demo/v3/risk` route records each fresh report in the tamper-evident chain and returns unsupported adapters explicitly. No Paper or public quantity is substituted for an authenticated leg.
 
