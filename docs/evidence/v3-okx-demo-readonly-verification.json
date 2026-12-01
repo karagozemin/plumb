@@ -1,0 +1,317 @@
+{
+  "environment": "AUTHENTICATED_DEMO",
+  "venue": "OKX Demo Trading",
+  "sourceCommit": "d51b2a7e3a6bf80c7d76b3d3981ce0b1f255121f",
+  "simulator": "Official Even Hub Simulator 0.9.5",
+  "outcome": "BLOCKED_BEFORE_EXCHANGE_WRITE",
+  "account": {
+    "account": {
+      "mode": "Futures / net positions",
+      "margin": "cross",
+      "tradePermission": true
+    },
+    "initial": {
+      "observedAt": 1796164481824,
+      "spotEth": "0.996",
+      "shortEth": "0.996",
+      "shortContracts": "-9.96",
+      "readMs": 463
+    },
+    "final": {
+      "observedAt": 1796164662963,
+      "spotEth": "0.996",
+      "shortEth": "0.996",
+      "shortContracts": "-9.96",
+      "readMs": 522
+    },
+    "openOrders": {
+      "spot": 0,
+      "swap": 0
+    },
+    "fillWindow": {
+      "begin": 1796164481824,
+      "end": 1796164662964,
+      "spot": 0,
+      "swap": 0
+    },
+    "minimums": {
+      "spotEth": "0.00073",
+      "spotLotEth": "0.000001",
+      "basePerSwapContract": "0.1",
+      "swapMinContracts": "0.01",
+      "swapLotContracts": "0.01"
+    },
+    "signedFees": {
+      "spotTakerRate": "-0.001",
+      "swapTakerRate": "-0.0005"
+    }
+  },
+  "observedDuringCapture": {
+    "portfolio": {
+      "assignmentId": "okx-eth-primary",
+      "pairId": "eth-spot-ethusdt-short",
+      "asset": "ETH",
+      "environment": "AUTHENTICATED_DEMO",
+      "connection": "FRESH",
+      "state": "BALANCED",
+      "netQuantity": "0",
+      "netUsdt": "0",
+      "targetShortQty": "0.996",
+      "targetMismatchQty": "0",
+      "matchedPct": "100.000000",
+      "mismatchPct": "0.000000",
+      "drifted": false,
+      "observedAt": 1796164545774,
+      "ageMs": 1,
+      "stress": [
+        {
+          "shockPct": "-5",
+          "estimatedDirectionalPnlUsdt": "0"
+        },
+        {
+          "shockPct": "5",
+          "estimatedDirectionalPnlUsdt": "0"
+        }
+      ],
+      "reason": null,
+      "spotQty": "0.996",
+      "shortQty": "0.996",
+      "refPrice": "1676.03"
+    },
+    "risk": {
+      "relationshipId": "okx-eth-primary",
+      "asset": "ETH",
+      "observedAt": 1796164546105,
+      "directional": {
+        "netBase": "0",
+        "netQuote": "0",
+        "targetShortBase": "0.996",
+        "mismatchBase": "0",
+        "matchPct": "100.00"
+      },
+      "basis": {
+        "status": "AVAILABLE",
+        "absoluteQuote": "-0.96",
+        "pct": "-0.057245",
+        "reason": null
+      },
+      "funding": {
+        "status": "AVAILABLE",
+        "rate": "0.0001",
+        "intervalHours": 8,
+        "estimatedPaymentQuote": "0.166932588",
+        "kind": "CURRENT",
+        "reason": null
+      },
+      "liquidation": {
+        "status": "AVAILABLE",
+        "distancePct": "296.9454",
+        "marginMode": "CROSS",
+        "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+      },
+      "stresses": [
+        {
+          "shockPct": "-5",
+          "directionalPnlQuote": "0"
+        },
+        {
+          "shockPct": "5",
+          "directionalPnlQuote": "0"
+        }
+      ],
+      "reasons": []
+    }
+  },
+  "blocked": {
+    "observedAt": "2026-12-01T22:36:49.376Z",
+    "directApplicationStatus": {
+      "http": 200,
+      "configured": true,
+      "connection": "CONNECTING",
+      "registered": false,
+      "canWrite": false,
+      "reason": "V2 Demo portfolio connected. Select a registered assignment in Risk Radar."
+    },
+    "portfolio": {
+      "http": 200,
+      "durationMs": 485,
+      "items": [
+        {
+          "assignmentId": "okx-eth-primary",
+          "pairId": "eth-spot-ethusdt-short",
+          "asset": "ETH",
+          "environment": "AUTHENTICATED_DEMO",
+          "connection": "FRESH",
+          "state": "BALANCED",
+          "netQuantity": "0",
+          "netUsdt": "0",
+          "targetShortQty": "0.996",
+          "targetMismatchQty": "0",
+          "matchedPct": "100.000000",
+          "mismatchPct": "0.000000",
+          "drifted": false,
+          "observedAt": 1796164609051,
+          "ageMs": 1,
+          "stress": [
+            {
+              "shockPct": "-5",
+              "estimatedDirectionalPnlUsdt": "0"
+            },
+            {
+              "shockPct": "5",
+              "estimatedDirectionalPnlUsdt": "0"
+            }
+          ],
+          "reason": null,
+          "spotQty": "0.996",
+          "shortQty": "0.996",
+          "refPrice": "1674.35"
+        }
+      ],
+      "instruments": {
+        "okx-eth-primary": {
+          "step": "0.001",
+          "priceStep": "0.01",
+          "minQty": "0.001",
+          "maxMarketQty": "10000000",
+          "minNotional": "0.000000000000000001",
+          "trading": true
+        }
+      }
+    },
+    "v3": {
+      "http": 200,
+      "durationMs": 317,
+      "report": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164609366,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.78",
+          "pct": "-0.046564",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.16676526",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "297.3603",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "unavailable": []
+    },
+    "auditedExecutions": 0,
+    "audit": {
+      "valid": true,
+      "head": "3258519c752f0f1449b0f203eaed60c68630ae9938a2b5ba05f103afb9d78384",
+      "count": 23
+    }
+  },
+  "verification": {
+    "initialAndFinalSignedReadRequests": 9,
+    "sampleAdapterRead": {
+      "requests": 9,
+      "timeMs": 393
+    },
+    "appRuns": [
+      {
+        "portfolioMs": 310,
+        "v3RiskMs": 520
+      },
+      {
+        "portfolioMs": 313,
+        "v3RiskMs": 428
+      },
+      {
+        "portfolioMs": 311,
+        "v3RiskMs": 315
+      }
+    ],
+    "riskSnapshotInputs": {
+      "spotPrice": {
+        "price": "1659.33",
+        "observedAt": 1796164662466,
+        "source": "OKX_SPOT_TICKER"
+      },
+      "perpetualPrice": {
+        "price": "1659.62",
+        "observedAt": 1796164663212,
+        "source": "OKX_SWAP_TICKER"
+      },
+      "funding": {
+        "rate": "0.0001",
+        "intervalHours": 8,
+        "nextFundingAt": 1796198400000,
+        "observedAt": 1796164663695,
+        "source": "OKX_PUBLIC_FUNDING_RATE",
+        "kind": "CURRENT"
+      },
+      "liquidation": {
+        "liquidationPrice": "6652.923244309841",
+        "markPrice": "1658.63",
+        "observedAt": 1796164663695,
+        "source": "OKX_DEMO_ACCOUNT_POSITION",
+        "marginMode": "CROSS"
+      }
+    },
+    "checkedBaseline": {
+      "netEth": "0",
+      "matchPct": "100.00"
+    },
+    "balancedPreview": {
+      "http": 409,
+      "error": "NO_REPAIR",
+      "message": "This assignment does not have executable excess short exposure."
+    },
+    "audit": {
+      "valid": true,
+      "head": "07b0686fbc1b4b2a320babbbc0c7c7bff75177f6cffc47462f7c81f461f5cecc",
+      "count": 30
+    },
+    "auditKinds": [
+      "RISK_OBSERVATION"
+    ]
+  },
+  "recording": {
+    "file": "v3-okx-demo-readonly-capture.mp4",
+    "sha256": "bb8b88d87d84ef4c862784e0282c738d4fbf791696f8c6e3fcb01039eb05c134",
+    "durationSeconds": 83.75,
+    "frameRate": 4,
+    "scope": "Continuous local companion and official-simulator read-only capture"
+  },
+  "cleanup": {
+    "at": "2026-12-01T22:38:43.156Z",
+    "switches": "disabled",
+    "grants": "absent",
+    "localVerificationServices": "stopped",
+    "temporaryUnlock": "removed",
+    "submittedOrders": 0
+  }
+}

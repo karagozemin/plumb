@@ -75,12 +75,12 @@ Canonical SHA-256 chaining makes mutation detectable. It does not convert a loca
 |---|---|---|
 | V3 registry, risk, optimizer, stream state, voice grammar and audit chain | Implemented and tested | 112 deterministic tests |
 | Hosted ten-scenario Judge Mode | Implemented and browser verified | Headless desktop/mobile regression |
-| Normal G2 risk and repair navigation | Implemented and simulator verified | Official simulator framebuffer/OCR run |
+| G2 risk and repair navigation in Paper | Implemented and simulator verified | Official simulator framebuffer/OCR run |
 | G2 PCM lifecycle | Implemented and unit verified | SDK envelope, timeout, cleanup and zeroization tests |
 | Physical G2 voice | Unavailable for verification | Hardware run required |
 | Cross-venue authenticated V3 read | Partially supported | Core and Paper scenario complete; fresh rotated credentials required |
 | Bybit and OKX Demo V2 recovery | Externally verified | Preserved redacted V2 evidence |
-| New V3 Demo write | Not performed | Exact user authorization and credential rotation gate required |
+| OKX-only authenticated V3 recovery | Signed baseline verified, simulator approval blocked | The companion showed a balanced ETH hedge, but the glasses display remained at **Repairs paused**. The run stopped before any exchange order. [Verification report and recording](V3-OKX-DEMO-VERIFICATION.md) |
 | Telegram Sentinel | Implemented and tested | Opt-in runtime binding and delivery smoke tool; actual delivery requires operator configuration |
 | Binance, Coinbase and IBKR | Investigated, unavailable at runtime | Official-source review only |
 

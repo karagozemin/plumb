@@ -1,0 +1,1525 @@
+{
+  "verification": {
+    "valid": true,
+    "head": "07b0686fbc1b4b2a320babbbc0c7c7bff75177f6cffc47462f7c81f461f5cecc",
+    "count": 30
+  },
+  "entries": [
+    {
+      "sequence": 1,
+      "occurredAt": 1796164426184,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "okx-eth-primary:1796164426066",
+      "payload": {
+        "assignmentId": "okx-eth-primary",
+        "type": "BASELINE",
+        "cause": "BASELINE",
+        "occurredAt": 1796164426066,
+        "evidenceIds": [],
+        "afterRisk": {
+          "assignmentId": "okx-eth-primary",
+          "pairId": "eth-spot-ethusdt-short",
+          "asset": "ETH",
+          "environment": "AUTHENTICATED_DEMO",
+          "connection": "FRESH",
+          "state": "BALANCED",
+          "netQuantity": "0",
+          "netUsdt": "0",
+          "targetShortQty": "0.996",
+          "targetMismatchQty": "0",
+          "matchedPct": "100.000000",
+          "mismatchPct": "0.000000",
+          "drifted": false,
+          "observedAt": 1796164426066,
+          "ageMs": 118,
+          "stress": [],
+          "reason": null,
+          "spotQty": "0.996",
+          "shortQty": "0.996",
+          "refPrice": "1674.71"
+        }
+      },
+      "previousHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "413cdd850d52a37083a67018797289d93f4c2e7e2acb92427eb417652acd929d"
+    },
+    {
+      "sequence": 2,
+      "occurredAt": 1796164426518,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164426518",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164426518,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.86",
+          "pct": "-0.051329",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.166791156",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "297.2772",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "413cdd850d52a37083a67018797289d93f4c2e7e2acb92427eb417652acd929d",
+      "hash": "801903ae98c41f869239ed22d6106b72bc30832beafea75a8afcba3af066c9e5"
+    },
+    {
+      "sequence": 3,
+      "occurredAt": 1796164437948,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164437948",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164437948,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.26",
+          "pct": "-0.015518",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.166850916",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "297.1491",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "801903ae98c41f869239ed22d6106b72bc30832beafea75a8afcba3af066c9e5",
+      "hash": "1dd77e3d1baa05cfd9bb807e319da00e311caefa51c7c7c74525395c685ffc36"
+    },
+    {
+      "sequence": 4,
+      "occurredAt": 1796164506974,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164506974",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164506974,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.94",
+          "pct": "-0.056020",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.167033184",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "296.7110",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "1dd77e3d1baa05cfd9bb807e319da00e311caefa51c7c7c74525395c685ffc36",
+      "hash": "22c3ebf6fd3091791b2e8ffa81b031c3c4db3306925d070030dac00082791d5f"
+    },
+    {
+      "sequence": 5,
+      "occurredAt": 1796164528723,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164528723",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164528723,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.79",
+          "pct": "-0.047108",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.16694952",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "296.9311",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "22c3ebf6fd3091791b2e8ffa81b031c3c4db3306925d070030dac00082791d5f",
+      "hash": "073a8eac133b166abc18eecca3b6a6696b65ba3d2f226be172f5debb0ccc7243"
+    },
+    {
+      "sequence": 6,
+      "occurredAt": 1796164528742,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164528742",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164528742,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.79",
+          "pct": "-0.047108",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.16694952",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "296.9311",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "073a8eac133b166abc18eecca3b6a6696b65ba3d2f226be172f5debb0ccc7243",
+      "hash": "ced22a3ab683e8ade3b757606f81824b8cc46a6c3f5796e96f0dccb8218bd64b"
+    },
+    {
+      "sequence": 7,
+      "occurredAt": 1796164540103,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164540103",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164540103,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.96",
+          "pct": "-0.057245",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.166932588",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "296.9477",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "ced22a3ab683e8ade3b757606f81824b8cc46a6c3f5796e96f0dccb8218bd64b",
+      "hash": "48ae822cb93840c360314a1ecb10e655a65556cf1814aad7bbee7613e6ab0d61"
+    },
+    {
+      "sequence": 8,
+      "occurredAt": 1796164540560,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164540560",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164540560,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.96",
+          "pct": "-0.057245",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.166932588",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "296.9477",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "48ae822cb93840c360314a1ecb10e655a65556cf1814aad7bbee7613e6ab0d61",
+      "hash": "71b7d111f24eaed0af308b90a6c6ca2013533f9f4212da14fc9f8d689651b18f"
+    },
+    {
+      "sequence": 9,
+      "occurredAt": 1796164546105,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164546105",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164546105,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.96",
+          "pct": "-0.057245",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.166932588",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "296.9454",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "71b7d111f24eaed0af308b90a6c6ca2013533f9f4212da14fc9f8d689651b18f",
+      "hash": "6c143c3aecb39beb247aa6ee87709fa4280277ff03e5d5c50355a013b023e094"
+    },
+    {
+      "sequence": 10,
+      "occurredAt": 1796164552399,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164552399",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164552399,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.83",
+          "pct": "-0.049500",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.166922628",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "296.9785",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "6c143c3aecb39beb247aa6ee87709fa4280277ff03e5d5c50355a013b023e094",
+      "hash": "59f94135e606c792b19d4feb275dd6d064f6cf7612b8790754c5d4998dde6c62"
+    },
+    {
+      "sequence": 11,
+      "occurredAt": 1796164552415,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164552415",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164552415,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-1.06",
+          "pct": "-0.063208",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.166922628",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "296.9785",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "59f94135e606c792b19d4feb275dd6d064f6cf7612b8790754c5d4998dde6c62",
+      "hash": "8d7ba9c35ba2471328a144c5909dc1422cc56dfe40117190dca5be83d960f30e"
+    },
+    {
+      "sequence": 12,
+      "occurredAt": 1796164553388,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164553388",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164553388,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.85",
+          "pct": "-0.050693",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.166920636",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "296.9761",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "8d7ba9c35ba2471328a144c5909dc1422cc56dfe40117190dca5be83d960f30e",
+      "hash": "b6744a97893b597468c573f8a9fffce52e04f85c4ec62b077179e9c6ed2daaec"
+    },
+    {
+      "sequence": 13,
+      "occurredAt": 1796164563225,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164563225",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164563225,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-1.01",
+          "pct": "-0.060236",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.166903704",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "297.0212",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "b6744a97893b597468c573f8a9fffce52e04f85c4ec62b077179e9c6ed2daaec",
+      "hash": "8db9ef7b421f3bd4e78ce9d973daa364cc88f89bec41f964ecff4c93294e3710"
+    },
+    {
+      "sequence": 14,
+      "occurredAt": 1796164563111,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164563111",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164563111,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-1.01",
+          "pct": "-0.060236",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.166903704",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "297.0188",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "8db9ef7b421f3bd4e78ce9d973daa364cc88f89bec41f964ecff4c93294e3710",
+      "hash": "c6b56c02fe485af6bc84bce57e7f13beb63bdf15d9096793654f09eadcff2f01"
+    },
+    {
+      "sequence": 15,
+      "occurredAt": 1796164574037,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164574037",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164574037,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.82",
+          "pct": "-0.048941",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.166797132",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "297.2843",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "c6b56c02fe485af6bc84bce57e7f13beb63bdf15d9096793654f09eadcff2f01",
+      "hash": "de82c4dc51f4e5b96a0223d66edb19d7b38283871110f0cfbbc9477b5c70b613"
+    },
+    {
+      "sequence": 16,
+      "occurredAt": 1796164574985,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164574985",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164574985,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.67",
+          "pct": "-0.039992",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.16679514",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "297.2891",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "de82c4dc51f4e5b96a0223d66edb19d7b38283871110f0cfbbc9477b5c70b613",
+      "hash": "c1907b8122044c9d78fa388523800c4b362c9e6533556bcd0d0b496dff780e5e"
+    },
+    {
+      "sequence": 17,
+      "occurredAt": 1796164584836,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164584836",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164584836,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.52",
+          "pct": "-0.031041",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.166797132",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "297.2321",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "c1907b8122044c9d78fa388523800c4b362c9e6533556bcd0d0b496dff780e5e",
+      "hash": "7935c40d210a00f71b49e5dad7c0356ab6064ec3fe1f8784292df826e7094270"
+    },
+    {
+      "sequence": 18,
+      "occurredAt": 1796164585878,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164585878",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164585878,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-1.05",
+          "pct": "-0.062660",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.166797132",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "297.2393",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "7935c40d210a00f71b49e5dad7c0356ab6064ec3fe1f8784292df826e7094270",
+      "hash": "0d48645565ccdb00601ce3238ad916f71eb5ae7b3b17364feae049ff8a0e07ef"
+    },
+    {
+      "sequence": 19,
+      "occurredAt": 1796164595640,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164595640",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164595640,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-1.32",
+          "pct": "-0.078772",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.16677024",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "297.3365",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "0d48645565ccdb00601ce3238ad916f71eb5ae7b3b17364feae049ff8a0e07ef",
+      "hash": "437925b471d8db165f4109dc4820391ce7e133b44713c2b547c852a250c68316"
+    },
+    {
+      "sequence": 20,
+      "occurredAt": 1796164596597,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164596597",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164596597,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-1.32",
+          "pct": "-0.078772",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.16677024",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "297.3294",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "437925b471d8db165f4109dc4820391ce7e133b44713c2b547c852a250c68316",
+      "hash": "c0848303d9a2ee385d588be22bc3e3053e424a44b5bd64a51b48eba0ff8afd5a"
+    },
+    {
+      "sequence": 21,
+      "occurredAt": 1796164606436,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164606436",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164606436,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.78",
+          "pct": "-0.046564",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.16676526",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "297.3650",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "c0848303d9a2ee385d588be22bc3e3053e424a44b5bd64a51b48eba0ff8afd5a",
+      "hash": "7c387b5da48ebd04aa20767fa19630ef85e4f41b4e2bc664c8168d1b8c010107"
+    },
+    {
+      "sequence": 22,
+      "occurredAt": 1796164607392,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164607392",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164607392,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.78",
+          "pct": "-0.046564",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.16676526",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "297.3674",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "7c387b5da48ebd04aa20767fa19630ef85e4f41b4e2bc664c8168d1b8c010107",
+      "hash": "13268b6f66e9512bc4322be0aec14733daf38174ad87ecf2baa1cc8aed58cc20"
+    },
+    {
+      "sequence": 23,
+      "occurredAt": 1796164609366,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164609366",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164609366,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.78",
+          "pct": "-0.046564",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.16676526",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "297.3603",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "13268b6f66e9512bc4322be0aec14733daf38174ad87ecf2baa1cc8aed58cc20",
+      "hash": "3258519c752f0f1449b0f203eaed60c68630ae9938a2b5ba05f103afb9d78384"
+    },
+    {
+      "sequence": 24,
+      "occurredAt": 1796164617237,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164617237",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164617237,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.95",
+          "pct": "-0.056741",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.166663668",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "297.5740",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "3258519c752f0f1449b0f203eaed60c68630ae9938a2b5ba05f103afb9d78384",
+      "hash": "2798aaa73e6ba1bb29fc03517933fa0e04148dc4d2def642d17ff322eac9e3c7"
+    },
+    {
+      "sequence": 25,
+      "occurredAt": 1796164618196,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164618196",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164618196,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.95",
+          "pct": "-0.056741",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.166663668",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "297.6120",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "2798aaa73e6ba1bb29fc03517933fa0e04148dc4d2def642d17ff322eac9e3c7",
+      "hash": "ad77d153008abeda1175058ca6761c4c9b2e9b3182a9a1d2fb50e40801d9d402"
+    },
+    {
+      "sequence": 26,
+      "occurredAt": 1796164628038,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164628038",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164628038,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-1.33",
+          "pct": "-0.079874",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.165713484",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "299.9954",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "ad77d153008abeda1175058ca6761c4c9b2e9b3182a9a1d2fb50e40801d9d402",
+      "hash": "bee9486b1a7db8f62d7de234bdf08abab3c34509697bd56ce5b432ece599cfdd"
+    },
+    {
+      "sequence": 27,
+      "occurredAt": 1796164628992,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164628992",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164628992,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.55",
+          "pct": "-0.033043",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.165727428",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "300.0700",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "bee9486b1a7db8f62d7de234bdf08abab3c34509697bd56ce5b432ece599cfdd",
+      "hash": "fc33edb39b8190d0de270d320bb6b734c25a367f45848aad3da673401b070a5a"
+    },
+    {
+      "sequence": 28,
+      "occurredAt": 1796164664918,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164664918",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164664918,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "0.47",
+          "pct": "0.028325",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.16531608",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "300.9162",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "fc33edb39b8190d0de270d320bb6b734c25a367f45848aad3da673401b070a5a",
+      "hash": "8aa16f59542bdfe66bb8bef95f565f4e5b78b97068d9e97232f6c8a4aa35e1eb"
+    },
+    {
+      "sequence": 29,
+      "occurredAt": 1796164665665,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164665665",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164665665,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.86",
+          "pct": "-0.051771",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.165364884",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "300.8340",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "8aa16f59542bdfe66bb8bef95f565f4e5b78b97068d9e97232f6c8a4aa35e1eb",
+      "hash": "938960134b47f49c3a503f6291b710dd4ccf84af7e7dc739d343b1b84a4b84b4"
+    },
+    {
+      "sequence": 30,
+      "occurredAt": 1796164666411,
+      "kind": "RISK_OBSERVATION",
+      "evidenceId": "v3-risk:okx-eth-primary:1796164666411",
+      "payload": {
+        "relationshipId": "okx-eth-primary",
+        "asset": "ETH",
+        "observedAt": 1796164666411,
+        "directional": {
+          "netBase": "0",
+          "netQuote": "0",
+          "targetShortBase": "0.996",
+          "mismatchBase": "0",
+          "matchPct": "100.00"
+        },
+        "basis": {
+          "status": "AVAILABLE",
+          "absoluteQuote": "-0.92",
+          "pct": "-0.055383",
+          "reason": null
+        },
+        "funding": {
+          "status": "AVAILABLE",
+          "rate": "0.0001",
+          "intervalHours": 8,
+          "estimatedPaymentQuote": "0.165358908",
+          "kind": "CURRENT",
+          "reason": null
+        },
+        "liquidation": {
+          "status": "AVAILABLE",
+          "distancePct": "300.8316",
+          "marginMode": "CROSS",
+          "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+        },
+        "stresses": [
+          {
+            "shockPct": "-5",
+            "directionalPnlQuote": "0"
+          },
+          {
+            "shockPct": "5",
+            "directionalPnlQuote": "0"
+          }
+        ],
+        "reasons": []
+      },
+      "previousHash": "938960134b47f49c3a503f6291b710dd4ccf84af7e7dc739d343b1b84a4b84b4",
+      "hash": "07b0686fbc1b4b2a320babbbc0c7c7bff75177f6cffc47462f7c81f461f5cecc"
+    }
+  ]
+}

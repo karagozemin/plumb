@@ -4,6 +4,8 @@ Status date: 2026-12-01. Prepared on `v3-development` before the authorized sour
 
 After this verification snapshot, the [v3.0.0 GitHub release](https://github.com/karagozemin/plumb/releases/tag/v3.0.0) published the offline Even Hub package and film. The external verification limits below still apply.
 
+On 2 December 2026, `main` verified a fresh authenticated OKX Demo ETH baseline and a 30-entry read-only audit export. The official simulator's glasses display remained at **Waiting for data** and **Repairs paused** while the companion showed the signed portfolio. The run stopped before the controlled disruption. [Follow-up report and continuous recording](V3-OKX-DEMO-VERIFICATION.md)
+
 ## Verified locally
 
 | Gate | Result |
