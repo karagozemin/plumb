@@ -55,7 +55,7 @@ For competition-specific evaluation, see the [PLUMB v1.1.0 release](https://gith
 
 | Capability | Release and environment | What the evidence shows |
 | --- | --- | --- |
-| Exchange execution | **V1.1 · Bybit Demo**, **V2.0 · OKX Demo** | Authenticated, reconciled BTC and ETH recoveries. [Execution records](#authenticated-demo-recovery-milestones) |
+| Exchange execution | **V1.1 · Bybit Demo**, **V2.0 and V3.0 · OKX Demo** | Authenticated, reconciled BTC and ETH recoveries. [Execution records](#authenticated-demo-recovery-milestones) |
 | Official Even Hub Simulator | **V3.0 · Paper** | Drift alert, tap and swipe navigation, default Cancel, deliberate confirmation and a verified receipt. [Simulator record](docs/evidence/v3-rc-simulator/paper-run.json) |
 | Local voice recognition | **V3.0 · MacBook Air microphone** | **Five spoken commands** transcribed with local whisper.cpp. [Voice record](docs/evidence/v3-voice-run.json) |
 | Financial risk observations | **V3.0 · OKX Demo, read-only** | Signed ETH baseline, funding, basis and venue-provided liquidation context. [Authenticated verification](docs/V3-OKX-DEMO-VERIFICATION.md) |
@@ -165,6 +165,7 @@ Ask “What is my biggest risk?”, “Why did my hedge break?” or “Show fun
 | --- | --- | --- |
 | **Bybit Demo · [V1.1](https://github.com/karagozemin/plumb/releases/tag/v1.1.0)** | The official simulator companion submitted a **0.004 BTC** reduce-only buy. A separate **0.004 BTC** spot sale had dropped the match from 100% to 60%. | From **0.010 BTC** per leg at baseline to **0.006 BTC** per leg after repair. Signed read showed **100% match**, zero net and no open orders. [Record](docs/evidence/bybit-run.json) · [Recap](https://github.com/karagozemin/plumb/releases/download/v1.1.0/plumb-bybit-recap.mp4) |
 | **OKX Demo · [V2.0](https://github.com/karagozemin/plumb/releases/tag/v2.0.0)** | Deliberate official Even Hub Simulator approval for a **0.004 ETH** reduce-only IOC on `ETH-USDT-SWAP`. Order `4143910065639419905` filled at **1,660.87 USDT**. | Reconciled to **0.996 ETH** spot and **0.996 ETH** short, **100% match** and zero net. [Record](docs/evidence/okx-run.json) |
+| **OKX Demo · V3.0 on `main`** | Official simulator approval for **0.002 ETH** reduce-only IOC on `ETH-USDT-SWAP`. Order `4149509008024825857` filled at **1,660.82 USDT**. | Signed order and unique fill reconciled to **0.994 ETH** on each leg, **100% match** and zero net. [Recovery report and recording](docs/V3-OKX-DEMO-RECOVERY.md) |
 
 ### PLUMB 3.0 evidence
 
@@ -173,7 +174,7 @@ Ask “What is my biggest risk?”, “Why did my hedge break?” or “Show fun
 | **Automated** | **112 tests**, strict TypeScript, production and hosted builds, Even Hub package and a clean dependency audit. [Release CI](https://github.com/karagozemin/plumb/actions/runs/46672858878) · [Audit](docs/V3-FINAL-AUDIT.md) | Packaged app and hosted Paper build are credential-free. |
 | **Browser and official simulator** | Desktop/mobile Paper regression, deliberate Cancel/Confirm, verified receipt and exit. [Browser captures](docs/evidence/v3-rc-browser/) · [Simulator record](docs/evidence/v3-rc-simulator/paper-run.json) | Physical G2 hardware and end-to-end simulator microphone input remain unverified. |
 | **Local speech** | Five genuine MacBook commands through local whisper.cpp. [Voice evidence](docs/evidence/v3-voice-run.json) | Speech runs inspection and preparation intents only. |
-| **Authenticated exchange** | A signed **OKX Demo** spot sale produced a **0.002 ETH net short**. The official simulator displayed the drift, bounded repair proposal and default Cancel. [Signed order and simulator evidence](docs/V3-OKX-SIMULATOR-READINESS.md) | The corrective order is pending separate authorization. Fresh cross-venue authentication remains outstanding. |
+| **Authenticated exchange** | A signed **OKX Demo** spot sale produced a **0.002 ETH net short**. The official simulator approved the bounded repair. Signed reconciliation confirmed zero residual, and the **296-entry audit chain** verified. [Recovery report and evidence](docs/V3-OKX-DEMO-RECOVERY.md) | Single-venue OKX Demo. Fresh cross-venue authentication remains outstanding. |
 | **Implemented and tested** | Cross-venue ownership, repair comparison, durable reconciliation and opt-in Sentinel. [Verification ledger](docs/V3-VERIFICATION.md) | Cross-venue UX is reproducible in Paper. External Telegram delivery is outstanding. |
 
 [V3.0.0 release](https://github.com/karagozemin/plumb/releases/tag/v3.0.0) · [Film provenance](PLUMB-V3-DEMO-PROVENANCE.md) · [Playback and checksum report](PLUMB-V3-DEMO-VERIFICATION.txt) · [V3 verification record](docs/V3-VERIFICATION.md)

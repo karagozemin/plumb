@@ -1,0 +1,687 @@
+{
+  "environment": "AUTHENTICATED_DEMO",
+  "venue": "OKX Demo Trading",
+  "simulator": "Official Even Hub Simulator 0.9.5",
+  "source": {
+    "spot": "746277f056d5bfb215de2bd0c0dc73efeae33ae7",
+    "repair": "d234d9912ef399185948e322a57bd000ab1eb356"
+  },
+  "result": "VERIFIED",
+  "baseline": {
+    "portfolio": {
+      "assignmentId": "okx-eth-primary",
+      "pairId": "eth-spot-ethusdt-short",
+      "asset": "ETH",
+      "venue": "okx-demo",
+      "environment": "AUTHENTICATED_DEMO",
+      "connection": "FRESH",
+      "state": "BALANCED",
+      "netQuantity": "0",
+      "netUsdt": "0",
+      "targetShortQty": "0.996",
+      "targetMismatchQty": "0",
+      "matchedPct": "100.000000",
+      "mismatchPct": "0.000000",
+      "drifted": false,
+      "observedAt": 1796166613907,
+      "ageMs": 323,
+      "freshUntil": 1796166623833,
+      "stress": [
+        {
+          "shockPct": "-5",
+          "estimatedDirectionalPnlUsdt": "0"
+        },
+        {
+          "shockPct": "5",
+          "estimatedDirectionalPnlUsdt": "0"
+        }
+      ],
+      "reason": null,
+      "spotQty": "0.996",
+      "shortQty": "0.996",
+      "refPrice": "1662.99"
+    },
+    "risk": {
+      "relationshipId": "okx-eth-primary",
+      "asset": "ETH",
+      "observedAt": 1796166615620,
+      "directional": {
+        "netBase": "0",
+        "netQuote": "0",
+        "targetShortBase": "0.996",
+        "mismatchBase": "0",
+        "matchPct": "100.00"
+      },
+      "basis": {
+        "status": "AVAILABLE",
+        "absoluteQuote": "-0.92",
+        "pct": "-0.055280",
+        "reason": null
+      },
+      "funding": {
+        "status": "AVAILABLE",
+        "rate": "0.0000970312680533",
+        "intervalHours": 8,
+        "estimatedPaymentQuote": "0.160748472583301296176",
+        "kind": "CURRENT",
+        "reason": null
+      },
+      "liquidation": {
+        "status": "AVAILABLE",
+        "distancePct": "299.9786",
+        "marginMode": "CROSS",
+        "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+      },
+      "stresses": [
+        {
+          "shockPct": "-5",
+          "directionalPnlQuote": "0"
+        },
+        {
+          "shockPct": "5",
+          "directionalPnlQuote": "0"
+        }
+      ],
+      "reasons": []
+    }
+  },
+  "controlledDrift": {
+    "order": {
+      "ordId": "4149492266644959233",
+      "clOrdId": "plumbv3sbe78d81e93a78fe7e22d",
+      "instId": "ETH-USDT",
+      "tdMode": "cash",
+      "ordType": "ioc",
+      "side": "sell",
+      "sz": "0.002",
+      "px": "1662.46",
+      "avgPx": "1664.2",
+      "accFillSz": "0.002",
+      "state": "filled",
+      "fee": "-0.0033284",
+      "feeCcy": "USDT",
+      "cTime": "1796166906275",
+      "uTime": "1796166906276"
+    },
+    "fills": [
+      {
+        "tradeId": "841312612",
+        "ordId": "4149492266644959233",
+        "instId": "ETH-USDT",
+        "side": "sell",
+        "fillSz": "0.002",
+        "fillPx": "1664.2",
+        "fee": "-0.0033284",
+        "feeCcy": "USDT",
+        "execType": "T",
+        "ts": "1796166906276"
+      }
+    ],
+    "observedPortfolio": {
+      "assignmentId": "okx-eth-primary",
+      "pairId": "eth-spot-ethusdt-short",
+      "asset": "ETH",
+      "venue": "okx-demo",
+      "environment": "AUTHENTICATED_DEMO",
+      "connection": "FRESH",
+      "state": "SHORT_EXCESS",
+      "netQuantity": "-0.002",
+      "netUsdt": "-3.32674",
+      "targetShortQty": "0.994",
+      "targetMismatchQty": "0.002",
+      "matchedPct": "99.799197",
+      "mismatchPct": "0.200803",
+      "drifted": true,
+      "observedAt": 1796166936536,
+      "ageMs": 4,
+      "freshUntil": 1796166945662,
+      "stress": [
+        {
+          "shockPct": "-5",
+          "estimatedDirectionalPnlUsdt": "0.166337"
+        },
+        {
+          "shockPct": "5",
+          "estimatedDirectionalPnlUsdt": "-0.166337"
+        }
+      ],
+      "reason": null,
+      "spotQty": "0.994",
+      "shortQty": "0.996",
+      "refPrice": "1663.37"
+    },
+    "originalDriftEvent": {
+      "id": "okx-eth-primary:1796166907733",
+      "assignmentId": "okx-eth-primary",
+      "pairId": "eth-spot-ethusdt-short",
+      "environment": "AUTHENTICATED_DEMO",
+      "type": "SPOT_CHANGE",
+      "cause": "UNKNOWN_CAUSE",
+      "occurredAt": 1796166907733,
+      "recordedAt": 1796166907738,
+      "spot": {
+        "before": "0.996",
+        "after": "0.994",
+        "delta": "-0.002"
+      },
+      "short": {
+        "before": "0.996",
+        "after": "0.996",
+        "delta": "0"
+      },
+      "beforeRisk": {
+        "assignmentId": "okx-eth-primary",
+        "pairId": "eth-spot-ethusdt-short",
+        "asset": "ETH",
+        "venue": "okx-demo",
+        "environment": "AUTHENTICATED_DEMO",
+        "connection": "FRESH",
+        "state": "BALANCED",
+        "netQuantity": "0",
+        "netUsdt": "0",
+        "targetShortQty": "0.996",
+        "targetMismatchQty": "0",
+        "matchedPct": "100.000000",
+        "mismatchPct": "0.000000",
+        "drifted": false,
+        "observedAt": 1796166905342,
+        "ageMs": 0,
+        "freshUntil": 1796166914181,
+        "stress": [],
+        "reason": null,
+        "spotQty": "0.996",
+        "shortQty": "0.996",
+        "refPrice": "1663.14"
+      },
+      "afterRisk": {
+        "assignmentId": "okx-eth-primary",
+        "pairId": "eth-spot-ethusdt-short",
+        "asset": "ETH",
+        "venue": "okx-demo",
+        "environment": "AUTHENTICATED_DEMO",
+        "connection": "FRESH",
+        "state": "SHORT_EXCESS",
+        "netQuantity": "-0.002",
+        "netUsdt": "-3.32658",
+        "targetShortQty": "0.994",
+        "targetMismatchQty": "0.002",
+        "matchedPct": "99.799197",
+        "mismatchPct": "0.200803",
+        "drifted": true,
+        "observedAt": 1796166907733,
+        "ageMs": 5,
+        "freshUntil": 1796166917071,
+        "stress": [],
+        "reason": null,
+        "spotQty": "0.994",
+        "shortQty": "0.996",
+        "refPrice": "1663.29"
+      },
+      "evidenceIds": [],
+      "explanation": "Account quantities changed without complete matching execution evidence."
+    },
+    "fullEvidence": "v3-okx-demo-controlled-drift.json"
+  },
+  "repair": {
+    "authority": {
+      "venue": "OKX Demo Trading",
+      "instrument": "ETH-USDT-SWAP",
+      "side": "buy",
+      "type": "reduce-only IOC limit",
+      "quantityEth": "0.002",
+      "quantityContracts": "0.02",
+      "operatorPriceCapUsdt": "1675.00"
+    },
+    "proposal": {
+      "id": "c649acdf-9a5a-428e-acf5-2632e41945ef",
+      "assignmentId": "okx-eth-primary",
+      "pairId": "eth-spot-ethusdt-short",
+      "environment": "AUTHENTICATED_DEMO",
+      "action": "REDUCE_SHORT",
+      "createdAt": 1796167401684,
+      "expiresAt": 1796167421684,
+      "observation": {
+        "assignmentId": "okx-eth-primary",
+        "environment": "AUTHENTICATED_DEMO",
+        "spotQty": "0.994",
+        "shortQty": "0.996",
+        "refPrice": "1660.8",
+        "spotObservedAt": 1796167401639,
+        "shortObservedAt": 1796167401635,
+        "priceObservedAt": 1796167400864,
+        "instrumentObservedAt": 1796167401667,
+        "connection": "FRESH",
+        "supported": true
+      },
+      "risk": {
+        "assignmentId": "okx-eth-primary",
+        "pairId": "eth-spot-ethusdt-short",
+        "asset": "ETH",
+        "venue": "okx-demo",
+        "environment": "AUTHENTICATED_DEMO",
+        "connection": "FRESH",
+        "state": "SHORT_EXCESS",
+        "netQuantity": "-0.002",
+        "netUsdt": "-3.3216",
+        "targetShortQty": "0.994",
+        "targetMismatchQty": "0.002",
+        "matchedPct": "99.799197",
+        "mismatchPct": "0.200803",
+        "drifted": true,
+        "observedAt": 1796167401667,
+        "ageMs": 17,
+        "freshUntil": 1796167410864,
+        "stress": [],
+        "reason": null,
+        "spotQty": "0.994",
+        "shortQty": "0.996",
+        "refPrice": "1660.8"
+      },
+      "instrument": {
+        "step": "0.001",
+        "priceStep": "0.01",
+        "minQty": "0.001",
+        "maxMarketQty": "10000000",
+        "minNotional": "0.000000000000000001",
+        "trading": true
+      },
+      "bounds": {
+        "maxBookAgeMs": 2000,
+        "maxSlippageBps": "10",
+        "maxFeeBps": "10",
+        "maxNotionalUsdt": "5000"
+      },
+      "quote": {
+        "symbol": "ETH-USDT-SWAP",
+        "side": "Buy",
+        "reduceOnly": true,
+        "qty": "0.002",
+        "referencePrice": "1660.8",
+        "bestBid": "1659.18",
+        "bestAsk": "1659.86",
+        "midPrice": "1659.52",
+        "averageFillPrice": "1659.86",
+        "worstFillPrice": "1659.86",
+        "grossNotionalUsdt": "3.31972",
+        "estimatedFeeUsdt": "0.00165986",
+        "spreadBps": "4.0976",
+        "slippageBps": "2.0488",
+        "priceBound": "1661.17",
+        "expectedNetQty": "0",
+        "bookObservedAt": 1796167401552,
+        "bookAgeMs": 131,
+        "levelsConsumed": 1
+      }
+    },
+    "venueBandAtConfirm": {
+      "buyLmt": "1677.35",
+      "enabled": true,
+      "instId": "ETH-USDT-SWAP",
+      "instType": "SWAP",
+      "sellLmt": "1644.11",
+      "ts": "1796167404468"
+    },
+    "approval": {
+      "gesture": {
+        "startedAt": 1796167404136,
+        "previewId": "c649acdf-9a5a-428e-acf5-2632e41945ef",
+        "priceBound": "1661.17",
+        "action": "one official simulator tap"
+      },
+      "forwardedAt": 1796167404675
+    },
+    "execution": {
+      "id": "c649acdf-9a5a-428e-acf5-2632e41945ef",
+      "linkId": "plumb2-bdcf602d1a444e1087dd40e1bb2da",
+      "orderId": "4149509008024825857",
+      "state": "VERIFIED",
+      "exchangeStatus": "filled",
+      "fills": [
+        {
+          "id": "3806473679",
+          "qty": "0.002",
+          "price": "1660.82",
+          "at": 1796167405208,
+          "fee": "-0.00166082",
+          "feeCurrency": "USDT"
+        }
+      ],
+      "filledQty": "0.002",
+      "startedAt": 1796167405029,
+      "updatedAt": 1796167407334,
+      "after": {
+        "assignmentId": "okx-eth-primary",
+        "environment": "AUTHENTICATED_DEMO",
+        "spotQty": "0.994",
+        "shortQty": "0.994",
+        "refPrice": "1660.87",
+        "spotObservedAt": 1796167407630,
+        "shortObservedAt": 1796167407655,
+        "priceObservedAt": 1796167407068,
+        "instrumentObservedAt": 1796167407635,
+        "connection": "FRESH",
+        "supported": true
+      },
+      "afterRisk": {
+        "assignmentId": "okx-eth-primary",
+        "pairId": "eth-spot-ethusdt-short",
+        "asset": "ETH",
+        "venue": "okx-demo",
+        "environment": "AUTHENTICATED_DEMO",
+        "connection": "FRESH",
+        "state": "BALANCED",
+        "netQuantity": "0",
+        "netUsdt": "0",
+        "targetShortQty": "0.994",
+        "targetMismatchQty": "0",
+        "matchedPct": "100.000000",
+        "mismatchPct": "0.000000",
+        "drifted": false,
+        "observedAt": 1796167407655,
+        "ageMs": 0,
+        "freshUntil": 1796167417068,
+        "stress": [],
+        "reason": null,
+        "spotQty": "0.994",
+        "shortQty": "0.994",
+        "refPrice": "1660.87"
+      },
+      "note": "Terminal fills and fresh assigned account quantities agree."
+    },
+    "signedOrder": {
+      "ordId": "4149509008024825857",
+      "clOrdId": "p2bdcf602d1a444e1087dd40e1bb2da",
+      "instId": "ETH-USDT-SWAP",
+      "tdMode": "cross",
+      "ordType": "ioc",
+      "side": "buy",
+      "posSide": "net",
+      "reduceOnly": "true",
+      "sz": "0.02",
+      "px": "1661.17",
+      "avgPx": "1660.82",
+      "accFillSz": "0.02",
+      "state": "filled",
+      "fee": "-0.00166082",
+      "feeCcy": "USDT",
+      "cTime": "1796167405207",
+      "uTime": "1796167405208"
+    },
+    "signedFills": [
+      {
+        "tradeId": "3806473679",
+        "ordId": "4149509008024825857",
+        "instId": "ETH-USDT-SWAP",
+        "side": "buy",
+        "posSide": "net",
+        "fillSz": "0.02",
+        "fillPx": "1660.82",
+        "fee": "-0.00166082",
+        "feeCcy": "USDT",
+        "execType": "T",
+        "ts": "1796167405208"
+      }
+    ],
+    "finalAccount": {
+      "observedAt": 1796167443472,
+      "signedReadMs": 562,
+      "mode": {
+        "acctLv": "2",
+        "posMode": "net_mode"
+      },
+      "tradePermission": true,
+      "spotEth": "0.994",
+      "availableSpotEth": "0.994",
+      "shortEth": "0.994",
+      "position": {
+        "instId": "ETH-USDT-SWAP",
+        "pos": "-9.94",
+        "posSide": "net",
+        "mgnMode": "cross",
+        "markPx": "1661.76",
+        "liqPx": "6666.311181267394",
+        "lever": "3",
+        "uTime": "1796167405208"
+      },
+      "openOrders": {
+        "spot": 0,
+        "perpetual": 0
+      },
+      "spotInstrument": {
+        "instId": "ETH-USDT",
+        "state": "live",
+        "minSz": "0.00073",
+        "lotSz": "0.000001",
+        "tickSz": "0.01",
+        "maxLmtSz": "999999999999"
+      },
+      "perpetualInstrument": {
+        "instId": "ETH-USDT-SWAP",
+        "state": "live",
+        "ctVal": "0.1",
+        "ctValCcy": "ETH",
+        "minSz": "0.01",
+        "lotSz": "0.01",
+        "tickSz": "0.01",
+        "maxLmtSz": "100000000"
+      },
+      "book": {
+        "observedAt": 1796167443302,
+        "bestBid": "1662.37",
+        "bestAsk": "1662.38",
+        "bestBidSizeEth": "1.618211"
+      }
+    },
+    "finalPortfolio": {
+      "assignmentId": "okx-eth-primary",
+      "pairId": "eth-spot-ethusdt-short",
+      "asset": "ETH",
+      "venue": "okx-demo",
+      "environment": "AUTHENTICATED_DEMO",
+      "connection": "FRESH",
+      "state": "BALANCED",
+      "netQuantity": "0",
+      "netUsdt": "0",
+      "targetShortQty": "0.994",
+      "targetMismatchQty": "0",
+      "matchedPct": "100.000000",
+      "mismatchPct": "0.000000",
+      "drifted": false,
+      "observedAt": 1796167443469,
+      "ageMs": 0,
+      "freshUntil": 1796167452462,
+      "stress": [
+        {
+          "shockPct": "-5",
+          "estimatedDirectionalPnlUsdt": "0"
+        },
+        {
+          "shockPct": "5",
+          "estimatedDirectionalPnlUsdt": "0"
+        }
+      ],
+      "reason": null,
+      "spotQty": "0.994",
+      "shortQty": "0.994",
+      "refPrice": "1661.61"
+    },
+    "finalRisk": {
+      "relationshipId": "okx-eth-primary",
+      "asset": "ETH",
+      "observedAt": 1796167443242,
+      "directional": {
+        "netBase": "0",
+        "netQuote": "0",
+        "targetShortBase": "0.994",
+        "mismatchBase": "0",
+        "matchPct": "100.00"
+      },
+      "basis": {
+        "status": "AVAILABLE",
+        "absoluteQuote": "-0.99",
+        "pct": "-0.059545",
+        "reason": null
+      },
+      "funding": {
+        "status": "AVAILABLE",
+        "rate": "0.000094790031435",
+        "intervalHours": 8,
+        "estimatedPaymentQuote": "0.1565590397479140879",
+        "kind": "CURRENT",
+        "reason": null
+      },
+      "liquidation": {
+        "status": "AVAILABLE",
+        "distancePct": "301.1597",
+        "marginMode": "CROSS",
+        "reason": "Venue-provided cross/portfolio liquidation value; not recomputed as isolated margin."
+      },
+      "stresses": [
+        {
+          "shockPct": "-5",
+          "directionalPnlQuote": "0"
+        },
+        {
+          "shockPct": "5",
+          "directionalPnlQuote": "0"
+        }
+      ],
+      "reasons": []
+    },
+    "derivativeDriftEvent": {
+      "id": "okx-eth-primary:1796167407136",
+      "assignmentId": "okx-eth-primary",
+      "pairId": "eth-spot-ethusdt-short",
+      "environment": "AUTHENTICATED_DEMO",
+      "type": "SHORT_CHANGE",
+      "cause": "VERIFIED_DERIVATIVE_EXECUTION",
+      "occurredAt": 1796167407136,
+      "recordedAt": 1796167407145,
+      "spot": {
+        "before": "0.994",
+        "after": "0.994",
+        "delta": "0"
+      },
+      "short": {
+        "before": "0.996",
+        "after": "0.994",
+        "delta": "-0.002"
+      },
+      "beforeRisk": {
+        "assignmentId": "okx-eth-primary",
+        "pairId": "eth-spot-ethusdt-short",
+        "asset": "ETH",
+        "venue": "okx-demo",
+        "environment": "AUTHENTICATED_DEMO",
+        "connection": "FRESH",
+        "state": "SHORT_EXCESS",
+        "netQuantity": "-0.002",
+        "netUsdt": "-3.3216",
+        "targetShortQty": "0.994",
+        "targetMismatchQty": "0.002",
+        "matchedPct": "99.799197",
+        "mismatchPct": "0.200803",
+        "drifted": true,
+        "observedAt": 1796167404559,
+        "ageMs": 0,
+        "freshUntil": 1796167413363,
+        "stress": [],
+        "reason": null,
+        "spotQty": "0.994",
+        "shortQty": "0.996",
+        "refPrice": "1660.8"
+      },
+      "afterRisk": {
+        "assignmentId": "okx-eth-primary",
+        "pairId": "eth-spot-ethusdt-short",
+        "asset": "ETH",
+        "venue": "okx-demo",
+        "environment": "AUTHENTICATED_DEMO",
+        "connection": "FRESH",
+        "state": "BALANCED",
+        "netQuantity": "0",
+        "netUsdt": "0",
+        "targetShortQty": "0.994",
+        "targetMismatchQty": "0",
+        "matchedPct": "100.000000",
+        "mismatchPct": "0.000000",
+        "drifted": false,
+        "observedAt": 1796167407136,
+        "ageMs": 9,
+        "freshUntil": 1796167416072,
+        "stress": [],
+        "reason": null,
+        "spotQty": "0.994",
+        "shortQty": "0.994",
+        "refPrice": "1660.82"
+      },
+      "evidenceIds": [
+        "swap-3806473679"
+      ],
+      "explanation": "The short quantity change matches authenticated execution evidence."
+    },
+    "simulator": {
+      "defaultCancel": {
+        "capturedAt": 1796167402558,
+        "text": "DEMO PORTFOLIO\n\n> CANCEL\n\nBuy 0,002 ETH\n\nMax 1661.17 USDT - 20s\nSwipe confirm / Tap cancel\n"
+      },
+      "armed": {
+        "capturedAt": 1796167403584,
+        "text": "DEMO PORTFOLIO\n\n> CONFIRM DEMO REPAIR\n\nBuy 0,002 ETH |\nMax 1661.17 USDT - 19s\n\nTap submit / Swipe cancel\n"
+      },
+      "verified": {
+        "capturedAt": 1796167407863,
+        "text": "DEMO PORTFOLIO\n\nVERIFIED\n\n0,002 / 0.002 filled\n\nTerminal fills and fresh assigned account quantities l\nTap return / See companion\n"
+      }
+    },
+    "timings": {
+      "simulatorConfirmationToVerifiedFrameMs": 3727,
+      "confirmationToPlumbTerminalRecordMs": 3198,
+      "confirmationToControllerResponseMs": 2216,
+      "signedIndependentBatchMs": 569,
+      "orderLookupMs": 567,
+      "fillLookupMs": 473,
+      "accountReadMs": 562
+    }
+  },
+  "finalRadar": {
+    "capturedAt": 1796167483672,
+    "text": "DEMO PORTFOLIO\n\nRISK RADAR 1/1\n\nETH 100% MATCHED\nBALANCED\n\nTap inspect / Swipe next\n"
+  },
+  "finalDetail": {
+    "capturedAt": 1796167484024,
+    "text": "DEMO PORTFOLIO\n\nETH BALANCED\n\nSPOT +0,.994 / SHORT -0.994\n\n-5% directional estimate 0 USDT\nDouble-tap back / See companion\n"
+  },
+  "audit": {
+    "valid": true,
+    "head": "de8af66f78e044ab1a372f320c080bafb0a1c04a629b873873328b0d7f8bd7b2",
+    "count": 296
+  },
+  "cleanup": {
+    "at": 1796167511088,
+    "bybitWrites": false,
+    "okxWrites": false,
+    "temporaryGrant": "removed with isolated process",
+    "verificationServices": "stopped",
+    "temporaryUnlock": "removed",
+    "approvalMarkers": "removed",
+    "consumedRepairGrants": 1,
+    "postShutdownSignedRead": {
+      "observedAt": 1796167724631,
+      "spotEth": "0.994",
+      "shortEth": "0.994",
+      "openOrders": {
+        "spot": 0,
+        "perpetual": 0
+      },
+      "readMs": 467
+    }
+  },
+  "recording": {
+    "file": "v3-okx-demo-authenticated-recovery.mp4",
+    "durationSeconds": 895.25,
+    "frames": 3581,
+    "frameRate": 4,
+    "sha256": "28073d6aaa0ce5a27fb69cb13302832f8fbdfee3d2ba6b6a307ad181c3d9e6e4"
+  }
+}

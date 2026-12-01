@@ -21,7 +21,7 @@ export const VENUE_CAPABILITIES: readonly VenueCapability[] = Object.freeze([
   { venue: 'OKX', publicMarketData: 'VERIFIED_DEMO', authenticatedReads: 'VERIFIED_DEMO', spotExecution: 'VERIFIED_DEMO',
     derivativesExecution: 'VERIFIED_DEMO', reduceOnly: 'VERIFIED_DEMO', funding: 'VERIFIED_DEMO', liquidation: 'VERIFIED_DEMO',
     fillReconciliation: 'VERIFIED_DEMO', sandbox: 'OKX Demo Trading',
-    evidence: 'docs/evidence/okx-run.json and docs/evidence/v3-final-readonly.json' },
+    evidence: 'docs/evidence/okx-run.json, docs/evidence/v3-final-readonly.json and docs/evidence/v3-okx-demo-recovery.json' },
   { venue: 'Binance', publicMarketData: 'UNAVAILABLE', authenticatedReads: 'UNAVAILABLE', spotExecution: 'UNAVAILABLE',
     derivativesExecution: 'UNAVAILABLE', reduceOnly: 'UNAVAILABLE', funding: 'UNAVAILABLE', liquidation: 'UNAVAILABLE',
     fillReconciliation: 'UNAVAILABLE', sandbox: 'Not integrated', evidence: 'No PLUMB adapter or authenticated evidence.' },

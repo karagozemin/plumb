@@ -2,13 +2,13 @@
 
 Status date: 2026-12-01. Prepared on `v3-development` before the authorized source consolidation into `main`. The stable `v1.1.0` and `v2.0.0` tags and their historical evidence remain preserved; no `v3.0.0` release or production promotion is claimed.
 
-After this verification snapshot, the [v3.0.0 GitHub release](https://github.com/karagozemin/plumb/releases/tag/v3.0.0) published the offline Even Hub package and film. The external verification limits below still apply.
+After this verification snapshot, the v3.0.0 release published the offline Even Hub package and film. The release-candidate measurements below retain their original scope. [v3.0.0 GitHub release](https://github.com/karagozemin/plumb/releases/tag/v3.0.0)
 
 On 2 December 2026, `main` verified a fresh authenticated OKX Demo ETH baseline and a 30-entry read-only audit export. The official simulator's glasses display remained at **Waiting for data** and **Repairs paused** while the companion showed the signed portfolio. The run stopped before the controlled disruption. [Follow-up report and continuous recording](V3-OKX-DEMO-VERIFICATION.md)
 
-The readiness fix subsequently verified the signed ETH baseline in the companion and official simulator, with 0.996 ETH on each leg. Following a rejected price-band attempt, a separately approved sale filled 0.002 ETH at 1,664.20 USDT. PLUMB detected the resulting net short and displayed the repair proposal in the official simulator. The corrective order is awaiting separate approval. [Root cause, test coverage and signed reconciliation](V3-OKX-SIMULATOR-READINESS.md)
+The readiness fix subsequently verified the signed ETH baseline in the companion and official simulator, with 0.996 ETH on each leg. Following a rejected price-band attempt, a separately approved sale filled 0.002 ETH at 1,664.20 USDT. After separate authorization, the official simulator approved the 0.002 ETH reduce-only repair. Signed order and fill evidence reconciled the account to 0.994 ETH per leg, zero residual, and a verified 296-entry SHA-256 audit chain. [Completed recovery and recording](V3-OKX-DEMO-RECOVERY.md) · [Readiness regression coverage](V3-OKX-SIMULATOR-READINESS.md)
 
-## Verified locally
+## Release-candidate checks
 
 | Gate | Result |
 |---|---|
@@ -47,7 +47,7 @@ An end-to-end simulator microphone attempt did not produce reliable audio input 
 - Audit entries use canonical append-only SHA-256 chaining with an independent verifier and idempotently project risk, drift, previews, authorization, durable submission identity, exchange state, fills and final account observations.
 - Telegram Sentinel is notification/inspection only and has no execution authorization path.
 
-## Deferred external verification
+## External verification deferred at release-candidate consolidation
 
 1. Rotate the still-matching Bybit Demo credentials before any authenticated Bybit operation.
 2. Perform a physical G2 microphone/gesture run and record the source honestly as `G2_MIC`.
@@ -56,7 +56,7 @@ An end-to-end simulator microphone attempt did not produce reliable audio input 
 
 The operator explicitly deferred items 1, 3 and 4 from main consolidation on 1 December 2026. This waiver permits a source merge only; it does not change their verification status and does not authorize tagging, deployment or an exchange write.
 
-No Demo exchange write was submitted while producing this verification record.
+The 1 December release-candidate verification was read-only. The 2 December recovery later completed the OKX Demo authorization and reconciliation described above.
 
 ## Final read-only verification update
 
