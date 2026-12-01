@@ -6,8 +6,8 @@ Final master
   Duration              00:02:55.000
   Picture               H.264, 1920 × 1080, 16:9, 30 FPS, 5,250 frames
   Sound                 AAC stereo, 48 kHz
-  Size                  7,581,670 bytes
-  SHA-256               49a2b5629451d0c69252341528240716e89c885cdc2f71a1a1ca311ae64e07bf
+  Size                  7,564,718 bytes
+  SHA-256               b54582e6d3615f615f118de15947064ef76531633e0b441d8d2ebe9859ed9f5a
 
 Verification performed
   FFprobe confirmed the media streams. FFmpeg decoded the complete master through EOF
@@ -33,7 +33,9 @@ Verification performed
   112 of 112 tests. The main CI run is 46546628789.
 
 Publication
-  Release-ready master at docs/evidence/v3-film/plumb-v3-demo.mp4. The latest
-  tagged GitHub release was v2.0.0 at verification time. Physical G2 hardware and external Telegram delivery remain
-  unverified. Only the final master includes the operator voice excerpts. The
-  unedited WAVs and local capture intermediates are private production files.
+  The master is available in the v3.0.0 release and at
+  docs/evidence/v3-film/plumb-v3-demo.mp4. The title and availability cards
+  were refreshed. The AAC stream and SRT match the verified master byte
+  for byte, and FFmpeg decoded the refreshed film through EOF.
+  Physical G2 hardware and external Telegram delivery remain unverified.
+  Raw audio and production intermediates remain private.

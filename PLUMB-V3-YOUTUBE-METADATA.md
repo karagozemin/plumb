@@ -8,14 +8,14 @@ PLUMB 3.0 — Wearable Risk Intelligence for Even Realities G2 | Product Demo
 
 PLUMB monitors the financial relationship between spot assets and perpetual hedges, then surfaces drift, funding, basis, liquidation context and repair options through an Even Realities G2 interface.
 
-This 2:55 film demonstrates the subsequent PLUMB 3.0 development release candidate: genuine official Even Hub Simulator interaction, two MacBook-microphone commands transcribed locally, authenticated OKX Demo read-only risk observations, deliberate Paper repair authorization, durable reconciliation, and archived authenticated Bybit V1.1 and OKX V2.0 Demo evidence.
+This 2:55 film demonstrates PLUMB 3.0 using the official Even Hub Simulator, two locally transcribed MacBook microphone commands, authenticated OKX Demo read-only observations, and a human-approved Paper repair. It also includes authenticated Bybit V1.1 and OKX V2.0 Demo evidence.
 
 Every environment is labeled. Paper scenarios are not exchange executions. Historical records are not presented as fresh V3 trades. Physical G2 hardware and Telegram delivery remain explicitly unverified. All exchange executions shown used simulated Demo funds.
 
 - Product: https://plumb-g2.vercel.app/
 - Source and verification evidence: https://github.com/karagozemin/plumb
 
-PLUMB 3.0 builds on the original competition submission. The film was recorded during release-candidate verification. Get the tagged package and film assets from the [PLUMB 3.0 release](https://github.com/karagozemin/plumb/releases/tag/v3.0.0).
+Get the tagged package and film assets from the [PLUMB 3.0 release](https://github.com/karagozemin/plumb/releases/tag/v3.0.0).
 
 ## Chapters
 

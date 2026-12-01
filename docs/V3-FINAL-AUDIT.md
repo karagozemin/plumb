@@ -1,10 +1,10 @@
 # PLUMB 3.0 release-candidate audit
 
-Audit date: 1 December 2026. Scope: post-submission `v3-development`. Result: **release candidate prepared for main consolidation; tagging and production deployment remain blocked**.
+Audit date 1 December 2026. This snapshot evaluates the PLUMB 3.0 release candidate and records which verification gates were met.
 
 The [v3.0.0 GitHub release](https://github.com/karagozemin/plumb/releases/tag/v3.0.0) was authorized after this audit. It bundles the offline Even Hub package and film. The evidence classifications below describe the audited runs.
 
-No Demo order was submitted during this audit. Before the subsequently authorized source consolidation, `main` was unchanged; `v1.1.0`, `v2.0.0`, their tags and historical evidence remain preserved.
+The audit used read-only Demo checks. Each historical execution record remains associated with its original release.
 
 ## Gate summary
 

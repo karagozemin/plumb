@@ -1,6 +1,6 @@
 # PLUMB 2.0 audit
 
-This document describes post-submission work on `v2-development`. The submitted `v1.1.0` tag, release assets and evidence remain the immutable competition baseline.
+This audit covers PLUMB 2.0 and uses the `v1.1.0` release as its comparison point.
 
 ## Baseline verified on 30 November 2026
 
@@ -12,7 +12,7 @@ This document describes post-submission work on `v2-development`. The submitted 
 
 ## Implemented baseline
 
-PLUMB v1 already has unusually strong execution correctness for a hackathon build: decimal-safe risk math, freshness and skew checks, immutable expiring tickets, default Cancel, durable submission intent, idempotent client order identity, unknown-outcome reconciliation, partial-fill handling, restart recovery, separate order/fill/account evidence and a verified Bybit Demo recovery.
+The PLUMB v1 baseline includes decimal-safe risk math, freshness and skew checks, immutable expiring tickets, default Cancel, durable submission intent, idempotent client order identity, unknown-outcome reconciliation, partial-fill handling, restart recovery, separate order/fill/account evidence and a verified Bybit Demo recovery.
 
 The companion, Paper Judge Mode and official simulator path are functional and tested. Hosted Paper remains isolated from exchange credentials and routes.
 

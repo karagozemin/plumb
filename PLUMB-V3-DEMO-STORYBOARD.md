@@ -16,4 +16,4 @@ The final film runs 2:55 at 1920×1080, 30 FPS, with H.264 video and AAC audio. 
 | 02:17–02:30 | Public OKX V2.0 evidence record | Archived `ETH-USDT-SWAP` order `4143910065639419905`, reduce-only `0.004 ETH`, `1660.87 USDT`, final `0.996/0.996 ETH` | Narration |
 | 02:30–02:38 | Actual GitHub Actions run on main | Merge commit `0940757`, successful Verify PLUMB workflow | Narration |
 | 02:38–02:45 | Actual ambiguous-outcome Judge scenario and audit evidence | No-blind-retry behavior, 112 tests, ten scenarios, eleven-entry hash chain | Narration |
-| 02:45–02:55 | PLUMB emblem plus verified Paper recovery | Accurate availability: source on main; `v3.0.0` not published; physical G2 not tested | Closing narration |
+| 02:45–02:55 | PLUMB emblem plus verified Paper recovery | Source on `main`, GitHub release `v3.0.0` and the physical G2 verification status | Closing narration |

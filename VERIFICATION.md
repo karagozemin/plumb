@@ -1,6 +1,6 @@
 # Verification log
 
-> The original results below belong to the preserved `v1.1.0` submission. Post-submission V2 checks are recorded separately and do not rewrite that evidence.
+> These results cover `v1.1.0`. [V2 verification](docs/V2-AUDIT.md) and [V3 verification](docs/V3-VERIFICATION.md) have separate records.
 
 ## V2 development verification — 30 November 2026
 

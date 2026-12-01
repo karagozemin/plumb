@@ -1,11 +1,11 @@
 # PLUMB 2.0 implementation tracker
 
-All work in this file is post-submission and belongs on `v2-development`. Do not rewrite `v1.1.0` evidence.
+Implementation checklist for PLUMB 2.0. The `v1.1.0` evidence remains archived under its release.
 
 ## Phase 0 — audit and preservation
 
 - [x] Preserve and fetch the `v1.1.0` baseline tag.
-- [x] Create `v2-development` from the clean submitted main branch.
+- [x] Create `v2-development` from the clean `main` branch.
 - [x] Run baseline tests, strict type checking, production build and hosted build.
 - [x] Check disk availability and avoid heavyweight dependencies.
 - [x] Audit Sōba, Glask and Eyeline from their public repositories.

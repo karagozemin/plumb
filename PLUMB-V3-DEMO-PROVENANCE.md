@@ -1,6 +1,6 @@
 # PLUMB 3.0 demo provenance
 
-Status date 1 December 2026. The V1.1 archive documents the original competition baseline. V2.0 and the V3 release candidate are subsequent development milestones.
+Status date 1 December 2026. This record identifies the software versions, environments and evidence featured in the PLUMB 3.0 film.
 
 | Scene | Mode label | Source | Verification boundary |
 |---|---|---|---|
@@ -12,7 +12,7 @@ Status date 1 December 2026. The V1.1 archive documents the original competition
 | Bybit evidence | `ARCHIVED VERIFIED EXCHANGE EVIDENCE · V1.1` | `docs/evidence/bybit-run.json`, official simulator frames and `plumb-bybit-recap.mp4` | Historical Bybit Demo recovery; not presented as a fresh V3 execution |
 | OKX evidence | `ARCHIVED VERIFIED EXCHANGE EVIDENCE · V2.0` | Public `docs/evidence/okx-run.json` on GitHub main | Historical OKX Demo repair: order `4143910065639419905`, `0.004 ETH`, `1660.87 USDT`, final `0.996/0.996 ETH`; not a fresh V3 execution |
 | Engineering | `INDEPENDENTLY REPRODUCIBLE SOFTWARE EVIDENCE` | Main CI run `46546628789`, 112-test suite, ten Judge scenarios and independently verified eleven-entry SHA-256 chain | CI verifies software/package artifacts. The local hash chain is tamper-evident, not third-party attestation |
-| Closing | `SOURCE ON MAIN · RELEASE-READY ASSET` | Merge commit `0940757`, current emblem and verified Paper state | The closing slate shows the release status at recording time. |
+| Closing | `SOURCE ON MAIN · GITHUB RELEASE V3.0.0` | Merge commit `0940757`, current emblem and verified Paper state | The slate links viewers to the source and hosted Paper demo. |
 
 ## Explicit non-claims
 

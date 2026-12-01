@@ -4,7 +4,7 @@
 
 # PLUMB 2.0 architecture
 
-PLUMB 2.0 extends the verified v1 execution core into an explicitly assigned multi-hedge risk system. This document describes post-submission work on `v2-development`; the [`v1.1.0`](https://github.com/karagozemin/plumb/releases/tag/v1.1.0) release and its evidence remain the competition baseline.
+PLUMB 2.0 extends the verified v1 execution core into a risk system with explicit hedge assignments. The [`v1.1.0`](https://github.com/karagozemin/plumb/releases/tag/v1.1.0) release contains the earlier single-hedge implementation and its verification evidence.
 
 [← README](../README.md) · [V2 audit](V2-AUDIT.md) · [V2 tracker](../V2-TASKS.md) · [v1 architecture](ARCHITECTURE.md)
 

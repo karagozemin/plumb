@@ -95,7 +95,7 @@ function fullSlide(image, label, title, summary, facts = [], foot = '', glasses 
   return `<main class="frame"><div class="evidence${glasses ? ' glasses' : ''}"><img src="${image}"></div>
     <div class="brand"><img src="${emblem}">PLUMB</div><section class="copy"><span class="label">${escape(label)}</span>
     <h1>${escape(title)}</h1><p>${escape(summary)}</p><div class="facts">${facts.map(fact => `<div class="fact">${escape(fact)}</div>`).join('')}</div></section>
-    <footer class="foot"><span>${escape(foot)}</span><span>PLUMB 3.0 · SUBSEQUENT DEVELOPMENT DEMO</span></footer></main>`;
+    <footer class="foot"><span>${escape(foot)}</span><span>PLUMB 3.0 · PRODUCT DEMO</span></footer></main>`;
 }
 
 function sourceImage(file, crop) {
@@ -162,7 +162,7 @@ for (const [index, command] of (voice?.commands ?? []).entries()) {
 await render('scene-close', `<main class="frame"><img class="source" src="${image.restored}"><div class="shade"></div><div class="brand"><img src="${emblem}">PLUMB</div>
   <section class="copy"><span class="label">WEARABLE RISK INTELLIGENCE</span><h1>Nothing moved.<br>Your risk did.</h1>
   <p>Designed for Even Realities G2.</p><div class="facts"><div class="fact">PAPER DEMO · plumb-g2.vercel.app</div><div class="fact">V3 SOURCE · github.com/karagozemin/plumb</div></div></section>
-  <footer class="foot"><span>SOURCE ON MAIN · V3.0.0 NOT PUBLISHED</span><span>PHYSICAL G2 HARDWARE · NOT TESTED</span></footer></main>`);
+  <footer class="foot"><span>SOURCE ON MAIN · GITHUB RELEASE V3.0.0</span><span>PHYSICAL G2 HARDWARE · NOT TESTED</span></footer></main>`);
 await render('thumbnail', `<main class="thumb"><img class="source" src="${image.alert}"><div class="shade"></div><div class="brand"><img src="${emblem}">PLUMB 3.0</div>
   <h1>Nothing moved.<br><em>Your risk did.</em></h1><div class="meta">WEARABLE RISK INTELLIGENCE · EVEN REALITIES G2</div><div class="badge">PRODUCT DEMO · 2:55</div></main>`);
 await copyFile(join(work, 'thumbnail.png'), join(release, 'plumb-v3-demo-thumbnail.png'));

@@ -171,7 +171,7 @@ Open [127.0.0.1:5173](http://127.0.0.1:5173). With the app still running, use `n
 
 ## Release history and license
 
-- [V1.1.0](https://github.com/karagozemin/plumb/releases/tag/v1.1.0) preserves the original **Heads Up Even Realities Hackathon** submission for the Exchanges & Stocks track. The core app, Even Hub integration and Bybit Demo proof were built during the 23–29 November 2026 build week. [Submission copy](docs/DORAHACKS.md)
+- [V1.1.0](https://github.com/karagozemin/plumb/releases/tag/v1.1.0) includes the core app, Even Hub integration and verified Bybit Demo recovery. [Heads Up Even Realities Hackathon entry](docs/DORAHACKS.md)
 - [V2.0.0](https://github.com/karagozemin/plumb/releases/tag/v2.0.0) adds multi-hedge monitoring, bounded bidirectional repair and the documented OKX Demo recovery.
 - [V3.0.0](https://github.com/karagozemin/plumb/releases/tag/v3.0.0) adds voice inspection, cross-venue ownership and risk views, repair comparison, audit history and ten Judge Mode scenarios. The release contains the verified film, offline Even Hub package and checksums.
 
