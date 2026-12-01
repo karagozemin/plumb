@@ -35,7 +35,17 @@
   <a href="https://github.com/karagozemin/plumb/releases/download/v3.0.0/plumb-v3-demo.mp4"><img src="docs/evidence/v3-film/plumb-v3-demo-thumbnail.png" alt="Play the PLUMB 3.0 film featuring the current Risk Radar and official Even Hub Simulator" width="720"></a>
 </p>
 
-**BTC · ETH · SOL** on **Bybit Demo and OKX Demo** · **10 Paper scenarios** · **Local whisper.cpp speech recognition**
+## Engineering at a glance
+
+| Capability | What the evidence shows |
+| --- | --- |
+| Exchange execution | Authenticated, reconciled recoveries on **Bybit Demo (BTC)** and **OKX Demo (ETH)**. [Execution records](#authenticated-demo-recovery-milestones) |
+| Official Even Hub Simulator | Glance, tap, swipe, default Cancel, deliberate confirmation and a verified Paper receipt. [Simulator record](docs/evidence/v3-rc-simulator/paper-run.json) |
+| Local voice recognition | **Five spoken commands** from a MacBook Air microphone, transcribed with whisper.cpp. [Voice record](docs/evidence/v3-voice-run.json) |
+| Risk and execution engine | **112 passing tests** across the software, including risk calculations and execution safeguards. [Release CI](https://github.com/karagozemin/plumb/actions/runs/46672858878) |
+| Cross-venue modeling | Bybit spot and OKX perpetual legs modeled together in Paper Mode. [Cross-venue scenario](docs/evidence/v3-gallery/cross-venue.webp) |
+| Interactive Judge Mode | **Ten Paper scenarios** covering risk, repair and failure handling. [Try PLUMB](https://plumb-g2.vercel.app/) |
+| Audit integrity | An independent CLI check verified an **eleven-entry SHA-256 chain**. [Read-only verification record](docs/evidence/v3-final-readonly.json) |
 
 ## A flat price can hide a broken hedge
 
@@ -44,6 +54,27 @@ In Paper Mode, sell **0.040 BTC** from a hedge that starts with **0.100 BTC spot
 ![Paper browser preview reporting a spot sale, 60% quantity match and a 4,000 USDT net short](docs/evidence/v3-gallery/paper-drift.webp)
 
 PLUMB identifies the changed spot leg, previews a **0.040 BTC** reduce-only buy, and opens approval on **Cancel**. After deliberate confirmation, it checks the Paper fill and refreshed balances. Both legs settle at **0.060 BTC** with zero net exposure. [Official simulator receipt](docs/evidence/v3-gallery/g2-receipt.webp)
+
+### Product workflow
+
+```mermaid
+flowchart TD
+  A["Assigned spot and perpetual positions"] --> B["Detect drift and diagnose the change"]
+  B --> C["Compare repairs and review on G2"]
+  C --> D["Human confirms one bounded order"]
+  D --> E["Submit and verify orders, fills and balances"]
+```
+
+## Why Even Realities G2?
+
+When looking away from a terminal, a trader can see which hedge changed, how much exposure it created and whether it needs attention. The active Even Hub app uses the **576 × 288** display for that decision. Tap for detail, swipe to navigate or deliberately select **Confirm**, and tap again to submit. The companion handles configuration, order-book detail and receipts.
+
+| What to evaluate | What PLUMB shows |
+| --- | --- |
+| Glanceable display | Signed exposure and hedge alignment at the point of drift |
+| Voice and gestures | A spoken question can inspect risk or prepare a proposal. Approval takes a separate gesture. |
+| Read and write workflow | A bounded Paper repair with distinct confirmation and reconciliation states |
+| Safety and traceability | Default Cancel, one submission identity and a receipt backed by fill and balance evidence |
 
 ## Try PLUMB in 60 seconds
 
@@ -80,9 +111,7 @@ Rank BTC, ETH and SOL relationships by severity, freshness and signed exposure. 
 
 A quantity match still leaves carry and margin risk. PLUMB reports **funding, spot/perpetual basis, venue-provided liquidation context and directional stress** separately. It uses timestamp and source checks before combining observations. The [signed OKX Demo record](docs/evidence/v3-final-readonly.json) contains the values and source qualifications for the ETH read-only verification.
 
-### Voice inspection on a glanceable display
-
-The active Even Hub app puts exceptions on a **576 × 288** lens. Swipe through assigned hedges and tap to inspect an alert or review a proposal. The companion handles configuration, the order book and detailed receipts.
+### Voice inspection
 
 Ask “What is my biggest risk?”, “Why did my hedge break?” or “Show funding costs.” The local Whisper run verified five commands from a MacBook Air microphone, including repair comparison and preparation. The typed fallback uses the same constrained intents. Voice can inspect and prepare proposals. Approval requires a separate deliberate human action. [Voice transcripts and intent evidence](docs/evidence/v3-voice-run.json)
 
@@ -145,6 +174,10 @@ This diagram shows the local Demo path. Hosted Paper and the offline Even Hub pa
 ### Execution safeguards
 
 Paper and Demo venues are isolated. Authenticated writes require the appropriate venue switch, an exact one-use grant and a deliberate confirmation on a server-owned ticket. **Cancel** is the default. Tickets expire after 20 seconds and revalidation checks fresh account state, ownership, precision, price and costs. The server writes intent before submission. Terminal partial fills keep their residual, and an ambiguous result keeps the write locked pending reconciliation. An acknowledgement alone cannot mark a repair verified. [Safety model](docs/SAFETY.md)
+
+## Who it could serve
+
+Market-neutral traders, treasury teams and risk operators can have spot inventory and a short spread across accounts. PLUMB's proposed use is to surface a change in that relationship and give the operator a documented way to inspect it, review a correction and check the result. The demos cover Paper and exchange Demo environments.
 
 ## Run locally
 
