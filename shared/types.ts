@@ -12,6 +12,7 @@ export type ExecutionState = 'SUBMITTING' | 'ACCEPTED' | 'VERIFYING' | 'PARTIAL'
 
 export interface Instrument {
   step: string;
+  priceStep?: string;
   minQty: string;
   maxMarketQty: string;
   minNotional: string;

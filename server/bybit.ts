@@ -4,6 +4,13 @@ import { PAIR, PlumbError, SYMBOL } from '../shared/types.ts';
 import type { VenueAdapter } from '../shared/adapter.ts';
 import type { Fill, Instrument, OrderEvidence, OrderState, Snapshot } from '../shared/types.ts';
 import type { PaperPrice } from '../shared/paper.ts';
+import { definition } from '../shared/registry.ts';
+import type { HedgeAsset, HedgeAssignment, HedgeDefinition } from '../shared/registry.ts';
+import type { AuthenticatedHedgeRead } from '../shared/portfolio.ts';
+import type { AccountExecutionEvidence } from '../shared/events.ts';
+import { quoteReduceShort, quoteReduceSpot } from '../shared/liquidity.ts';
+import type { ExecutionBounds, OrderBook, ReduceShortQuote, ReduceSpotQuote } from '../shared/liquidity.ts';
+import { measureAssignedHedge } from '../shared/portfolio.ts';
 
 export const DEMO_HOST = 'https://api-demo.bybit.com';
 const PUBLIC_HOST = 'https://api.bybit.com';
@@ -66,8 +73,8 @@ function isPositionPlaceholder(row: ObjectValue, symbol: string, earlier: Object
     earlier.some(position => position.symbol === symbol && position.positionIdx === 0);
 }
 
-function sameSymbol(row: ObjectValue): void {
-  if (row.symbol !== SYMBOL) invalid();
+function sameSymbol(row: ObjectValue, symbol = SYMBOL): void {
+  if (row.symbol !== symbol) invalid();
 }
 
 function withoutLiabilities(coin: ObjectValue): boolean {
@@ -75,60 +82,79 @@ function withoutLiabilities(coin: ObjectValue): boolean {
     .every(value => new D(value).isZero());
 }
 
-export function wallet(result: ObjectValue): string {
+export function wallet(result: ObjectValue, asset: HedgeAsset = 'BTC'): string {
   const [account, ...other] = rows(result);
   if (!account || other.length || account.accountType !== 'UNIFIED' || !Array.isArray(account.coin)) return invalid();
   let spot: string | null = null;
   for (const entry of account.coin) {
     const coin = object(entry);
     if (!withoutLiabilities(coin)) unsupported('The Unified account reports borrowing or accrued interest.');
-    if (text(coin.coin) !== 'BTC') continue;
+    if (text(coin.coin) !== asset) continue;
     if (spot !== null) return invalid();
     spot = decimal(coin.walletBalance, true);
     const restricted = !new D(decimal(coin.locked)).isZero() || !new D(decimal(coin.spotHedgingQty)).isZero();
     if (typeof coin.marginCollateral !== 'boolean' || typeof coin.collateralSwitch !== 'boolean') return invalid();
     if (restricted || new D(spot).lt(0) || (new D(spot).gt(0) && coin.marginCollateral && coin.collateralSwitch)) {
-      unsupported('BTC is locked, pledged, enabled as collateral, or held as a negative balance.');
+      unsupported(`${asset} is locked, pledged, enabled as collateral, or held as a negative balance.`);
     }
   }
   // A validated unfiltered Unified wallet omits assets with zero equity and liabilities.
   return spot ?? '0';
 }
 
-export function shortPosition(result: ObjectValue): string {
+export function shortPosition(result: ObjectValue, symbol = SYMBOL): string {
   const list = rows(result, 'linear');
   complete(result);
-  if (list.length > 1) unsupported('Only one-way BTCUSDT perpetual positions are supported.');
+  if (list.length > 1) unsupported(`Only one-way ${symbol} perpetual positions are supported.`);
   const row = list[0];
   if (!row) return '0';
-  sameSymbol(row);
+  sameSymbol(row, symbol);
   if (!Number.isInteger(row.positionIdx)) return invalid();
-  if (row.positionIdx !== 0) unsupported('Switch BTCUSDT to one-way position mode.');
+  if (row.positionIdx !== 0) unsupported(`Switch ${symbol} to one-way position mode.`);
   const size = decimal(row.size);
   const side = text(row.side);
   if (new D(size).isZero() && (side === '' || side === 'None')) return '0';
   if (new D(size).isZero()) return invalid();
   if (side !== 'Sell' || row.positionStatus !== 'Normal' || row.isReduceOnly === true) {
-    unsupported('PLUMB requires a normal one-way BTCUSDT short.');
+    unsupported(`PLUMB requires a normal one-way ${symbol} short.`);
   }
   return size;
 }
 
-export function instrument(result: ObjectValue): Instrument {
+export function instrument(result: ObjectValue, pair: HedgeDefinition = definition(PAIR)): Instrument {
   const list = rows(result, 'linear');
   if (list.length !== 1) return invalid();
   const row = list[0]!;
-  sameSymbol(row);
+  sameSymbol(row, pair.shortSymbol);
   const lot = object(row.lotSizeFilter);
-  if (row.contractType !== 'LinearPerpetual' || row.baseCoin !== 'BTC' ||
-      row.quoteCoin !== 'USDT' || row.settleCoin !== 'USDT' || row.status !== 'Trading') {
-    unsupported('BTCUSDT is outside the supported trading instrument configuration.');
+  const price = object(row.priceFilter);
+  if (row.contractType !== 'LinearPerpetual' || row.baseCoin !== pair.asset ||
+      row.quoteCoin !== pair.quote || row.settleCoin !== pair.quote || row.status !== 'Trading') {
+    unsupported(`${pair.shortSymbol} is outside the supported trading instrument configuration.`);
   }
   const step = positive(lot.qtyStep);
   const minQty = positive(lot.minOrderQty);
-  const maxMarketQty = positive(lot.maxMktOrderQty);
+  const maxMarketQty = positive(lot.maxOrderQty);
   if (new D(minQty).gt(maxMarketQty) || new D(step).gt(maxMarketQty)) return invalid();
-  return { step, minQty, maxMarketQty, minNotional: positive(lot.minNotionalValue), trading: true };
+  return { step, priceStep: positive(price.tickSize), minQty, maxMarketQty,
+    minNotional: positive(lot.minNotionalValue), trading: true };
+}
+
+export function spotInstrument(result: ObjectValue, pair: HedgeDefinition): Instrument {
+  const list = rows(result, 'spot');
+  if (list.length !== 1) return invalid();
+  const row = list[0]!;
+  sameSymbol(row, pair.spotSymbol);
+  const lot = object(row.lotSizeFilter);
+  const price = object(row.priceFilter);
+  if (row.baseCoin !== pair.asset || row.quoteCoin !== pair.quote || row.status !== 'Trading') {
+    unsupported(`${pair.spotSymbol} spot is outside the supported inventory configuration.`);
+  }
+  const step = positive(lot.basePrecision);
+  const maxMarketQty = positive(lot.maxOrderQty);
+  const minNotional = positive(lot.minOrderAmt);
+  if (new D(step).gt(maxMarketQty)) return invalid();
+  return { step, priceStep: positive(price.tickSize), minQty: step, maxMarketQty, minNotional, trading: true };
 }
 
 function accountMode(result: ObjectValue): string {
@@ -154,12 +180,27 @@ function openIds(wire: Wire, category: string): string[] {
   return rows(wire.result, category).map(row => category + ':' + id(row.orderId));
 }
 
-function marketPrice(wire: Wire): PaperPrice {
+function marketPrice(wire: Wire, symbol = SYMBOL): PaperPrice {
   const list = rows(wire.result, 'linear');
   if (list.length !== 1) return invalid();
   const row = list[0]!;
-  sameSymbol(row);
+  sameSymbol(row, symbol);
   return { price: positive(row.indexPrice), ask: positive(row.ask1Price), at: wire.at };
+}
+
+export function orderBook(result: ObjectValue, pair: HedgeDefinition, receivedAt: number): OrderBook {
+  if (result.s !== pair.shortSymbol || !Number.isSafeInteger(result.ts) || !Array.isArray(result.b) || !Array.isArray(result.a)) {
+    return invalid();
+  }
+  const observedAt = result.ts as number;
+  if (observedAt <= 0 || receivedAt < observedAt || receivedAt - observedAt > 2_000) {
+    throw new PlumbError('STALE_BOOK', 'Bybit returned a stale order book.');
+  }
+  const levels = (value: unknown[]): { price: string; qty: string }[] => value.map(entry => {
+    if (!Array.isArray(entry) || entry.length !== 2) return invalid();
+    return { price: positive(entry[0]), qty: positive(entry[1]) };
+  });
+  return { symbol: pair.shortSymbol, observedAt, bids: levels(result.b), asks: levels(result.a) };
 }
 
 async function call(host: string, path: string, query: Params, transport: Fetch,
@@ -312,6 +353,289 @@ export class BybitDemo implements VenueAdapter {
       openOrders, liabilities: [], fingerprint: createHash('sha256').update(JSON.stringify([this.identity, margin, spotQty, shortQty, openOrders])).digest('hex'),
       instrument: instrument(filters.result),
     };
+  }
+
+  async readAssignedHedges(assignments: readonly HedgeAssignment[]): Promise<AuthenticatedHedgeRead[]> {
+    if (!assignments.length) return [];
+    const pairs = assignments.map(assignment => {
+      if (assignment.environment !== 'AUTHENTICATED_DEMO' || assignment.venue !== 'bybit-demo' ||
+          assignment.accountId !== this.identity) {
+        throw new PlumbError('SOURCE_MISMATCH', 'The hedge assignment is not bound to this Bybit Demo account.');
+      }
+      return { assignment, pair: definition(assignment.pairId) };
+    });
+    const responses = await Promise.allSettled([
+      this.request('/v5/account/info', {}),
+      this.request('/v5/account/wallet-balance', { accountType: 'UNIFIED' }),
+      ...pairs.flatMap(({ pair }) => {
+        const scope = { category: 'linear', symbol: pair.shortSymbol };
+        return [
+          this.paged('/v5/position/list', scope, 'linear'),
+          this.request('/v5/market/tickers', scope, undefined, false),
+          this.request('/v5/market/instruments-info', scope, undefined, false),
+        ];
+      }),
+    ]);
+    const wires = responses.map(response => {
+      if (response.status === 'rejected') throw response.reason;
+      return response.value;
+    });
+    const account = wires[0];
+    const balance = wires[1];
+    if (!account || !balance) return invalid();
+    accountMode(account.result);
+    const times = wires.map(wire => wire.at);
+    if (Math.max(...times) - Math.min(...times) > 3_000) {
+      throw new PlumbError('STALE_DATA', 'Bybit portfolio reads arrived too far apart.');
+    }
+    return pairs.map(({ assignment, pair }, index) => {
+      const offset = 2 + index * 3;
+      const position = wires[offset];
+      const ticker = wires[offset + 1];
+      const filters = wires[offset + 2];
+      if (!position || !ticker || !filters) return invalid();
+      const quote = marketPrice(ticker, pair.shortSymbol);
+      return {
+        observation: {
+          assignmentId: assignment.id,
+          environment: assignment.environment,
+          spotQty: wallet(balance.result, pair.asset),
+          shortQty: shortPosition(position.result, pair.shortSymbol),
+          refPrice: quote.price,
+          spotObservedAt: balance.at,
+          shortObservedAt: position.at,
+          priceObservedAt: ticker.at,
+          instrumentObservedAt: filters.at,
+          connection: 'FRESH',
+          supported: true,
+        },
+        instrument: instrument(filters.result, pair),
+      };
+    });
+  }
+
+  async executionEvidence(assignment: HedgeAssignment, startedAt: number,
+    endedAt = Date.now()): Promise<AccountExecutionEvidence[]> {
+    const pair = definition(assignment.pairId);
+    if (assignment.environment !== 'AUTHENTICATED_DEMO' || assignment.venue !== 'bybit-demo' ||
+        assignment.accountId !== this.identity) {
+      throw new PlumbError('SOURCE_MISMATCH', 'The evidence request is not bound to this Bybit Demo account.');
+    }
+    if (!Number.isSafeInteger(startedAt) || !Number.isSafeInteger(endedAt) || startedAt > endedAt ||
+        endedAt - startedAt > 86_400_000) {
+      throw new PlumbError('INVALID_REQUEST', 'Execution evidence requires a valid interval within one day.');
+    }
+    const scopes = [
+      { category: 'spot', market: 'SPOT' as const, symbol: pair.spotSymbol },
+      { category: 'linear', market: 'LINEAR_PERPETUAL' as const, symbol: pair.shortSymbol },
+    ];
+    const wires = await Promise.all(scopes.map(scope => this.paged('/v5/execution/list', {
+      category: scope.category, symbol: scope.symbol, execType: 'Trade', limit: '100',
+      startTime: String(startedAt), endTime: String(endedAt),
+    }, scope.category)));
+    const seen = new Set<string>();
+    return wires.flatMap((wire, index) => {
+      const scope = scopes[index]!;
+      return rows(wire.result, scope.category).map(row => {
+        sameSymbol(row, scope.symbol);
+        if (row.execType !== 'Trade' || !['Buy', 'Sell'].includes(text(row.side))) return invalid();
+        const executedAt = time(row.execTime);
+        if (executedAt < startedAt || executedAt > endedAt + 5_000) return invalid();
+        const executionId = `${scope.category}-${id(row.execId)}`;
+        if (seen.has(executionId)) return invalid();
+        seen.add(executionId);
+        return {
+          id: executionId,
+          environment: assignment.environment,
+          venue: assignment.venue,
+          accountId: assignment.accountId,
+          market: scope.market,
+          symbol: scope.symbol,
+          side: text(row.side) as 'Buy' | 'Sell',
+          status: 'FILLED' as const,
+          filledQty: positive(row.execQty),
+          executedAt,
+          orderId: id(row.orderId),
+        };
+      });
+    });
+  }
+
+  async repairQuote(assignment: HedgeAssignment, bounds: ExecutionBounds, feeBps: string): Promise<{
+    read: AuthenticatedHedgeRead; quote: ReduceShortQuote;
+  }> {
+    const pair = definition(assignment.pairId);
+    const [reads, bookWire, ordersWire] = await Promise.all([
+      this.readAssignedHedges([assignment]),
+      this.request('/v5/market/orderbook', { category: 'linear', symbol: pair.shortSymbol, limit: '50' }, undefined, false),
+      this.request('/v5/order/realtime', { category: 'linear', symbol: pair.shortSymbol, openOnly: '0', limit: '50' }),
+    ]);
+    const read = reads[0];
+    if (!read) return invalid();
+    if (rows(ordersWire.result, 'linear').length || ordersWire.result.nextPageCursor) {
+      throw new PlumbError('CONFLICTING_ORDER', `Resolve open ${pair.shortSymbol} orders before repair.`);
+    }
+    const now = Date.now();
+    const risk = measureAssignedHedge(assignment, read.observation, [], now);
+    if (risk.state !== 'SHORT_EXCESS' || !risk.targetMismatchQty || !risk.netQuantity) {
+      throw new PlumbError('NO_REPAIR', 'This assignment does not have executable excess short exposure.');
+    }
+    const step = new D(positive(read.instrument.step));
+    const qty = new D(positive(risk.targetMismatchQty)).div(step).floor().times(step);
+    if (qty.isZero()) throw new PlumbError('BELOW_MINIMUM', 'The mismatch is below the current quantity step.');
+    return {
+      read,
+      quote: quoteReduceShort({
+        symbol: pair.shortSymbol, qty: qty.toFixed(step.decimalPlaces()), beforeNetQty: risk.netQuantity,
+        referencePrice: read.observation.refPrice, feeBps, instrument: read.instrument,
+        book: orderBook(bookWire.result, pair, bookWire.at), bounds, now,
+      }),
+    };
+  }
+
+  async submitAssignedReduceShort(assignment: HedgeAssignment, qty: string, linkId: string,
+    maxSlippageBps: string, priceBound: string): Promise<string> {
+    const pair = definition(assignment.pairId);
+    if (assignment.environment !== 'AUTHENTICATED_DEMO' || assignment.venue !== 'bybit-demo' ||
+        assignment.accountId !== this.identity) {
+      throw new PlumbError('SOURCE_MISMATCH', 'The repair assignment is not bound to this Bybit Demo account.');
+    }
+    positive(qty);
+    if (!/^plumb2-[a-f0-9]{29}$/.test(linkId)) return invalid();
+    const tolerance = new D(decimal(maxSlippageBps)).div(100);
+    if (tolerance.lte(0) || tolerance.gt(10)) {
+      throw new PlumbError('INVALID_BOUND', 'Bybit market slippage must be above zero and at most 10%.');
+    }
+    const { result } = await this.request('/v5/order/create', {}, {
+      category: 'linear', symbol: pair.shortSymbol, side: 'Buy', orderType: 'Limit', qty,
+      price: positive(priceBound), timeInForce: 'IOC', positionIdx: 0, reduceOnly: true, orderLinkId: linkId,
+    });
+    if (result.orderLinkId !== linkId) return invalid();
+    return id(result.orderId);
+  }
+
+  async spotRepairQuote(assignment: HedgeAssignment, bounds: ExecutionBounds, feeBps: string): Promise<{
+    read: AuthenticatedHedgeRead; instrument: Instrument; quote: ReduceSpotQuote;
+  }> {
+    const pair = definition(assignment.pairId);
+    const [reads, filters, ticker, bookWire, ordersWire] = await Promise.all([
+      this.readAssignedHedges([assignment]),
+      this.request('/v5/market/instruments-info', { category: 'spot', symbol: pair.spotSymbol }, undefined, false),
+      this.request('/v5/market/tickers', { category: 'spot', symbol: pair.spotSymbol }, undefined, false),
+      this.request('/v5/market/orderbook', { category: 'spot', symbol: pair.spotSymbol, limit: '50' }, undefined, false),
+      this.request('/v5/order/realtime', { category: 'spot', symbol: pair.spotSymbol, openOnly: '0', limit: '50' }),
+    ]);
+    const read = reads[0];
+    if (!read) return invalid();
+    if (rows(ordersWire.result, 'spot').length || ordersWire.result.nextPageCursor) {
+      throw new PlumbError('CONFLICTING_ORDER', `Resolve open ${pair.spotSymbol} spot orders before inventory reduction.`);
+    }
+    const tickerRows = rows(ticker.result, 'spot');
+    if (tickerRows.length !== 1) return invalid();
+    const tickerRow = tickerRows[0]!;
+    sameSymbol(tickerRow, pair.spotSymbol);
+    const currentInstrument = spotInstrument(filters.result, pair);
+    return {
+      read,
+      instrument: currentInstrument,
+      quote: quoteReduceSpot({
+        symbol: pair.spotSymbol, spotQty: read.observation.spotQty, shortQty: read.observation.shortQty,
+        targetRatio: assignment.targetRatio, reservedSpotQty: assignment.reservedSpotQty,
+        referencePrice: positive(tickerRow.lastPrice), feeBps, instrument: currentInstrument,
+        book: orderBook(bookWire.result, pair, bookWire.at), bounds, now: Date.now(),
+      }),
+    };
+  }
+
+  async submitAssignedSpotReduction(assignment: HedgeAssignment, qty: string, linkId: string,
+    maxSlippageBps: string, priceFloor: string): Promise<string> {
+    const pair = definition(assignment.pairId);
+    if (assignment.environment !== 'AUTHENTICATED_DEMO' || assignment.venue !== 'bybit-demo' ||
+        assignment.accountId !== this.identity || !/^plumb2-[a-f0-9]{29}$/.test(linkId)) {
+      throw new PlumbError('SOURCE_MISMATCH', 'The spot reduction is not bound to this Bybit Demo assignment.');
+    }
+    const tolerance = new D(decimal(maxSlippageBps)).div(100);
+    if (tolerance.lte(0) || tolerance.gt(10)) throw new PlumbError('INVALID_BOUND', 'Spot slippage bound is invalid.');
+    const { result } = await this.request('/v5/order/create', {}, {
+      category: 'spot', symbol: pair.spotSymbol, side: 'Sell', orderType: 'Limit', qty: positive(qty),
+      price: positive(priceFloor), timeInForce: 'IOC', marketUnit: 'baseCoin', isLeverage: 0,
+      orderFilter: 'Order', orderLinkId: linkId,
+    });
+    if (result.orderLinkId !== linkId) return invalid();
+    return id(result.orderId);
+  }
+
+  async assignedOrderEvidence(assignment: HedgeAssignment, linkId: string, orderId: string | null,
+    startedAt: number): Promise<OrderEvidence> {
+    const pair = definition(assignment.pairId);
+    if (assignment.environment !== 'AUTHENTICATED_DEMO' || assignment.venue !== 'bybit-demo' ||
+        assignment.accountId !== this.identity || !/^plumb2-[a-f0-9]{29}$/.test(linkId)) {
+      throw new PlumbError('SOURCE_MISMATCH', 'The order evidence is not bound to this repair assignment.');
+    }
+    const params = { category: 'linear', symbol: pair.shortSymbol, orderLinkId: linkId };
+    const orders = await this.request('/v5/order/realtime', params);
+    let list = rows(orders.result, 'linear');
+    if (!list.length) list = rows((await this.request('/v5/order/history', params)).result, 'linear');
+    if (list.length > 1) return invalid();
+    const order = list[0];
+    if (order && (order.symbol !== pair.shortSymbol || order.orderLinkId !== linkId || order.side !== 'Buy' ||
+        order.orderType !== 'Limit' || order.timeInForce !== 'IOC' || order.positionIdx !== 0 || order.reduceOnly !== true)) return invalid();
+    const identity = order ? id(order.orderId) : orderId;
+    if (orderId && identity !== orderId) return invalid();
+    const trades = await this.paged('/v5/execution/list', {
+      ...params, ...(identity ? { orderId: identity } : {}), execType: 'Trade', limit: '100',
+      startTime: String(Math.max(startedAt - 5_000, Date.now() - 6 * 86_400_000)),
+    }, 'linear');
+    let inferredId = identity;
+    const fills = rows(trades.result, 'linear').map((row): Fill => {
+      const actualId = id(row.orderId);
+      if (row.symbol !== pair.shortSymbol || row.orderLinkId !== linkId || row.side !== 'Buy' ||
+          row.orderType !== 'Limit' || row.execType !== 'Trade' || (inferredId && actualId !== inferredId)) return invalid();
+      inferredId = actualId;
+      return { id: id(row.execId), qty: positive(row.execQty), price: positive(row.execPrice), at: time(row.execTime) };
+    });
+    if (!order) return { orderId: inferredId, state: 'UNKNOWN', exchangeStatus: null, cumulativeQty: '0', terminalAt: null, fills };
+    const exchangeStatus = text(order.orderStatus);
+    const state = Object.hasOwn(TERMINALS, exchangeStatus) ? TERMINALS[exchangeStatus]!
+      : ['New', 'PartiallyFilled', 'Created', 'Untriggered', 'Triggered'].includes(exchangeStatus) ? 'OPEN' : 'UNKNOWN';
+    return { orderId: identity, state, exchangeStatus, fills, cumulativeQty: decimal(order.cumExecQty),
+      terminalAt: state === 'OPEN' || state === 'UNKNOWN' ? null : time(order.updatedTime) };
+  }
+
+  async assignedSpotOrderEvidence(assignment: HedgeAssignment, linkId: string, orderId: string | null,
+    startedAt: number): Promise<OrderEvidence> {
+    const pair = definition(assignment.pairId);
+    if (assignment.environment !== 'AUTHENTICATED_DEMO' || assignment.venue !== 'bybit-demo' ||
+        assignment.accountId !== this.identity || !/^plumb2-[a-f0-9]{29}$/.test(linkId)) {
+      throw new PlumbError('SOURCE_MISMATCH', 'The spot evidence is not bound to this assignment.');
+    }
+    const params = { category: 'spot', symbol: pair.spotSymbol, orderLinkId: linkId };
+    let list = rows((await this.request('/v5/order/realtime', params)).result, 'spot');
+    if (!list.length) list = rows((await this.request('/v5/order/history', params)).result, 'spot');
+    if (list.length > 1) return invalid();
+    const order = list[0];
+    if (order && (order.symbol !== pair.spotSymbol || order.orderLinkId !== linkId || order.side !== 'Sell' ||
+        order.orderType !== 'Limit' || order.timeInForce !== 'IOC')) return invalid();
+    const identity = order ? id(order.orderId) : orderId;
+    if (orderId && identity !== orderId) return invalid();
+    const trades = await this.paged('/v5/execution/list', {
+      ...params, ...(identity ? { orderId: identity } : {}), execType: 'Trade', limit: '100',
+      startTime: String(Math.max(startedAt - 5_000, Date.now() - 6 * 86_400_000)),
+    }, 'spot');
+    let inferredId = identity;
+    const fills = rows(trades.result, 'spot').map((row): Fill => {
+      const actualId = id(row.orderId);
+      if (row.symbol !== pair.spotSymbol || row.orderLinkId !== linkId || row.side !== 'Sell' ||
+          row.orderType !== 'Market' || row.execType !== 'Trade' || (inferredId && actualId !== inferredId)) return invalid();
+      inferredId = actualId;
+      return { id: id(row.execId), qty: positive(row.execQty), price: positive(row.execPrice), at: time(row.execTime) };
+    });
+    if (!order) return { orderId: inferredId, state: 'UNKNOWN', exchangeStatus: null, cumulativeQty: '0', terminalAt: null, fills };
+    const exchangeStatus = text(order.orderStatus);
+    const state = Object.hasOwn(TERMINALS, exchangeStatus) ? TERMINALS[exchangeStatus]!
+      : ['New', 'PartiallyFilled', 'Created'].includes(exchangeStatus) ? 'OPEN' : 'UNKNOWN';
+    return { orderId: identity, state, exchangeStatus, fills, cumulativeQty: decimal(order.cumExecQty),
+      terminalAt: state === 'OPEN' || state === 'UNKNOWN' ? null : time(order.updatedTime) };
   }
 
   async submit(qty: string, linkId: string): Promise<string> {

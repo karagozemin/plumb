@@ -1,0 +1,45 @@
+{
+  "verifiedAt": "2026-12-01T03:23:25+03:00",
+  "source": "MacBook Air Mikrofonu",
+  "capture": {
+    "interface": "AVFoundation",
+    "sampleRateHz": 16000,
+    "channels": 1,
+    "secondsPerCommand": 6,
+    "rawAudioRetained": false
+  },
+  "transcriber": {
+    "provider": "whisper.cpp/local",
+    "remote": false
+  },
+  "commands": [
+    {
+      "prompt": "What is my biggest risk?",
+      "transcript": "What is my biggest risk?",
+      "intent": "BIGGEST_RISK"
+    },
+    {
+      "prompt": "Why did my hedge break?",
+      "transcript": "Why did my hedge break?",
+      "intent": "WHY_BROKEN"
+    },
+    {
+      "prompt": "Show funding costs.",
+      "transcript": "Show funding costs.",
+      "intent": "FUNDING_COSTS"
+    },
+    {
+      "prompt": "Compare repair options.",
+      "transcript": "Compare repair options.",
+      "intent": "COMPARE_REPAIRS"
+    },
+    {
+      "prompt": "Prepare a repair.",
+      "transcript": "Prepare a repair.",
+      "intent": "PREPARE_REPAIR"
+    }
+  ],
+  "authorizationCreated": false,
+  "exchangeWritePerformed": false,
+  "physicalG2Verified": false
+}

@@ -2,9 +2,9 @@
 
 ## What a repair can do
 
-The supported hedge is spot BTC assigned to a normal one-way short on the BTCUSDT linear perpetual. Only a reduce-only market buy can repair a short excess. The amount is floored to the venue quantity step and must improve net exposure without crossing zero. The preflight checks the instrument state, minimums, market maximum, cap, relevant orders, liabilities, position mode and permitted price drift. Spot excess is monitored only.
+The supported assignments are BTC, ETH and SOL spot against their USDT linear perpetual shorts. A short excess is repaired with a reduce-only IOC limit buy. A spot excess is repaired only by selling owned, unfrozen assigned inventory with borrowing disabled and the configured reserve left untouched. Quantity is floored to the venue step and must improve the target mismatch without crossing through it. Preflight checks instrument state, minimums, limit-order maximum, cap, relevant orders, liabilities, account/position mode and the approved absolute price boundary.
 
-A market buy can fill at a different price or partially. Bybit receives a 0.5% market slippage tolerance. The cap uses a conservative price estimate at preflight. Exchange prices and account activity can still change between the check and execution.
+An IOC limit can fill partially or not at all. PLUMB derives an absolute buy ceiling or sell floor from the approved fresh book, rounds it only in the safer direction to the current tick, and validates every reported fill against it. Exchange prices and account activity can still change between preflight and submission, so confirmation repeats account, instrument, order and book checks.
 
 ## Approval and outcomes
 
@@ -15,7 +15,7 @@ A market buy can fill at a different price or partially. Bybit receives a 0.5% m
 
 ## Credential and paper boundaries
 
-The API listens on loopback. It checks the host, rejects unexpected origins, requires an authorized session, and accepts a Demo unlock code independent of the Bybit credentials. Credentials remain in local server configuration. The authenticated host is fixed and redirects are rejected. Never copy the key or secret into the browser companion.
+The API listens on loopback. It checks the host, rejects unexpected origins, requires an authorized session, and accepts a Demo unlock code independent of exchange credentials. Credentials remain in local server configuration. Authenticated hosts are fixed, redirects are rejected, and Bybit and OKX have independent closed write switches and one-use grants. Never copy a key, secret or passphrase into the browser companion.
 
 Paper sessions, paper orders and Demo account storage use independent namespaces. The offline Even Hub build contains the paper adapter and does not request network permissions. Screens and receipts include the environment. Use the published package or keyless local mode for judging.
 

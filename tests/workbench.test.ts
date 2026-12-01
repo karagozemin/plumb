@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { applyPaperSpotSale, labHedge, labReading, previewPaperSpotSale } from '../shared/workbench.ts';
-import { answerPaperQuestion } from '../src/paper-queries.ts';
+import { answerPaperQuestion, ensureOnDeviceSpeech } from '../src/paper-queries.ts';
 import { RepairService } from '../shared/repair.ts';
 import { PaperVenue } from '../shared/paper.ts';
 import { memory } from './fixtures.ts';
@@ -31,4 +31,20 @@ test('Paper voice/text questions cannot execute a repair', async () => {
   assert.match(answerPaperQuestion('What is my net exposure?', status), /0\.00 USDT/);
   assert.match(answerPaperQuestion('Sell BTC now', status), /Ask for/);
   assert.equal(service.peek().execution, null);
+});
+
+test('browser speech requires an available local model and never silently falls back remote', async () => {
+  class Available extends EventTarget {
+    static async available() { return 'available'; }
+    processLocally = true; lang = ''; start() {} abort() {}
+  }
+  assert.equal(await ensureOnDeviceSpeech(Available), true);
+  class Installable extends Available {
+    static checks = 0;
+    static override async available() { return ++this.checks === 1 ? 'downloadable' : 'available'; }
+    static async install() { return true; }
+  }
+  assert.equal(await ensureOnDeviceSpeech(Installable), true);
+  class Unavailable extends Available { static override async available() { return 'unavailable'; } }
+  assert.equal(await ensureOnDeviceSpeech(Unavailable), false);
 });

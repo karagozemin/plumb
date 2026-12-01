@@ -11,11 +11,55 @@ import { createApi } from '../server/http.ts';
 import { PaperVenue } from '../shared/paper.ts';
 import { RepairService } from '../shared/repair.ts';
 import { PAIR } from '../shared/types.ts';
+import type { HedgeAssignment } from '../shared/registry.ts';
+import { portfolioOverview } from '../shared/portfolio.ts';
+import type { HedgeObservation, PortfolioPayload } from '../shared/portfolio.ts';
+import type { V2RepairPreview } from '../shared/v2-repair.ts';
+import type { V2ExecutionRecord } from '../shared/v2-execution.ts';
+import type { V2ExecutionVenue } from '../shared/v2-execution.ts';
+import type { AuthenticatedHedgeRead } from '../shared/portfolio.ts';
+import type { V3RiskPayload, V3VenueRiskObservation } from '../shared/v3-risk.ts';
 import type { Execution, HedgeStatus, Ticket } from '../shared/types.ts';
+import { EmbeddedV2Venue, embeddedPaper } from '../src/client.ts';
 import type { AppClient } from '../src/client.ts';
-import { gestureOf } from '../src/glasses.ts';
+import { gestureOf, voiceGestureOf } from '../src/glasses.ts';
 import { LensController } from '../src/lens.ts';
 import { clock, FixtureVenue, memory, options, snapshot } from './fixtures.ts';
+
+function portfolioFixture(identity: string, spotQty: string, shortQty: string, advanced = false): V2ExecutionVenue & {
+  identity: string; readV3RiskObservation?: () => Promise<V3VenueRiskObservation>;
+} {
+  const venue: V2ExecutionVenue & { identity: string; readV3RiskObservation?: () => Promise<V3VenueRiskObservation> } = {
+    identity,
+    async readAssignedHedges(assignments): Promise<AuthenticatedHedgeRead[]> {
+      const at = Date.now();
+      return assignments.map(assignment => ({
+        observation: { assignmentId: assignment.id, environment: assignment.environment, spotQty, shortQty,
+          refPrice: '60000', spotObservedAt: at, shortObservedAt: at, priceObservedAt: at,
+          instrumentObservedAt: at, connection: 'FRESH', supported: true },
+        instrument: { step: '0.001', priceStep: '0.1', minQty: '0.001', maxMarketQty: '10', minNotional: '5', trading: true },
+      }));
+    },
+    async repairQuote() { throw new Error('not used'); },
+    async spotRepairQuote() { throw new Error('not used'); },
+    async submitAssignedReduceShort() { throw new Error('not used'); },
+    async assignedOrderEvidence() { throw new Error('not used'); },
+    async submitAssignedSpotReduction() { throw new Error('not used'); },
+    async assignedSpotOrderEvidence() { throw new Error('not used'); },
+  };
+  if (advanced) venue.readV3RiskObservation = async () => {
+    const at = Date.now();
+    return {
+      spotPrice: { price: '60000', observedAt: at, source: 'FIXTURE_SPOT' },
+      perpetualPrice: { price: '60030', observedAt: at, source: 'FIXTURE_SWAP' },
+      funding: { rate: '0.0001', intervalHours: 8, nextFundingAt: at + 3_600_000,
+        observedAt: at, source: 'FIXTURE_FUNDING', kind: 'CURRENT' },
+      liquidation: { liquidationPrice: '66000', markPrice: '60000', observedAt: at,
+        source: 'FIXTURE_POSITION', marginMode: 'CROSS' },
+    };
+  };
+  return venue;
+}
 
 test('T16 HTTP enforces origin, exact payloads and attachment to the correct mode and paper session', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'plumb-http-'));
@@ -39,6 +83,19 @@ test('T16 HTTP enforces origin, exact payloads and attachment to the correct mod
     return { status: response.status, value: await response.json() as T };
   }
   try {
+    const demoToken = 'fixture-local-code-32-characters-long';
+    assert.equal((await request('demo/v2/hedges')).status, 401);
+    const registration = {
+      id: 'btc-primary', pairId: PAIR, venue: 'fixture-demo', targetRatio: '1', toleranceQty: '0',
+      driftThresholdQty: '0.001', reservedSpotQty: '0.01', ownsBothLegs: true,
+    };
+    assert.equal((await request<HedgeAssignment>('demo/v2/hedges', registration, demoToken)).status, 201);
+    assert.equal((await request('demo/v2/hedges', { ...registration, id: 'btc-copy' }, demoToken)).status, 409);
+    assert.equal((await request('demo/v2/hedges', { ...registration, extra: true }, demoToken)).status, 400);
+    const registered = await request<HedgeAssignment[]>('demo/v2/hedges', undefined, demoToken);
+    assert.deepEqual(registered.value.map(value => value.id), ['btc-primary']);
+    assert.equal((await request('demo/v2/portfolio', undefined, demoToken)).status, 503);
+    assert.deepEqual((await request<unknown[]>('demo/v2/events', undefined, demoToken)).value, []);
     const first = await request<{ id: string }>('paper/session', {});
     assert.equal(first.status, 201);
     const one = first.value.id;
@@ -69,6 +126,96 @@ test('T16 HTTP enforces origin, exact payloads and attachment to the correct mod
   }
 });
 
+test('V2 HTTP routes one portfolio across independently bound Demo venues', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'plumb-multivenue-'));
+  let api: ReturnType<typeof createApi> | undefined;
+  const server = createServer((req, res) => { void api?.handle(req, res, req.url ?? '/'); });
+  await new Promise<void>(resolve => { server.listen(0, '127.0.0.1', resolve); });
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const base = `http://127.0.0.1:${address.port}`;
+  const token = 'portfolio-local-code-32-characters-long';
+  api = createApi({
+    port: address.port, dataDir: directory, env: { PLUMB_DEMO_ACCESS_TOKEN: token },
+    testV2Venues: {
+      'bybit-demo': portfolioFixture('bybit-identity', '0.006', '0.010'),
+      'okx-demo': portfolioFixture('okx-identity', '0.020', '0.020', true),
+    },
+  });
+  const request = async <T>(route: string, payload?: object) => {
+    const response = await fetch(`${base}/api/${route}`, { method: payload ? 'POST' : 'GET',
+      headers: { Origin: base, Authorization: `Bearer ${token}`, ...(payload ? { 'Content-Type': 'application/json' } : {}) },
+      body: payload ? JSON.stringify(payload) : undefined });
+    return { status: response.status, value: await response.json() as T };
+  };
+  try {
+    const modes = await fetch(`${base}/api/modes`, { headers: { Origin: base } }).then(response => response.json()) as { demoVenues: string[] };
+    assert.deepEqual(modes.demoVenues.sort(), ['bybit-demo', 'okx-demo']);
+    const register = (id: string, venue: string) => request('demo/v2/hedges', {
+      id, pairId: PAIR, venue, targetRatio: '1', toleranceQty: '0', driftThresholdQty: '0.001',
+      reservedSpotQty: '0', ownsBothLegs: true,
+    });
+    assert.equal((await register('bybit-btc', 'bybit-demo')).status, 201);
+    assert.equal((await register('okx-btc', 'okx-demo')).status, 201);
+    const status = await request<HedgeStatus>('demo/status');
+    assert.equal(status.value.configured, true);
+    const portfolio = await request<PortfolioPayload>('demo/v2/portfolio');
+    assert.equal(portfolio.status, 200);
+    assert.deepEqual(portfolio.value.items.map(item => [item.assignmentId, item.state, item.netQuantity]), [
+      ['bybit-btc', 'SHORT_EXCESS', '-0.004'], ['okx-btc', 'BALANCED', '0'],
+    ]);
+    const advanced = await request<V3RiskPayload>('demo/v3/risk');
+    assert.equal(advanced.status, 200);
+    assert.deepEqual(advanced.value.reports.map(report => [report.relationshipId, report.basis.pct,
+      report.funding.estimatedPaymentQuote, report.liquidation.distancePct]),
+    [['okx-btc', '0.050000', '0.12006', '10.0000']]);
+    assert.deepEqual(advanced.value.unavailable, [
+      { assignmentId: 'bybit-btc', reason: 'bybit-demo has no verified V3 risk adapter.' },
+    ]);
+    const audit = await request<{ entries: Array<{ evidenceId: string }> }>('demo/v3/audit');
+    assert.ok(audit.value.entries.some(entry => entry.evidenceId.startsWith('v3-risk:okx-btc:')));
+  } finally {
+    api.close();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('hosted Paper V2 runs book-aware approval, fill evidence and refreshed portfolio end to end', async () => {
+  const api = embeddedPaper(true);
+  assert.equal(api.portfolioMode, true);
+  const before = await api.portfolio!();
+  assert.deepEqual(before.items.map(item => [item.asset, item.state]), [
+    ['BTC', 'SHORT_EXCESS'], ['SOL', 'SPOT_EXCESS'], ['ETH', 'BALANCED'],
+  ]);
+  const preview = await api.previewV2!({ assignmentId: 'paper-btc', action: 'REDUCE_SHORT',
+    maxBookAgeMs: 2_000, maxSlippageBps: '10', maxFeeBps: '10', maxNotionalUsdt: '500' });
+  assert.equal(preview.quote.qty, '0.004');
+  assert.equal(preview.environment, 'PAPER');
+  const execution = await api.confirmV2!(preview.id);
+  assert.equal(execution.state, 'VERIFIED');
+  assert.equal(execution.fills.length, 1);
+  assert.equal(execution.after?.shortQty, '0.006');
+  const after = await api.portfolio!();
+  assert.equal(after.items.find(item => item.assignmentId === 'paper-btc')?.state, 'BALANCED');
+});
+
+test('hosted Paper V2 persists order evidence and account mutation across venue restart', async () => {
+  const store = memory();
+  const assignment: HedgeAssignment = {
+    id: 'paper-btc', pairId: PAIR, environment: 'PAPER', venue: 'paper-simulator', accountId: 'browser-session',
+    targetRatio: '1', toleranceQty: '0', driftThresholdQty: '0.001', reservedSpotQty: '0',
+  };
+  const linkId = `plumb2-${'c'.repeat(29)}`;
+  const first = new EmbeddedV2Venue(store, [assignment]);
+  const orderId = await first.submitAssignedReduceShort(assignment, '0.004', linkId, '10', '60060');
+  const restarted = new EmbeddedV2Venue(store, [assignment]);
+  const evidence = await restarted.assignedOrderEvidence(assignment, linkId, orderId);
+  assert.equal(evidence.state, 'FILLED');
+  assert.equal(evidence.cumulativeQty, '0.004');
+  assert.equal((await restarted.readAssignedHedges([assignment]))[0]?.observation.shortQty, '0.006');
+});
+
 test('T17 SDK envelopes route zero-valued tap, swipe and double-tap without mistaking unrelated events for tap', () => {
   const E = OsEventTypeList;
   assert.equal(gestureOf({ sysEvent: {} } as EvenHubEvent), 'tap');
@@ -77,6 +224,15 @@ test('T17 SDK envelopes route zero-valued tap, swipe and double-tap without mist
   assert.equal(gestureOf({ sysEvent: { eventType: E.LONG_PRESS_RELEASE_EVENT } } as EvenHubEvent), null);
   assert.equal(gestureOf({ audioEvent: {} } as EvenHubEvent), null);
   assert.equal(gestureOf({ sysEvent: { eventType: E.FOREGROUND_EXIT_EVENT } } as EvenHubEvent), null);
+});
+
+test('T17 voice hold and release route from every SDK event envelope without becoming a tap', () => {
+  const E = OsEventTypeList;
+  assert.equal(voiceGestureOf({ sysEvent: { eventType: E.LONG_PRESS_EVENT } } as EvenHubEvent), 'start');
+  assert.equal(voiceGestureOf({ textEvent: { eventType: E.LONG_PRESS_RELEASE_EVENT } } as EvenHubEvent), 'stop');
+  assert.equal(voiceGestureOf({ listEvent: { eventType: E.LONG_PRESS_EVENT } } as EvenHubEvent), 'start');
+  assert.equal(voiceGestureOf({ audioEvent: {} } as EvenHubEvent), null);
+  assert.equal(gestureOf({ textEvent: { eventType: E.LONG_PRESS_RELEASE_EVENT } } as EvenHubEvent), null);
 });
 
 test('T17 G2 controller starts at CANCEL; deliberate swipe plus tap repairs, including repeat input', async () => {
@@ -118,6 +274,21 @@ test('T17 G2 controller starts at CANCEL; deliberate swipe plus tap repairs, inc
   assert.equal(lens.frame().code, 'verified');
 });
 
+test('V3 voice inspection returns deterministic financial context without creating authorization', async () => {
+  const api = embeddedPaper(true);
+  const lens = new LensController(api, () => assert.fail('Unexpected app exit'));
+  lens.start();
+  await setTimeout(20);
+  await lens.typedVoice('What is my biggest risk?');
+  assert.match(lens.voiceState.message, /BTC ranks first.*USDT net/);
+  await lens.typedVoice('Show funding costs');
+  assert.match(lens.voiceState.message, /unavailable.*no rate/i);
+  await lens.typedVoice('Show the latest execution receipt');
+  assert.equal(lens.voiceState.message, 'No execution receipt is available.');
+  assert.equal(lens.activeTicket, null);
+  lens.stop();
+});
+
 test('T18 large values remain compact and lose financial classification on offline data', async () => {
   const demo = new FixtureVenue();
   demo.patch = { spotQty: '600000000000', shortQty: '900000000000', refPrice: '1000000' };
@@ -136,6 +307,78 @@ test('T18 large values remain compact and lose financial classification on offli
   demo.onRead = async () => snapshot({ spotObservedAt: demo.at - 20_000 }, demo.at);
   await lens.refresh();
   assert.equal(lens.frame().title, 'DATA STALE');
-  assert.equal(lens.frame().mode, 'BYBIT DEMO');
+  assert.equal(lens.frame().mode, 'DEMO PORTFOLIO');
   assert.equal(lens.status.risk.netUsdt, null);
+});
+
+test('v2 G2 Risk Radar ranks pairs, cycles with swipe and opens pair inspection', async () => {
+  const demo = new FixtureVenue();
+  const repair = new RepairService(demo, memory(), { ...options, now: () => demo.at });
+  await repair.register();
+  const assignment = (id: string, pairId: HedgeAssignment['pairId']): HedgeAssignment => ({
+    id, pairId, environment: 'AUTHENTICATED_DEMO', venue: 'fixture-demo', accountId: 'fixture',
+    targetRatio: '1', toleranceQty: '0', driftThresholdQty: '0.001', reservedSpotQty: '0',
+  });
+  const observation = (value: HedgeAssignment, spotQty: string, shortQty: string, refPrice: string): HedgeObservation => ({
+    assignmentId: value.id, environment: value.environment, spotQty, shortQty, refPrice,
+    spotObservedAt: demo.at, shortObservedAt: demo.at, priceObservedAt: demo.at, instrumentObservedAt: demo.at,
+    connection: 'FRESH', supported: true,
+  });
+  const btcAssignment = assignment('btc-primary', 'btc-spot-btcusdt-short');
+  const ethAssignment = assignment('eth-primary', 'eth-spot-ethusdt-short');
+  const overview = portfolioOverview([
+    { assignment: btcAssignment, observation: observation(btcAssignment, '0.006', '0.010', '60000') },
+    { assignment: ethAssignment, observation: observation(ethAssignment, '2', '2', '3000') },
+  ], ['-5', '5'], demo.at);
+  const portfolio: PortfolioPayload = { ...overview, instruments: {} };
+  let confirmations = 0;
+  let lensPreview: V2RepairPreview;
+  const api: AppClient = {
+    mode: 'demo', status: () => repair.status(), portfolio: async () => portfolio,
+    preview: () => repair.preview(PAIR), confirm: id => repair.confirm(id), cancel: id => repair.cancel(id),
+    scenario: async () => {}, register: async () => repair.status(),
+    confirmV2: async () => {
+      confirmations++;
+      return { id: lensPreview.id, assignment: btcAssignment, preview: lensPreview,
+        linkId: 'plumb2-' + 'a'.repeat(29), orderId: 'order', state: 'VERIFIED', exchangeStatus: 'Filled',
+        fills: [{ id: 'fill', qty: '0.004', price: '60000', at: demo.at }], filledQty: '0.004',
+        startedAt: demo.at, updatedAt: demo.at, after: observation(btcAssignment, '0.006', '0.006', '60000'),
+        afterRisk: null, note: 'Verified fixture.' } satisfies V2ExecutionRecord;
+    },
+  };
+  const lens = new LensController(api, () => assert.fail('Unexpected exit'));
+  await lens.refresh();
+  assert.equal(lens.frame().code, 'risk-radar');
+  assert.match(lens.frame().primary, /^BTC/);
+  await lens.input('down');
+  assert.match(lens.frame().primary, /^ETH/);
+  await lens.input('tap');
+  assert.equal(lens.frame().code, 'radar-detail');
+  assert.match(lens.frame().primary, /SPOT \+2/);
+  await lens.input('back');
+  assert.equal(lens.frame().code, 'risk-radar');
+  lensPreview = {
+    id: '33333333-3333-4333-8333-333333333333', assignmentId: btcAssignment.id,
+    pairId: btcAssignment.pairId, environment: btcAssignment.environment, action: 'REDUCE_SHORT',
+    createdAt: demo.at, expiresAt: demo.at + 20_000,
+    observation: observation(btcAssignment, '0.006', '0.010', '60000'), risk: overview.items[0]!,
+    instrument: { step: '0.001', minQty: '0.001', maxMarketQty: '10', minNotional: '5', trading: true },
+    bounds: { maxBookAgeMs: 2_000, maxSlippageBps: '10', maxFeeBps: '10', maxNotionalUsdt: '500' },
+    quote: { symbol: 'BTCUSDT', side: 'Buy', reduceOnly: true, qty: '0.004', referencePrice: '60000',
+      bestBid: '59990', bestAsk: '60010', midPrice: '60000', averageFillPrice: '60010', worstFillPrice: '60010',
+      grossNotionalUsdt: '240.04', estimatedFeeUsdt: '0.132', spreadBps: '3.3333', slippageBps: '1.6667',
+      priceBound: '60060', expectedNetQty: '0', bookObservedAt: demo.at, bookAgeMs: 0, levelsConsumed: 1 },
+  };
+  lens.reviewV2(lensPreview);
+  await lens.input('tap');
+  assert.equal(lens.frame().code, 'v2-confirm');
+  await lens.input('tap');
+  assert.equal(confirmations, 0);
+  lens.reviewV2(lensPreview);
+  await lens.input('tap');
+  await lens.input('down');
+  assert.equal(lens.frame().code, 'v2-armed');
+  await lens.input('tap');
+  assert.equal(confirmations, 1);
+  assert.equal(lens.frame().code, 'v2-receipt');
 });

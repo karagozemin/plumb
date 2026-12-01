@@ -2,11 +2,19 @@ import { blankRisk } from '../shared/hedge.ts';
 import { PlumbError, STALE_MS, unresolved } from '../shared/types.ts';
 import type { HedgeStatus, Mode, Ticket } from '../shared/types.ts';
 import type { AppClient } from './client.ts';
+import type { PortfolioPayload } from '../shared/portfolio.ts';
+import type { V2RepairPreview } from '../shared/v2-repair.ts';
+import type { V2ExecutionRecord } from '../shared/v2-execution.ts';
 import { modeLabel } from './client.ts';
 import { age, btc, compact, percent } from './format.ts';
+import { voiceCommand } from '../shared/voice.ts';
+import type { VoiceCommand, VoiceInputSource, VoiceIntent } from '../shared/voice.ts';
+import type { V3RiskPayload, V3RiskReport } from '../shared/v3-risk.ts';
+import { D } from '../shared/hedge.ts';
 
 export type Gesture = 'tap' | 'up' | 'down' | 'back' | 'long';
-type Page = 'home' | 'detail' | 'preview' | 'confirm' | 'receipt' | 'scenario';
+type Page = 'home' | 'detail' | 'radar-detail' | 'v2-preview' | 'v2-confirm' | 'v2-receipt' |
+  'preview' | 'confirm' | 'receipt' | 'scenario';
 export interface LensFrame {
   code: string;
   title: string;
@@ -49,6 +57,21 @@ export class LensController {
   private generation = 0;
   private resultSeen: string | null = null;
   private resetSelected = false;
+  private portfolioState: PortfolioPayload | null = null;
+  private portfolioReadAt = 0;
+  private selectedHedge = 0;
+  private portfolioError = '';
+  private v2Preview: V2RepairPreview | null = null;
+  private v2Execution: V2ExecutionRecord | null = null;
+  private v2Armed = false;
+  private voicePhase: 'IDLE' | 'LISTENING' | 'TRANSCRIBING' | 'RESULT' | 'ERROR' = 'IDLE';
+  private voiceSource: VoiceInputSource = 'TYPED';
+  private voiceMessage = '';
+  private voiceTranscript = '';
+  private voiceProvider = '';
+  private advancedState: V3RiskPayload | null = null;
+  private advancedReadAt = 0;
+  private advancedError = '';
 
   constructor(api: AppClient, onExit: () => void) {
     this.api = api;
@@ -90,6 +113,16 @@ export class LensController {
     this.disarm();
     this.feedback = '';
     this.resultSeen = null;
+    this.portfolioState = null;
+    this.portfolioReadAt = 0;
+    this.selectedHedge = 0;
+    this.portfolioError = '';
+    this.v2Preview = null;
+    this.v2Execution = null;
+    this.v2Armed = false;
+    this.advancedState = null;
+    this.advancedReadAt = 0;
+    this.advancedError = '';
     this.emit();
     void this.refresh();
   }
@@ -105,6 +138,151 @@ export class LensController {
   get activeTicket(): Ticket | null { return this.ticket; }
   get selectedConfirm(): boolean { return this.armed; }
   get pending(): boolean { return this.busy || unresolved(this.state.execution); }
+  get portfolio(): PortfolioPayload | null { return this.portfolioState; }
+  get portfolioIssue(): string { return this.portfolioError; }
+  get latestV2Execution(): V2ExecutionRecord | null { return this.v2Execution; }
+  get voiceState() { return { phase: this.voicePhase, source: this.voiceSource, message: this.voiceMessage,
+    transcript: this.voiceTranscript, provider: this.voiceProvider }; }
+  get selectedAdvancedRisk(): V3RiskReport | null {
+    const assignment = this.portfolioState?.items[this.selectedHedge]?.assignmentId;
+    return this.advancedState?.reports.find(report => report.relationshipId === assignment) ??
+      this.advancedState?.reports[0] ?? null;
+  }
+  get advancedIssue(): string { return this.advancedError; }
+
+  voiceListening(source: VoiceInputSource): void {
+    this.voicePhase = 'LISTENING'; this.voiceSource = source; this.voiceMessage = 'Listening…';
+    this.voiceTranscript = ''; this.voiceProvider = ''; this.emit();
+  }
+
+  voiceTranscribing(source: VoiceInputSource): void {
+    this.voicePhase = 'TRANSCRIBING'; this.voiceSource = source; this.voiceMessage = 'Transcribing securely…'; this.emit();
+  }
+
+  voiceFailed(message: string): void {
+    this.voicePhase = 'ERROR'; this.voiceMessage = message; this.emit();
+  }
+
+  clearVoice(): void {
+    this.voicePhase = 'IDLE'; this.voiceMessage = ''; this.voiceTranscript = ''; this.voiceProvider = ''; this.emit();
+  }
+
+  private async applyVoiceIntent(intent: VoiceIntent): Promise<void> {
+    const items = this.portfolioState?.items ?? [];
+    if (intent.kind === 'CANCEL') { this.clearVoice(); return; }
+    if (intent.kind === 'BIGGEST_RISK') {
+      this.selectedHedge = 0; this.page = 'home';
+      const risk = items[0];
+      this.voiceMessage = risk
+        ? `${risk.asset} ranks first · ${compact(risk.netUsdt)} USDT net · ${risk.state.replaceAll('_', ' ')}`
+        : `BTC hedge · ${compact(this.status.risk.netUsdt)} USDT net`;
+    } else if (intent.kind === 'SHOW_PORTFOLIO') {
+      this.page = 'home';
+      this.voiceMessage = items.length
+        ? `${items.length} hedges · ${this.portfolioState!.drifted} drifted · ${compact(this.portfolioState!.totalAbsoluteNetUsdt)} USDT absolute net`
+        : `One BTC hedge · ${this.status.risk.state.replaceAll('_', ' ')}`;
+    } else if (intent.kind === 'SHOW_HEDGE') {
+      const index = items.findIndex(item => item.asset === intent.asset);
+      if (index >= 0) {
+        this.selectedHedge = index; this.page = 'radar-detail';
+        const risk = items[index]!;
+        this.voiceMessage = `${risk.asset} · spot ${risk.spotQty ?? 'unavailable'} · short ${risk.shortQty ?? 'unavailable'} · ${percent(risk.matchedPct)} matched`;
+      } else if (intent.asset === 'BTC' && this.status.snapshot) {
+        this.page = 'detail';
+        this.voiceMessage = `BTC · spot ${this.status.snapshot.spotQty} · short ${this.status.snapshot.shortQty} · ${percent(this.status.risk.matchedPct)} matched`;
+      } else this.voiceMessage = `${intent.asset} hedge is not registered.`;
+    } else if (intent.kind === 'WHY_BROKEN' || intent.kind === 'WHAT_CHANGED') {
+      this.voiceMessage = this.status.incident ?? this.selectedAdvancedRisk?.reasons[0] ?? this.status.reason ??
+        (this.status.risk.state === 'BALANCED' ? 'No current hedge break is detected.' : 'No verified change evidence is available.');
+    } else if (intent.kind === 'STRESS') {
+      const risk = items.find(item => item.asset === intent.asset);
+      const stress = risk?.stress.find(value => value.shockPct === intent.shockPct);
+      if (stress) this.voiceMessage = `${intent.asset} +${intent.shockPct}% directional estimate · ${compact(stress.estimatedDirectionalPnlUsdt)} USDT`;
+      else if (intent.asset === 'BTC' && this.status.risk.stressUsdt !== null) {
+        this.voiceMessage = `BTC +${intent.shockPct}% directional estimate · ${compact(this.status.risk.stressUsdt)} USDT`;
+      } else this.voiceMessage = `${intent.asset} stress is unavailable without fresh assigned observations.`;
+    } else if (intent.kind === 'LIQUIDATION_BUFFER') {
+      const risk = this.selectedAdvancedRisk;
+      this.voiceMessage = risk?.liquidation.status === 'AVAILABLE'
+        ? `${risk.asset} liquidation distance · ${risk.liquidation.distancePct}% · ${risk.liquidation.marginMode} · venue-provided`
+        : 'Liquidation distance is unavailable for this account observation; PLUMB will not invent it.';
+    } else if (intent.kind === 'FUNDING_COSTS') {
+      const risk = this.selectedAdvancedRisk;
+      this.voiceMessage = risk?.funding.status === 'AVAILABLE' && risk.funding.rate !== null
+        ? `${risk.asset} funding · ${new D(risk.funding.rate).times(100).toFixed(6)}% / ${risk.funding.intervalHours ?? 'unknown'}h · short-leg estimate ${risk.funding.estimatedPaymentQuote} USDT`
+        : 'Funding is unavailable for this account observation; no rate or payment is inferred.';
+    } else if (intent.kind === 'COMPARE_REPAIRS') {
+      const risk = items[this.selectedHedge];
+      this.voiceMessage = risk?.drifted
+        ? `${risk.state === 'SHORT_EXCESS' ? 'Reduce short' : 'Reduce spot'} is the single inventory-safe leg; review executable bounds in the companion.`
+        : 'No risk-reducing repair is needed for the selected hedge.';
+    } else if (intent.kind === 'PREPARE_REPAIR') {
+      const risk = items[this.selectedHedge];
+      if (risk?.drifted && (risk.state === 'SHORT_EXCESS' || risk.state === 'SPOT_EXCESS') && this.api.previewV2) {
+        this.clearVoice();
+        await this.prepareV2({ assignmentId: risk.assignmentId,
+          action: risk.state === 'SHORT_EXCESS' ? 'REDUCE_SHORT' : 'REDUCE_SPOT',
+          maxBookAgeMs: 2_000, maxSlippageBps: '10', maxFeeBps: '10', maxNotionalUsdt: '5000' });
+        return;
+      } else this.voiceMessage = 'No fresh executable repair can be prepared for the selected hedge.';
+    } else if (intent.kind === 'LATEST_RECEIPT') {
+      if (this.v2Execution) {
+        this.page = 'v2-receipt';
+        this.voiceMessage = `${this.v2Execution.state.replaceAll('_', ' ')} · ${this.v2Execution.filledQty} filled · ${this.v2Execution.id}`;
+      } else if (this.status.execution) {
+        this.page = 'receipt';
+        this.voiceMessage = `${this.status.execution.state.replaceAll('_', ' ')} · ${this.status.execution.filledQty} BTC filled · ${this.status.execution.id}`;
+      } else this.voiceMessage = 'No execution receipt is available.';
+    }
+    this.emit();
+  }
+
+  private async acceptVoice(command: VoiceCommand, provider = command.source === 'TYPED' ? 'typed fallback' : 'browser speech'): Promise<void> {
+    this.voiceSource = command.source;
+    this.voiceTranscript = command.transcript;
+    this.voiceProvider = provider;
+    this.voiceMessage = command.intent.kind === 'UNKNOWN' ? command.intent.reason :
+      `${command.intent.kind.replaceAll('_', ' ')} · ${command.transcript}`;
+    this.voicePhase = command.intent.kind === 'UNKNOWN' ? 'ERROR' : 'RESULT';
+    await this.applyVoiceIntent(command.intent);
+  }
+
+  async typedVoice(transcript: string): Promise<void> {
+    await this.acceptVoice(voiceCommand(transcript, 'TYPED'));
+  }
+
+  async browserVoice(transcript: string): Promise<void> {
+    await this.acceptVoice(voiceCommand(transcript, 'BROWSER_MIC'));
+  }
+
+  async capturedVoice(pcm: Uint8Array, source: VoiceInputSource): Promise<void> {
+    if (!this.api.transcribeVoice) {
+      pcm.fill(0);
+      this.voiceFailed('Transcription is not configured. Use the typed fallback.');
+      return;
+    }
+    try {
+      const result = await this.api.transcribeVoice(pcm, source);
+      await this.acceptVoice(voiceCommand(result.text, result.source, [result.evidenceId]), result.provider);
+    } catch (error) {
+      this.voiceFailed(error instanceof Error ? error.message : 'Transcription failed safely.');
+    } finally {
+      pcm.fill(0);
+    }
+  }
+  async prepareV2(input: { assignmentId: string; action: 'REDUCE_SHORT' | 'REDUCE_SPOT'; maxBookAgeMs: number;
+    maxSlippageBps: string; maxFeeBps: string; maxNotionalUsdt: string }): Promise<V2RepairPreview> {
+    if (!this.api.previewV2) throw new PlumbError('UNAVAILABLE', 'V2 repair previews are unavailable.');
+    const preview = await this.api.previewV2(input);
+    this.reviewV2(preview);
+    return preview;
+  }
+  reviewV2(preview: V2RepairPreview): void {
+    this.v2Preview = preview;
+    this.v2Armed = false;
+    this.page = 'v2-preview';
+    this.emit();
+  }
   history() { return this.api.history?.() ?? Promise.resolve([]); }
   get notice(): string { return Date.now() < this.feedbackUntil ? this.feedback : ''; }
   get seconds(): number {
@@ -129,8 +307,43 @@ export class LensController {
     if (this.request) return this.request;
     if (this.busy) return;
     const generation = this.generation;
-    this.request = this.api.status().then(status => {
+    this.request = this.api.status().then(async status => {
       if (generation === this.generation && status.mode === this.api.mode) this.apply(status);
+      if (generation === this.generation && (status.mode === 'demo' || this.api.portfolioMode === true) && this.api.portfolio &&
+          Date.now() - this.portfolioReadAt >= 3_000 && status.configured && status.connection !== 'AUTH_ERROR') {
+        try {
+          this.portfolioState = await this.api.portfolio();
+          this.portfolioError = '';
+          if (this.selectedHedge >= this.portfolioState.items.length) this.selectedHedge = 0;
+        } catch (error) {
+          this.portfolioState = null;
+          this.portfolioError = error instanceof PlumbError ? error.message : 'Multi-hedge portfolio unavailable.';
+        } finally {
+          this.portfolioReadAt = Date.now();
+        }
+      }
+      if (generation === this.generation && status.mode === 'demo' && this.api.v3Risks &&
+          Date.now() - this.advancedReadAt >= 10_000 && status.configured && status.connection !== 'AUTH_ERROR') {
+        try {
+          this.advancedState = await this.api.v3Risks();
+          this.advancedError = this.advancedState.reports.length ? '' :
+            this.advancedState.unavailable[0]?.reason ?? 'Advanced risk observations are unavailable.';
+        } catch (error) {
+          this.advancedState = null;
+          this.advancedError = error instanceof PlumbError ? error.message : 'Advanced risk observations are unavailable.';
+        } finally {
+          this.advancedReadAt = Date.now();
+        }
+      }
+      if (generation === this.generation && this.v2Execution && this.api.executionV2 &&
+          ['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(this.v2Execution.state)) {
+        try {
+          this.v2Execution = await this.api.executionV2(this.v2Execution.id);
+          if (!['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(this.v2Execution.state)) {
+            this.page = 'v2-receipt';
+          }
+        } catch { /* Keep the V2 execution unresolved without degrading the independent v1 status. */ }
+      }
     }).catch((error: unknown) => {
       if (generation !== this.generation) return;
       const message = error instanceof PlumbError ? error.message : 'The local service could not be reached.';
@@ -200,6 +413,10 @@ export class LensController {
   async input(gesture: Gesture): Promise<void> {
     if (this.busy || !this.deviceOnline) return;
     const status = this.status;
+    if (this.voicePhase === 'RESULT' || this.voicePhase === 'ERROR') {
+      if (gesture === 'tap' || gesture === 'back') this.clearVoice();
+      return;
+    }
     if (unresolved(status.execution)) return;
     if (this.ticket && (status.connection !== 'FRESH' || !this.seconds)) {
       this.disarm();
@@ -207,6 +424,13 @@ export class LensController {
       return;
     }
     if (gesture === 'back') {
+      if (this.page === 'v2-preview' || this.page === 'v2-confirm' || this.page === 'v2-receipt') {
+        this.v2Preview = null;
+        this.v2Armed = false;
+        this.page = 'home';
+        this.emit();
+        return;
+      }
       if (this.ticket) return this.cancel();
       if (this.page === 'home') this.onExit();
       else {
@@ -214,6 +438,64 @@ export class LensController {
         const result = status.execution;
         if (result) this.resultSeen = result.id;
         this.emit();
+      }
+      return;
+    }
+    if (this.page === 'v2-confirm') {
+      if (gesture === 'up' || gesture === 'down') {
+        this.v2Armed = !this.v2Armed;
+        this.emit();
+      } else if (gesture === 'tap') {
+        if (!this.v2Armed || !this.v2Preview || !this.api.confirmV2) {
+          this.v2Preview = null;
+          this.v2Armed = false;
+          this.page = 'radar-detail';
+          this.emit();
+          return;
+        }
+        const preview = this.v2Preview;
+        await this.action('SUBMITTING ONCE', async () => {
+          this.v2Execution = await this.api.confirmV2!(preview.id);
+          this.page = 'v2-receipt';
+        });
+      }
+      return;
+    }
+    if (this.page === 'v2-preview') {
+      if (gesture === 'tap') { this.page = 'v2-confirm'; this.v2Armed = false; this.emit(); }
+      return;
+    }
+    if (this.page === 'v2-receipt') {
+      if (gesture === 'tap') { this.v2Preview = null; this.page = 'home'; this.emit(); }
+      return;
+    }
+    const classicPaperDrift = status.mode === 'paper' && (status.risk.state === 'SHORT_EXCESS' || status.risk.state === 'SPOT_EXCESS');
+    const terminalResultPending = !!status.execution && status.execution.id !== this.resultSeen &&
+      ['VERIFIED', 'RESIDUAL_EXPOSURE', 'REJECTED', 'CANCELLED'].includes(status.execution.state);
+    const radarItems = !classicPaperDrift && !terminalResultPending &&
+      (status.mode === 'demo' || this.api.portfolioMode === true) ? this.portfolioState?.items ?? [] : [];
+    if (this.page === 'home' && radarItems.length && (gesture === 'up' || gesture === 'down')) {
+      const direction = gesture === 'down' ? 1 : -1;
+      this.selectedHedge = (this.selectedHedge + direction + radarItems.length) % radarItems.length;
+      this.emit();
+      return;
+    }
+    if (this.page === 'home' && radarItems.length && (gesture === 'tap' || gesture === 'long')) {
+      this.page = 'radar-detail';
+      this.emit();
+      return;
+    }
+    if (this.page === 'radar-detail') {
+      const radar = radarItems[this.selectedHedge];
+      if (gesture === 'tap' && radar?.drifted && this.api.previewV2 &&
+          (radar.state === 'SHORT_EXCESS' || radar.state === 'SPOT_EXCESS')) {
+        await this.action('PREPARING BOUNDED QUOTE', async () => {
+          this.v2Preview = await this.api.previewV2!({ assignmentId: radar.assignmentId,
+            action: radar.state === 'SHORT_EXCESS' ? 'REDUCE_SHORT' : 'REDUCE_SPOT',
+            maxBookAgeMs: 2_000, maxSlippageBps: '10', maxFeeBps: '10', maxNotionalUsdt: '5000' });
+          this.v2Armed = false;
+          this.page = 'v2-preview';
+        });
       }
       return;
     }
@@ -271,6 +553,13 @@ export class LensController {
     const fill = s.execution;
     if (!this.deviceOnline) return make('device-offline', 'GLASSES OFFLINE', 'Reconnect in Even Hub', '', '');
     if (this.busy) return make('busy', this.workingLabel, 'Please wait', '', '');
+    if (this.voicePhase === 'LISTENING') return make('voice-listening', 'PLUMB VOICE · LISTENING',
+      this.voiceSource.replaceAll('_', ' '), 'Release hold when finished', 'Raw audio is not retained');
+    if (this.voicePhase === 'TRANSCRIBING') return make('voice-transcribing', 'TRANSCRIBING',
+      this.voiceSource.replaceAll('_', ' '), 'No financial action can be approved', 'Please wait');
+    if (this.voicePhase === 'RESULT' || this.voicePhase === 'ERROR') return make('voice-result',
+      this.voicePhase === 'ERROR' ? 'VOICE COMMAND BLOCKED' : 'VOICE INSPECTION', short(this.voiceMessage),
+      'Voice never authorizes a trade', 'Tap return  /  Double-tap back');
     if (fill && unresolved(fill)) {
       const labels: Record<string, string> = {
         SUBMITTING: 'SUBMITTING', ACCEPTED: 'ORDER ACCEPTED', VERIFYING: 'VERIFYING ORDER',
@@ -309,12 +598,26 @@ export class LensController {
         'Residual ' + compact(fill.afterRisk?.netUsdt ?? null) + ' USDT', 'Tap to return');
     }
     if (this.notice) return make('notice', 'ACTION BLOCKED', short(this.notice), 'Review current account state', 'See companion for details');
-    if (this.page === 'detail' && s.snapshot) {
-      const direction = risk.state === 'SHORT_EXCESS' ? 'NET SHORT' : risk.state === 'SPOT_EXCESS' ? 'NET LONG' : 'BTC HEDGE';
-      return make('detail', direction, 'SPOT +' + btc(s.snapshot.spotQty) + ' / SHORT −' + btc(s.snapshot.shortQty),
-        short(s.incident ?? ('5% adverse move  ' + compact(risk.stressUsdt) + ' USDT')),
-        risk.state === 'SHORT_EXCESS' && !s.repairBlock ? 'Tap preview  /  Double-tap back'
-          : (s.repairBlock ? short(s.repairBlock) : 'Double-tap back'));
+    if (this.v2Execution && ['SUBMITTING', 'ACCEPTED', 'VERIFYING', 'PARTIAL', 'UNKNOWN_OUTCOME'].includes(this.v2Execution.state)) {
+      return make('v2-pending', this.v2Execution.state.replace('_', ' '), `${btc(this.v2Execution.filledQty)} filled`,
+        this.v2Execution.note, 'One submission · verification pending');
+    }
+    if (this.v2Preview && this.page === 'v2-preview') {
+      return make('v2-preview', this.v2Preview.action.replace('_', ' '),
+        `${this.v2Preview.quote.side} ${btc(this.v2Preview.quote.qty)} ${this.v2Preview.risk.asset}`,
+        `${this.v2Preview.quote.slippageBps} bps slip · ${this.v2Preview.quote.estimatedFeeUsdt} fee`,
+        'Tap approval  /  Double-tap back');
+    }
+    if (this.v2Preview && this.page === 'v2-confirm') {
+      const environment = this.v2Preview.environment === 'PAPER' ? 'PAPER' : 'DEMO';
+      return make(this.v2Armed ? 'v2-armed' : 'v2-confirm', this.v2Armed ? `> CONFIRM ${environment} REPAIR` : '> CANCEL',
+        `${this.v2Preview.quote.side} ${btc(this.v2Preview.quote.qty)} ${this.v2Preview.risk.asset}`,
+        'One-use approval · expires soon', this.v2Armed ? 'Tap submit  /  Swipe cancel' : 'Swipe confirm  /  Tap cancel');
+    }
+    if (this.v2Execution && this.page === 'v2-receipt') {
+      return make('v2-receipt', this.v2Execution.state.replace('_', ' '),
+        `${btc(this.v2Execution.filledQty)} / ${btc(this.v2Execution.preview.quote.qty)} filled`,
+        this.v2Execution.note, 'Tap return  /  See companion');
     }
     if (this.isRestored(s) && fill?.id !== this.resultSeen) {
       return make('verified', 'HEDGE RESTORED', percent(risk.matchedPct) + ' QUANTITY MATCH',
@@ -327,6 +630,35 @@ export class LensController {
     if (fill?.state === 'RESIDUAL_EXPOSURE' && fill.id !== this.resultSeen) {
       return make('residual', 'RESIDUAL EXPOSURE', compact(risk.netUsdt) + ' USDT',
         btc(fill.filledQty) + ' BTC filled', 'Tap details  /  See companion');
+    }
+    const classicPaperDrift = s.mode === 'paper' && (risk.state === 'SHORT_EXCESS' || risk.state === 'SPOT_EXCESS');
+    const radarItems = !classicPaperDrift && (s.mode === 'demo' || this.api.portfolioMode === true) ? this.portfolioState?.items ?? [] : [];
+    const radar = radarItems[this.selectedHedge];
+    if (radar && this.page === 'radar-detail') {
+      const title = radar.connection !== 'FRESH' ? radar.asset + ' DATA UNAVAILABLE' :
+        radar.asset + ' ' + radar.state.replace('_', ' ');
+      const primary = radar.spotQty === null || radar.shortQty === null ? 'Account quantities unknown' :
+        `SPOT +${btc(radar.spotQty)} / SHORT −${btc(radar.shortQty)}`;
+      const shock = radar.stress[0];
+      return make('radar-detail', title, primary,
+        shock ? `${shock.shockPct}% directional estimate  ${compact(shock.estimatedDirectionalPnlUsdt)} USDT` :
+          short(radar.reason ?? 'No stress estimate'),
+        radar.drifted && this.api.previewV2 ? 'Tap bounded quote  /  Double-tap back' : 'Double-tap back  /  See companion');
+    }
+    if (radar && this.page === 'home') {
+      const total = this.portfolioState?.items.length ?? 0;
+      const primary = radar.netUsdt === null ? radar.asset + ' unavailable' :
+        radar.drifted ? `${radar.asset}  ${compact(radar.netUsdt)} USDT` : `${radar.asset}  ${percent(radar.matchedPct)} MATCHED`;
+      return make('risk-radar', `RISK RADAR  ${this.selectedHedge + 1}/${total}`, primary,
+        radar.connection === 'FRESH' ? radar.state.replace('_', ' ') : radar.connection,
+        'Tap inspect  /  Swipe next');
+    }
+    if (this.page === 'detail' && s.snapshot) {
+      const direction = risk.state === 'SHORT_EXCESS' ? 'NET SHORT' : risk.state === 'SPOT_EXCESS' ? 'NET LONG' : 'BTC HEDGE';
+      return make('detail', direction, 'SPOT +' + btc(s.snapshot.spotQty) + ' / SHORT −' + btc(s.snapshot.shortQty),
+        short(s.incident ?? ('5% adverse move  ' + compact(risk.stressUsdt) + ' USDT')),
+        risk.state === 'SHORT_EXCESS' && !s.repairBlock ? 'Tap preview  /  Double-tap back'
+          : (s.repairBlock ? short(s.repairBlock) : 'Double-tap back'));
     }
     if ((risk.state === 'SHORT_EXCESS' || risk.state === 'SPOT_EXCESS') && s.stable) {
       return make('alert', 'HEDGE BROKEN', compact(risk.netUsdt) + ' USDT', (risk.state === 'SHORT_EXCESS' ? 'NET SHORT' : 'NET LONG')

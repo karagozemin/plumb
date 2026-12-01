@@ -13,6 +13,7 @@ const guideSteps: Record<string, Step> = {
   'execution-SUBMITTING': { title: 'Sending your paper order…', description: 'Your approval is recorded. The simulator is waiting for the order acknowledgement.' },
   'execution-ACCEPTED': { title: 'Checking the paper fill…', description: 'The paper venue accepted the order. PLUMB checks the fill against fresh spot and short balances.' },
   monitor: { title: 'Start with a balanced hedge.', description: 'You hold 0.100 BTC and an equal short. Sell 0.040 paper BTC to see what your glasses pick up.', primary: ['break', 'Sell 0.040 paper BTC'] },
+  'risk-radar': { title: 'Start with a balanced portfolio.', description: 'Risk Radar is calm. Sell 0.040 paper BTC to reveal hidden directional exposure.', primary: ['break', 'Sell 0.040 paper BTC'] },
   sampling: { title: 'Checking both positions…', description: 'The monitor is comparing the latest paper balances.' },
   alert: { title: 'Your hedge just drifted.', description: 'Your spot balance fell. The short stayed the same. Open the alert to inspect the difference.', primary: ['tap', 'Inspect the alert'] },
   detail: { title: 'The short is too large.', description: 'Preview the exact buy that would reduce the short to match the remaining spot balance.', primary: ['tap', 'Preview the repair'], secondary: ['back', 'Back to alert'] },
@@ -116,7 +117,7 @@ export function installHostedControls(root: HTMLElement, lens: LensController): 
       setText(fill!, btc(finished.filledQty) + ' BTC');
       setText(remaining!, number(finished.afterRisk?.netUsdt, 2) + ' USDT');
     }
-    const initial = screen === 'monitor' && !status.execution;
+    const initial = (screen === 'monitor' || screen === 'risk-radar') && !status.execution;
     let entry = guideSteps[screen];
     if (screen === 'busy' && frame.title === 'CHANGING PAPER ACCOUNT') {
       entry = { title: 'Updating the paper account…', description: 'Reading the spot and short positions after the change.' };

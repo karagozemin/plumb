@@ -1,0 +1,88 @@
+{
+  "recordedAt": "2026-12-01T02:40:46+03:00",
+  "developmentScope": "Post-submission PLUMB 3.0 release-candidate verification",
+  "exchangeWritesPerformed": false,
+  "credentialSafety": {
+    "bybitRotationVerified": false,
+    "bybitAuthenticatedRequestsBlocked": true,
+    "reason": "The configured Bybit key and secret still match the one-way hashes recorded after the historical screenshot exposure.",
+    "okxCredentialsPresent": true,
+    "unlockTokenChangedSinceExposureRecord": true,
+    "bybitWritesEnabled": false,
+    "okxWritesEnabled": false,
+    "bybitGrantPresent": false,
+    "okxGrantPresent": false
+  },
+  "okxDemo": {
+    "authenticated": true,
+    "assignmentId": "okx-eth-primary",
+    "observedAt": "2026-11-30T23:40:46.102Z",
+    "quantities": {
+      "spotEth": "0.996",
+      "shortEth": "0.996",
+      "matchedPct": "100.00",
+      "netEth": "0",
+      "netUsdt": "0"
+    },
+    "basis": {
+      "status": "AVAILABLE",
+      "absoluteUsdt": "-0.79",
+      "pct": "-0.047364",
+      "spotSource": "OKX_SPOT_TICKER",
+      "perpetualSource": "OKX_SWAP_TICKER"
+    },
+    "funding": {
+      "status": "AVAILABLE",
+      "currentRate": "0.0000679530895839",
+      "intervalHours": 8,
+      "estimatedPaymentUsdtFromShortPerspective": "0.112833487701055178172",
+      "source": "OKX_PUBLIC_FUNDING_RATE"
+    },
+    "liquidation": {
+      "status": "AVAILABLE",
+      "distancePct": "299.0651",
+      "marginMode": "CROSS",
+      "source": "OKX_DEMO_ACCOUNT_POSITION",
+      "qualification": "Venue-provided cross-margin value; not recomputed as isolated margin."
+    },
+    "stress": {
+      "minusFivePctDirectionalPnlUsdt": "0",
+      "plusFivePctDirectionalPnlUsdt": "0"
+    },
+    "readBenchmark": {
+      "runsMs": [596, 332, 1025],
+      "p50Ms": 596,
+      "maxMs": 1025,
+      "requestsPerRun": [9, 9, 9],
+      "qualification": "Three sequential local-to-OKX Demo read-only runs; portfolio and risk endpoints were parallelized within each run."
+    }
+  },
+  "auditChain": {
+    "valid": true,
+    "count": 11,
+    "head": "33e893553017762b42a7e87d783ad39b56b0274c2198d36378b9934abf86b3cb",
+    "independentCliVerification": true,
+    "kinds": [
+      "RISK_OBSERVATION",
+      "DRIFT_EVIDENCE",
+      "ORDER_SUBMISSION",
+      "EXCHANGE_RESPONSE",
+      "FILL_RECONCILIATION",
+      "FINAL_ACCOUNT_OBSERVATION"
+    ]
+  },
+  "optionalServices": {
+    "speechToTextConfigured": true,
+    "speechToTextProvider": "whisper.cpp/local",
+    "availableAudioInputs": ["AirPods microphone", "MacBook Air microphone", "iPhone microphone"],
+    "browserMicrophoneCaptureVerified": true,
+    "browserMicrophoneSource": "Default - MacBook Air Microphone (Built-in)",
+    "browserMicrophoneSampleRate": 48000,
+    "rawAudioRetained": false,
+    "speechRecognitionVerified": true,
+    "speechRecognitionReason": "Five genuine commands from the MacBook Air microphone were transcribed exactly by whisper.cpp/local and mapped to the expected constrained intents. No remote fallback was used.",
+    "telegramSentinelConfigured": false,
+    "telegramDeliveryVerified": false,
+    "physicalG2Verified": false
+  }
+}

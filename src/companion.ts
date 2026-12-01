@@ -4,6 +4,11 @@ import { modeLabel } from './client.ts';
 import { age, btc, number, percent } from './format.ts';
 import type { LensController } from './lens.ts';
 import type { Execution, HedgeStatus } from '../shared/types.ts';
+import type { AssignedHedgeRisk } from '../shared/portfolio.ts';
+import type { HedgeAssignment, HedgePairId } from '../shared/registry.ts';
+import type { RiskEvent } from '../shared/events.ts';
+import type { V2RepairPreview } from '../shared/v2-repair.ts';
+import { BrowserVoiceCapture } from './browser-voice.ts';
 
 const labels = {
   FLAT: 'Flat', BALANCED: 'Balanced', SHORT_EXCESS: 'Short excess', SPOT_EXCESS: 'Spot excess',
@@ -36,7 +41,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
         ${hosted ? '<nav class="site-nav" aria-label="Main navigation"><a href="#overview" data-view="overview">Overview</a><a href="#paper-console" data-view="simulator">Simulator</a><a href="#lab" data-view="lab">Hedge Lab</a><a href="#proof" data-view="evidence">Evidence</a></nav>' : ''}
         <nav class="mode-control" aria-label="Trading environment"${hosted ? ' hidden' : ''}>
           <button id="paper-tab" type="button">Paper demo</button>
-          <button id="demo-tab" type="button">Bybit Demo</button>
+          <button id="demo-tab" type="button">Demo portfolio</button>
         </nav>
         ${hosted ? '<a class="source-link" href="https://github.com/karagozemin/plumb">Source code</a>' : ''}
       </div>
@@ -46,6 +51,36 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     ${hosted ? introduction + workspaceHeading : '<header class="local-heading" id="paper-console"><div class="overline"><i class="sight-mark" aria-hidden="true"></i> EVEN G2 COMPANION</div><h1>Hedge console<span>.</span></h1></header>'}
     <div class="dashboard">
       <div class="account-stack">
+        <section class="risk-radar" id="risk-radar" aria-labelledby="radar-title" hidden>
+          <div class="section-head"><div><span class="eyebrow">MULTI-HEDGE OVERVIEW</span><h2 id="radar-title">Risk Radar</h2></div><span class="eyebrow" id="radar-summary">AWAITING DATA</span></div>
+          <div class="radar-strip" id="radar-strip"></div>
+          <p class="muted" id="radar-note">Registered BTC, ETH and SOL assignments are ranked by data quality and directional drift.</p>
+          <details id="risk-events"><summary>Evidence-based risk timeline</summary>
+            <div class="timeline-actions"><button class="outline" id="events-refresh" type="button">Refresh events</button><button class="outline" id="events-export" type="button">Export CSV</button></div>
+            <ol class="risk-event-list" id="risk-event-list"></ol><p class="muted" id="events-message"></p>
+          </details>
+          <details id="v2-quote"><summary>Book-aware repair preview</summary>
+            <p>A read-only quote. Creating it cannot submit an exchange order.</p>
+            <div class="quote-form">
+              <label>Assignment<select id="quote-assignment"></select></label>
+              <label>Repair action<select id="quote-action"><option value="REDUCE_SHORT">Reduce excess short</option><option value="REDUCE_SPOT">Sell excess owned spot</option></select></label>
+              <label>Max book age (ms)<input id="quote-age" value="2000" inputmode="numeric"></label>
+              <label>Max slippage (bps)<input id="quote-slippage" value="10" inputmode="decimal"></label>
+              <label>Max fee (bps)<input id="quote-fee" value="10" inputmode="decimal"></label>
+              <label>Max notional (USDT)<input id="quote-notional" value="5000" inputmode="decimal"></label>
+            </div>
+            <button class="accent" id="quote-create" type="button">Prepare read-only quote</button>
+            <p class="muted" id="quote-message">Select a registered short-excess hedge.</p>
+            <dl class="quote-result" id="quote-result" hidden>
+              <div><dt>Reduce-only order</dt><dd id="quote-order"></dd></div>
+              <div><dt>Book walk</dt><dd id="quote-fill"></dd></div>
+              <div><dt>Spread / slippage</dt><dd id="quote-cost"></dd></div>
+              <div><dt>Estimated fee</dt><dd id="quote-estimated-fee"></dd></div>
+              <div><dt>Expected net</dt><dd id="quote-net"></dd></div>
+              <div><dt>Approval window</dt><dd id="quote-expiry"></dd></div>
+            </dl>
+          </details>
+        </section>
         <section class="instrument" aria-labelledby="instrument-title">
           <header class="instrument-head">
             <div>
@@ -88,6 +123,16 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
           <div class="leg-meta"><span id="price">Reference price pending</span><span id="freshness">Connecting</span></div>
           <p id="incident" class="incident" hidden></p>
         </section>
+        <section class="advanced-risk" id="advanced-risk" aria-labelledby="advanced-risk-title" hidden>
+          <div class="section-head"><div><span class="eyebrow">SIGNED VENUE CONTEXT</span><h2 id="advanced-risk-title">Carry &amp; margin</h2></div><span class="eyebrow" id="advanced-risk-source">AWAITING DATA</span></div>
+          <dl class="advanced-risk-grid">
+            <div><dt>Spot / perpetual basis</dt><dd id="advanced-basis">—</dd></div>
+            <div><dt>Current funding</dt><dd id="advanced-funding">—</dd></div>
+            <div><dt>Short-leg estimate</dt><dd id="advanced-payment">—</dd></div>
+            <div><dt>Liquidation distance</dt><dd id="advanced-liquidation">—</dd></div>
+          </dl>
+          <p class="muted" id="advanced-risk-note"></p>
+        </section>
         <section class="receipt" aria-labelledby="receipt-title">
           <div class="section-head"><h2 id="receipt-title">Execution receipt</h2><span class="eyebrow" id="receipt-tag">NO REPAIR YET</span></div>
           <p id="receipt-empty" class="muted">The approved quantity, fills and refreshed hedge state appear here after a repair.</p>
@@ -128,6 +173,15 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
           </div>
           <p id="action-error" class="muted action-error" role="alert" hidden></p>
         </section>
+        <section class="voice-console" aria-labelledby="voice-heading">
+          <div class="section-head"><div><span class="eyebrow">PUSH TO INSPECT</span><h2 id="voice-heading">PLUMB Voice</h2></div><span class="eyebrow" id="voice-source">TYPED FALLBACK</span></div>
+          <p>Hold on G2 to speak, or type the same constrained command here. Voice can inspect and prepare; it can never approve or submit an order.</p>
+          <form id="voice-form" class="voice-form"><input id="voice-input" type="text" maxlength="160" autocomplete="off" placeholder="What is my biggest risk?" aria-label="Risk command"><button class="outline" type="submit">Run command</button></form>
+          <div class="voice-actions"><button class="accent" id="voice-mic" type="button" hidden>Start microphone</button><span id="voice-device" class="muted"></span></div>
+          <output id="voice-status" role="status" aria-live="polite">Ready · raw audio is not retained.</output>
+          <p id="voice-transcript" class="voice-transcript" hidden></p>
+          <details><summary>Supported voice commands &amp; privacy</summary><p>Ask for portfolio, a BTC/ETH/SOL hedge, what changed, funding, liquidation, a 5% stress, repair options, a repair preview, or the latest receipt. Remote transcription is disabled by default and requires explicit local configuration and consent.</p></details>
+        </section>
         <section id="scenario" class="control-panel" aria-labelledby="scenario-heading">
           <div class="section-head"><h2 id="scenario-heading">${hosted ? 'Run the scenario' : 'Judge Mode'}</h2><span class="eyebrow">PAPER DEMO</span></div>
           <p id="scenario-guide">Reduce paper spot by 0.040 BTC while the short stays in place. Then use the G2 display to review a repair.</p>
@@ -143,11 +197,11 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
           </details>
         </section>
         <section id="setup" class="control-panel" aria-labelledby="setup-heading" hidden>
-          <div class="section-head"><h2 id="setup-heading">Account setup</h2><span class="eyebrow">BYBIT DEMO</span></div>
+          <div class="section-head"><h2 id="setup-heading">Account setup</h2><span class="eyebrow">BYBIT + OKX DEMO</span></div>
           <p id="setup-status">Checking local configuration.</p>
           <details id="setup-help">
             <summary>Local connection instructions</summary>
-            <p>Copy <code>.env.example</code> to <code>.env</code>. Add a key and secret created in Bybit Demo Trading and a separate local unlock code. Restart the server.</p>
+            <p>Copy <code>.env.example</code> to <code>.env</code>. Add Bybit Demo and/or OKX Demo credentials plus a separate local unlock code. Keep both write switches disabled until one exact repair is authorized.</p>
           </details>
           <form id="unlock">
             <label for="unlock-code">Local unlock code</label>
@@ -161,6 +215,21 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
             <button class="accent" type="button" id="register" disabled>Register hedge</button>
           </div>
           <button class="outline" id="lock" type="button" hidden>Lock session</button>
+          <details id="v2-registry">
+            <summary>PLUMB 2 multi-hedge registry</summary>
+            <p>Assign only hedge legs owned by this Demo account. Registration is local and read-only.</p>
+            <ul class="registry-list" id="registry-list"></ul>
+            <div class="registry-form">
+              <label>Venue<select id="registry-venue"></select></label>
+              <label>Asset<select id="registry-asset"><option value="BTC">BTC</option><option value="ETH">ETH</option><option value="SOL">SOL</option></select></label>
+              <label>Target ratio<input id="registry-ratio" value="1" inputmode="decimal"></label>
+              <label>Drift threshold<input id="registry-threshold" value="0.001" inputmode="decimal"></label>
+              <label>Reserved spot<input id="registry-reserve" value="0" inputmode="decimal"></label>
+            </div>
+            <label class="check"><input id="registry-owns" type="checkbox"> I assign this asset wallet and matching one-way USDT perpetual short to one PLUMB hedge.</label>
+            <button class="accent" id="registry-add" type="button" disabled>Register assignment</button>
+            <p class="muted" id="registry-message" role="status"></p>
+          </details>
         </section>
       </aside>
     </div>
@@ -176,8 +245,139 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
   let connected = false;
   let demoConfigured = false;
   let demoReason: string | null = null;
+  let demoVenues: string[] = [];
   let receiptKey = '';
   let historyRequest = 0;
+  let radarKey = '';
+  let assignments: HedgeAssignment[] = [];
+  let registryBusy = false;
+  let riskEvents: RiskEvent[] = [];
+  let activeV2Preview: V2RepairPreview | null = null;
+  const browserVoice = new BrowserVoiceCapture();
+  let voiceBusy = false;
+
+  function renderV2Preview() {
+    const preview = activeV2Preview;
+    hide('quote-result', !preview);
+    if (!preview) return;
+    text('quote-order', `${preview.quote.side} ${preview.quote.qty} ${preview.risk.asset} · ${preview.action === 'REDUCE_SHORT' ? 'reduce-only' : 'owned inventory only'}`);
+    text('quote-fill', `${number(preview.quote.averageFillPrice)} avg · ${number(preview.quote.worstFillPrice)} worst · ${preview.quote.levelsConsumed} levels`);
+    text('quote-cost', `${preview.quote.spreadBps} / ${preview.quote.slippageBps} bps`);
+    text('quote-estimated-fee', `${preview.quote.estimatedFeeUsdt} USDT`);
+    text('quote-net', `${preview.quote.expectedNetQty} ${preview.risk.asset}`);
+    text('quote-expiry', `${Math.max(0, Math.ceil((preview.expiresAt - Date.now()) / 1000))} seconds · no order submitted`);
+  }
+
+  function renderEvents() {
+    const rows = [...riskEvents].reverse().slice(0, 24).map(event => {
+      const item = document.createElement('li');
+      const head = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = `${event.afterRisk.asset} · ${event.type.replaceAll('_', ' ')}`;
+      const time = document.createElement('time');
+      time.dateTime = new Date(event.occurredAt).toISOString();
+      time.textContent = localTime(event.occurredAt);
+      head.append(title, time);
+      const cause = document.createElement('span');
+      cause.textContent = event.cause.replaceAll('_', ' ');
+      const detail = document.createElement('small');
+      detail.textContent = event.explanation;
+      item.append(head, cause, detail);
+      return item;
+    });
+    el('risk-event-list').replaceChildren(...rows);
+    text('events-message', riskEvents.length ? `${riskEvents.length} durable event${riskEvents.length === 1 ? '' : 's'}.` : 'No risk events recorded yet.');
+  }
+
+  async function refreshEvents() {
+    if (!remote?.events || remote.mode !== 'demo') return;
+    try { riskEvents = await remote.events(); }
+    catch {
+      riskEvents = [];
+      renderEvents();
+      text('events-message', 'Unlock the Demo session to read risk events.');
+      return;
+    }
+    renderEvents();
+  }
+
+  function renderRegistry() {
+    const list = assignments.map(assignment => {
+      const item = document.createElement('li');
+      const pair = document.createElement('strong');
+      pair.textContent = assignment.pairId.split('-')[0]!.toUpperCase() + ' hedge';
+      const detail = document.createElement('span');
+      detail.textContent = `${assignment.venue} · ${assignment.targetRatio}:1 target · drift ${assignment.driftThresholdQty} · reserved ${assignment.reservedSpotQty}`;
+      item.append(pair, detail);
+      return item;
+    });
+    el('registry-list').replaceChildren(...list);
+    const options = assignments.map(assignment => {
+      const option = document.createElement('option');
+      option.value = assignment.id;
+      option.textContent = assignment.pairId.split('-')[0]!.toUpperCase() + ' · ' + assignment.id;
+      return option;
+    });
+    el<HTMLSelectElement>('quote-assignment').replaceChildren(...options);
+    disable('registry-add', registryBusy || !el<HTMLInputElement>('registry-owns').checked);
+    disable('quote-create', !assignments.length);
+  }
+
+  async function refreshRegistry() {
+    if (!remote?.hedges || remote.mode !== 'demo') return;
+    try {
+      assignments = await remote.hedges();
+      text('registry-message', assignments.length ? `${assignments.length} assignment${assignments.length === 1 ? '' : 's'} registered.` : 'No V2 assignments yet.');
+    } catch {
+      assignments = [];
+      text('registry-message', 'Unlock the Demo session to manage assignments.');
+    }
+    renderRegistry();
+  }
+
+  function radarCard(item: AssignedHedgeRisk) {
+    const card = document.createElement('article');
+    card.className = 'radar-card';
+    card.dataset.tone = item.connection !== 'FRESH' ? 'unknown' : item.drifted ? 'alert' : 'good';
+    const head = document.createElement('div');
+    const asset = document.createElement('strong');
+    asset.textContent = item.asset;
+    const state = document.createElement('span');
+    state.textContent = item.connection === 'FRESH' ? item.state.replaceAll('_', ' ') : item.connection;
+    head.append(asset, state);
+    const exposure = document.createElement('output');
+    exposure.textContent = item.netUsdt === null ? '—' : number(item.netUsdt, 0, true) + ' USDT';
+    const detail = document.createElement('small');
+    detail.textContent = item.spotQty === null || item.shortQty === null ? (item.reason ?? 'Account data unavailable') :
+      `+${btc(item.spotQty)} spot / −${btc(item.shortQty)} short · ${percent(item.matchedPct)} match`;
+    card.append(head, exposure, detail);
+    return card;
+  }
+
+  function renderRadar(paper: boolean) {
+    const portfolio = lens.portfolio;
+    hide('risk-radar', paper && !hosted);
+    if (paper && !hosted) return;
+    const key = JSON.stringify(portfolio?.items.map(item => [item.assignmentId, item.observedAt, item.state, item.netUsdt]) ?? []);
+    if (key !== radarKey) {
+      radarKey = key;
+      el('radar-strip').replaceChildren(...(portfolio?.items.map(radarCard) ?? []));
+      if (hosted) {
+        const options = (portfolio?.items ?? []).map(item => {
+          const option = document.createElement('option');
+          option.value = item.assignmentId;
+          option.textContent = `${item.asset} · Paper · ${item.state.replaceAll('_', ' ')}`;
+          return option;
+        });
+        el<HTMLSelectElement>('quote-assignment').replaceChildren(...options);
+        disable('quote-create', !options.length);
+      }
+    }
+    text('radar-summary', portfolio ? `${portfolio.drifted} DRIFT · ${portfolio.unavailable} UNAVAILABLE` : 'AWAITING DATA');
+    text('radar-note', lens.portfolioIssue || (portfolio?.items.length ?
+      'Risk-ranked authenticated assignments. Directional stress is an estimate, not liquidation or total portfolio risk.' :
+      'Register an explicitly owned BTC, ETH or SOL hedge to start authenticated monitoring.'));
+  }
 
   function historyRow(record: Execution) {
     const item = document.createElement('li');
@@ -259,6 +459,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     const paper = status.mode === 'paper';
     const ready = status.connection === 'FRESH' && current !== null;
     const broken = risk.state === 'SPOT_EXCESS' || risk.state === 'SHORT_EXCESS';
+    renderRadar(paper);
     setPressed('paper-tab', paper);
     setPressed('demo-tab', !paper);
     hide('demo-tab', !remote);
@@ -298,9 +499,10 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     text('lens-secondary', frame.secondary);
     text('lens-footer', frame.footer);
     if (!hosted) {
-      text('tap', frame.code === 'armed' ? 'Submit repair' : frame.code === 'confirm' ? 'Cancel' :
-        frame.code === 'alert' ? 'Review hedge' : frame.code === 'preview' ? 'Review approval' : 'Tap');
-      text('swipe', frame.code === 'confirm' ? 'Select confirm' : frame.code === 'armed' ? 'Select cancel' : 'Swipe');
+      text('tap', ['armed', 'v2-armed'].includes(frame.code) ? 'Submit repair' : ['confirm', 'v2-confirm'].includes(frame.code) ? 'Cancel' :
+        frame.code === 'alert' ? 'Review hedge' : ['preview', 'v2-preview'].includes(frame.code) ? 'Review approval' : 'Tap');
+      text('swipe', ['confirm', 'v2-confirm'].includes(frame.code) ? 'Select confirm' :
+        ['armed', 'v2-armed'].includes(frame.code) ? 'Select cancel' : 'Swipe');
     }
     disable('paper-tab', lens.pending && !paper);
     disable('demo-tab', lens.pending && paper);
@@ -309,6 +511,33 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
     const message = lens.notice;
     text('action-error', message);
     hide('action-error', !message);
+    const voice = lens.voiceState;
+    text('voice-source', voice.source.replaceAll('_', ' '));
+    text('voice-status', voice.phase === 'IDLE' ? 'Ready · raw audio is not retained.' : `${voice.phase.replace('_', ' ')} · ${voice.message}`);
+    text('voice-transcript', voice.transcript ? `Heard: “${voice.transcript}” · ${voice.provider}` : '');
+    hide('voice-transcript', !voice.transcript);
+    disable('voice-input', voice.phase === 'LISTENING' || voice.phase === 'TRANSCRIBING');
+    disable('voice-mic', voiceBusy || voice.phase === 'TRANSCRIBING');
+    const advanced = lens.selectedAdvancedRisk;
+    const advancedIssue = lens.advancedIssue;
+    hide('advanced-risk', paper || (!advanced && !advancedIssue));
+    if (advanced) {
+      text('advanced-risk-source', `${advanced.asset} · AUTH DEMO`);
+      text('advanced-basis', advanced.basis.status === 'AVAILABLE'
+        ? `${number(advanced.basis.absoluteQuote)} USDT · ${number(advanced.basis.pct, 4, true)}%` : 'Unavailable');
+      text('advanced-funding', advanced.funding.status === 'AVAILABLE' && advanced.funding.rate !== null
+        ? `${(Number(advanced.funding.rate) * 100).toFixed(6)}% / ${advanced.funding.intervalHours ?? '—'}h` : 'Unavailable');
+      text('advanced-payment', advanced.funding.estimatedPaymentQuote === null
+        ? 'Unavailable' : `${number(advanced.funding.estimatedPaymentQuote, 6, true)} USDT`);
+      text('advanced-liquidation', advanced.liquidation.status === 'AVAILABLE'
+        ? `${number(advanced.liquidation.distancePct, 2, true)}% · ${advanced.liquidation.marginMode}` : 'Venue did not provide a usable value');
+      text('advanced-risk-note', advanced.liquidation.reason ??
+        `Signed quantities and exchange observations refreshed ${age(Math.max(0, Date.now() - advanced.observedAt))} ago.`);
+    } else if (advancedIssue) {
+      text('advanced-risk-source', 'UNAVAILABLE');
+      text('advanced-basis', '—'); text('advanced-funding', '—'); text('advanced-payment', '—'); text('advanced-liquidation', '—');
+      text('advanced-risk-note', advancedIssue);
+    }
     if (!paper) {
       const locked = !status.configured && status.connection === 'AUTH_ERROR';
       text('setup-status', locked ? 'Unlock this local Demo session.' :
@@ -321,6 +550,10 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
       disable('register', !el<HTMLInputElement>('owns').checked || lens.pending);
     }
     receipt(status.execution);
+    const v2Execution = lens.latestV2Execution;
+    if (v2Execution) {
+      text('quote-message', `${v2Execution.state.replaceAll('_', ' ')} · ${v2Execution.filledQty} filled. ${v2Execution.note}`);
+    }
   }
 
   lens.subscribe(render);
@@ -329,15 +562,90 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
   el('swipe').addEventListener('click', () => { void lens.input('down'); });
   el('break').addEventListener('click', () => { void lens.scenario('break'); });
   el('reset').addEventListener('click', () => { void lens.scenario('reset'); });
+  el('voice-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const input = el<HTMLInputElement>('voice-input');
+    const value = input.value.trim();
+    if (!value) return;
+    void lens.typedVoice(value);
+    input.value = '';
+  });
+  async function finishBrowserVoice(): Promise<void> {
+    if (!browserVoice.active || voiceBusy) return;
+    voiceBusy = true;
+    text('voice-mic', 'Transcribing…');
+    lens.voiceTranscribing('BROWSER_MIC');
+    try {
+      const pcm = await browserVoice.stop();
+      await lens.capturedVoice(pcm, 'BROWSER_MIC');
+    } catch (error) {
+      lens.voiceFailed(error instanceof Error ? error.message : 'Browser microphone failed safely.');
+    } finally {
+      voiceBusy = false;
+      text('voice-mic', 'Start microphone');
+      render();
+    }
+  }
+  el('voice-mic').addEventListener('click', async () => {
+    if (browserVoice.active) { await finishBrowserVoice(); return; }
+    voiceBusy = true;
+    text('voice-mic', 'Requesting microphone…');
+    try {
+      const source = await browserVoice.start(() => { void finishBrowserVoice(); });
+      text('voice-device', `${source.label} · ${Math.round(source.sampleRate / 1_000)} kHz`);
+      text('voice-mic', 'Stop & transcribe');
+      lens.voiceListening('BROWSER_MIC');
+    } catch (error) {
+      lens.voiceFailed(error instanceof Error ? error.message : 'Microphone access failed safely.');
+      text('voice-mic', 'Start microphone');
+    } finally {
+      voiceBusy = false;
+      render();
+    }
+  });
   el('owns').addEventListener('change', render);
   el('register').addEventListener('click', () => { void lens.register(); });
   const history = el<HTMLDetailsElement>('execution-history');
   history.addEventListener('toggle', () => { if (history.open) void renderHistory(); });
+  async function prepareV2Quote() {
+    disable('quote-create', true);
+    activeV2Preview = null;
+    renderV2Preview();
+    text('quote-message', 'Reading account, instrument and fresh order-book depth…');
+    try {
+      activeV2Preview = await lens.prepareV2({
+        assignmentId: el<HTMLSelectElement>('quote-assignment').value,
+        action: el<HTMLSelectElement>('quote-action').value as 'REDUCE_SHORT' | 'REDUCE_SPOT',
+        maxBookAgeMs: Number(el<HTMLInputElement>('quote-age').value),
+        maxSlippageBps: el<HTMLInputElement>('quote-slippage').value,
+        maxFeeBps: el<HTMLInputElement>('quote-fee').value,
+        maxNotionalUsdt: el<HTMLInputElement>('quote-notional').value,
+      });
+      text('quote-message', `Immutable ${hosted ? 'Paper' : 'Demo'} quote prepared. No order was submitted.`);
+      renderV2Preview();
+    } catch (error) {
+      text('quote-message', error instanceof Error ? error.message : 'Repair quote unavailable.');
+    } finally {
+      disable('quote-create', hosted ? !(lens.portfolio?.items.length) : !assignments.length);
+    }
+  }
+  if (hosted) el('quote-create').addEventListener('click', () => { void prepareV2Quote(); });
 
   if (remote) {
     void remote.modes().then(info => {
       demoConfigured = info.demoConfigured;
       demoReason = info.demoReason;
+      demoVenues = info.demoVenues;
+      hide('voice-mic', !info.transcription.available || !navigator.mediaDevices?.getUserMedia);
+      text('voice-device', info.transcription.available
+        ? `${info.transcription.provider ?? 'Configured transcriber'} · audio deleted after transcription`
+        : 'Configure local Whisper or an explicitly consented HTTPS provider.');
+      el<HTMLSelectElement>('registry-venue').replaceChildren(...demoVenues.map(venue => {
+        const option = document.createElement('option');
+        option.value = venue;
+        option.textContent = venue === 'bybit-demo' ? 'Bybit Demo' : venue === 'okx-demo' ? 'OKX Demo' : venue;
+        return option;
+      }));
       render();
     }).catch(() => undefined);
     function switchMode(mode: 'paper' | 'demo') {
@@ -348,6 +656,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
       text('history-message', '');
       remote.switch(mode);
       lens.resetView();
+      if (mode === 'demo') void refreshRegistry();
     }
     el('paper-tab').addEventListener('click', () => switchMode('paper'));
     el('demo-tab').addEventListener('click', () => switchMode('demo'));
@@ -357,6 +666,7 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
       remote.unlock(field.value);
       field.value = '';
       lens.resetView();
+      void refreshRegistry();
     });
     el('lock').addEventListener('click', () => {
       historyRequest++;
@@ -364,6 +674,8 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
       el('history-list').replaceChildren();
       remote.lock();
       lens.resetView();
+      assignments = [];
+      renderRegistry();
     });
     el('copy').addEventListener('click', async () => {
       try {
@@ -375,7 +687,65 @@ export function mountCompanion(root: HTMLElement, lens: LensController, remote: 
         hide('sim-command', false);
       }
     });
+    const pairIds: Record<string, HedgePairId> = {
+      BTC: 'btc-spot-btcusdt-short', ETH: 'eth-spot-ethusdt-short', SOL: 'sol-spot-solusdt-short',
+    };
+    const thresholdDefaults: Record<string, string> = { BTC: '0.001', ETH: '0.01', SOL: '0.1' };
+    el('registry-asset').addEventListener('change', () => {
+      const asset = el<HTMLSelectElement>('registry-asset').value;
+      el<HTMLInputElement>('registry-threshold').value = thresholdDefaults[asset] ?? '0';
+    });
+    el('registry-owns').addEventListener('change', renderRegistry);
+    el<HTMLDetailsElement>('v2-registry').addEventListener('toggle', event => {
+      if ((event.currentTarget as HTMLDetailsElement).open) void refreshRegistry();
+    });
+    el<HTMLDetailsElement>('risk-events').addEventListener('toggle', event => {
+      if ((event.currentTarget as HTMLDetailsElement).open) void refreshEvents();
+    });
+    el('events-refresh').addEventListener('click', () => { void refreshEvents(); });
+    el('events-export').addEventListener('click', async () => {
+      if (!remote.eventsCsv) return;
+      try {
+        const value = await remote.eventsCsv();
+        const url = URL.createObjectURL(new Blob([value], { type: 'text/csv;charset=utf-8' }));
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = 'plumb-risk-events.csv';
+        anchor.click();
+        URL.revokeObjectURL(url);
+      } catch (error) {
+        text('events-message', error instanceof Error ? error.message : 'Event export unavailable.');
+      }
+    });
+    el('quote-create').addEventListener('click', () => { void prepareV2Quote(); });
+    el('registry-add').addEventListener('click', async () => {
+      if (!remote.registerHedge || registryBusy || !el<HTMLInputElement>('registry-owns').checked) return;
+      const asset = el<HTMLSelectElement>('registry-asset').value;
+      const pairId = pairIds[asset];
+      if (!pairId) return;
+      registryBusy = true;
+      renderRegistry();
+      text('registry-message', 'Validating assignment ownership…');
+      try {
+        await remote.registerHedge({
+          id: `${el<HTMLSelectElement>('registry-venue').value}-${asset.toLowerCase()}-primary`, pairId,
+          venue: el<HTMLSelectElement>('registry-venue').value, targetRatio: el<HTMLInputElement>('registry-ratio').value,
+          toleranceQty: '0', driftThresholdQty: el<HTMLInputElement>('registry-threshold').value,
+          reservedSpotQty: el<HTMLInputElement>('registry-reserve').value, ownsBothLegs: true,
+        });
+        el<HTMLInputElement>('registry-owns').checked = false;
+        await refreshRegistry();
+        lens.resetView();
+      } catch (error) {
+        text('registry-message', error instanceof Error ? error.message : 'Assignment could not be registered.');
+      } finally {
+        registryBusy = false;
+        renderRegistry();
+      }
+    });
   }
+
+  window.addEventListener('pagehide', () => { void browserVoice.cancel(); });
   render();
   return { setBridgeReady(ready: boolean) { connected = ready; render(); } };
 }

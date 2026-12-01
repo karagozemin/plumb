@@ -41,7 +41,7 @@ async function screenshot(name) {
 try {
   await resize(1440, 1050);
   await send('Page.navigate', { url: app });
-  await screen('monitor');
+  await screen('risk-radar');
   assert.equal(await evaluate("document.querySelector('#demo-tab').offsetParent === null"), true);
   assert.equal(await evaluate("document.querySelector('#lens-mode').textContent"), 'PAPER DEMO');
   await until("document.querySelector('.flight-photo').naturalWidth > 0", 'Optics cover');
@@ -51,6 +51,10 @@ try {
   await screenshot('hosted-monitor');
   await evaluate("document.querySelector('.primary-link').click()");
   await until("document.querySelector('#app').dataset.view === 'simulator' && document.querySelector('#break').offsetWidth > 0", 'Guided simulator navigation');
+  assert.equal(await evaluate("document.querySelectorAll('.scenario-chip').length"), 10);
+  await evaluate("document.querySelector('.scenario-chip[data-scenario=ambiguous-response]').click()");
+  assert.match(await evaluate("document.querySelector('#v3-scenario-result').textContent"), /Ambiguous order response/);
+  assert.equal(await evaluate("document.querySelector('.scenario-chip[aria-pressed=true]').dataset.scenario"), 'ambiguous-response');
   await click('break');
   await screen('alert');
   assert.equal(await evaluate("document.getElementById('net-usdt').textContent"), '−4,000');
@@ -78,7 +82,7 @@ try {
   await screen('execution-SUBMITTING');
   await screen('execution-ACCEPTED');
   assert.equal(await evaluate("document.querySelector('#scenario').getAttribute('aria-busy')"), 'true');
-  assert.equal(await evaluate("document.querySelectorAll('#scenario .actions button:not([hidden]):enabled').length"), 0);
+  assert.equal(await evaluate("document.querySelectorAll('#scenario > .actions > button:not([hidden]):enabled').length"), 0);
   await screen('verified');
   assert.equal(await evaluate("document.querySelector('#receipt-tag').textContent"), 'PAPER DEMO · VERIFIED');
   assert.match(await evaluate("document.querySelector('#receipt-after').textContent"), /0\.060.*0\.060.*0\.00 USDT/);
@@ -102,7 +106,7 @@ try {
   await screen('receipt');
   assert.match(await evaluate("document.querySelector('.inline-receipt').textContent"), /0.040 BTC.*0.00 USDT/);
   await click('reset');
-  await screen('monitor');
+  await screen('risk-radar');
   assert.equal(await evaluate("document.querySelector('#receipt-body').hidden"), true);
   await evaluate("document.querySelector('.site-nav a[data-view=lab]').click()");
   await until("document.querySelector('#app').dataset.view === 'lab'", 'Lab navigation');
@@ -128,7 +132,10 @@ try {
   assert.equal(emblem.status, 200);
   assert.match(emblem.headers.get('content-type') || '', /image\/png/);
   const api = await fetch(new URL('api/demo/status', app));
-  assert.equal(api.status, 404);
+  if (api.status === 200) {
+    assert.match(api.headers.get('content-type') || '', /text\/html/);
+    assert.doesNotMatch(await api.text(), /demoConfigured|BYBIT_DEMO_API_KEY|OKX_DEMO_API_KEY/);
+  } else assert.equal(api.status, 404);
   console.log('Hosted Paper Demo verified through reset, drift, cancel, confirmation, receipt and mobile layout.');
 } finally {
   await browser.close();

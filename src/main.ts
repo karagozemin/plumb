@@ -8,6 +8,7 @@ import { LensController } from './lens.ts';
 import { installHostedControls } from './hosted.ts';
 import { installLab } from './lab.ts';
 import { installPaperQueries } from './paper-queries.ts';
+import { installV3Judge } from './v3-judge.ts';
 
 const hosted = import.meta.env.MODE === 'hosted';
 const remote = import.meta.env.MODE === 'package' || hosted ? null : new RemoteClient();
@@ -19,6 +20,7 @@ if (hosted) {
   installHostedControls(app, lens);
   installLab(app);
   installPaperQueries(app, lens);
+  installV3Judge(app);
   installExhibition(app, lens);
 }
 lens.start();
