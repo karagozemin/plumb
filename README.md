@@ -20,6 +20,7 @@
   <img alt="Even Hub SDK 0.0.16" src="https://img.shields.io/badge/Even%20Hub%20SDK-0.0.16-c5fb84">
   <img alt="Paper and Demo execution" src="https://img.shields.io/badge/execution-Paper%20%2F%20Demo-c5fb84">
   <a href="https://github.com/karagozemin/plumb/releases/tag/v3.0.0"><img alt="PLUMB v3.0.0 release" src="https://img.shields.io/badge/release-v3.0.0-25332d"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-25332d"></a>
 </p>
 
 <p align="center">
@@ -238,4 +239,4 @@ Open [127.0.0.1:5173](http://127.0.0.1:5173). With the app still running, use `n
 - [V2.0.0](https://github.com/karagozemin/plumb/releases/tag/v2.0.0) adds multi-hedge monitoring, bounded bidirectional repair and the documented OKX Demo recovery.
 - [V3.0.0](https://github.com/karagozemin/plumb/releases/tag/v3.0.0) adds voice inspection, cross-venue ownership and risk views, repair comparison, audit history and ten Judge Mode scenarios. The release contains the verified film, offline Even Hub package and checksums.
 
-No project-wide software license is declared. Bundled font notices are in [`public/licenses/`](public/licenses/).
+PLUMB is licensed under the [MIT License](LICENSE). Third-party dependencies retain their respective licenses. The bundled Geist and Instrument Serif fonts are licensed under the SIL Open Font License 1.1, with notices in [`public/licenses/`](public/licenses/).
